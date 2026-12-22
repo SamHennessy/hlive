@@ -582,6 +582,15 @@ document.addEventListener("DOMContentLoaded", function (evt) {
     }
 });
 
+// Chrome and Safari can restore a page from the back/forward cache with its
+// JavaScript state intact but its WebSocket closed. A session can't be resumed,
+// and the server can't know what the old DOM looks like, so load a fresh page.
+window.addEventListener("pageshow", function (evt) {
+    if (evt.persisted) {
+        window.location.reload();
+    }
+});
+
 // Execute Script Elements
 // https://stackoverflow.com/a/69190644/1269893
 const exJS = (containerElement) => {
