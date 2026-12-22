@@ -211,15 +211,15 @@ func (a *PubSubAttribute) PipelineProcessorPubSub() *hlive.PipelineProcessor {
 				if afterComp, ok := comp.(PubSubAfterMounter); ok {
 					a.afterMountQueue = append(a.afterMountQueue, afterComp)
 				}
-			}
 
-			// A way to remove the key when you delete a Component
-			if comp, ok := tag.(hlive.Teardowner); ok {
-				comp.AddTeardown(func() {
-					a.mu.Lock()
-					delete(a.mountedMap, comp.GetID())
-					a.mu.Unlock()
-				})
+				// A way to remove the key when you delete a Component
+				if comp, ok := tag.(hlive.Teardowner); ok {
+					comp.AddTeardown(func() {
+						a.mu.Lock()
+						delete(a.mountedMap, comp.GetID())
+						a.mu.Unlock()
+					})
+				}
 			}
 		}
 

@@ -44,7 +44,16 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var sess *PageSession
 	// New
 	if sessID == "1" {
-		sess = s.Sessions.New()
+		var err error
+
+		sess, err = s.Sessions.NewWithContext(r.Context())
+		if err != nil {
+			// Gave up waiting for room, most likely the browser has gone
+			w.WriteHeader(http.StatusServiceUnavailable)
+
+			return
+		}
+
 		sess.muSess.Lock()
 		sess.page = s.pageFunc()
 		sess.connectedAt = time.Now()

@@ -1,13 +1,15 @@
 package hlive
 
 import (
-	_ "embed"
+	"bytes"
 	"context"
+	_ "embed"
 	"fmt"
 	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/tdewolff/minify/v2"
 	"github.com/tdewolff/minify/v2/js"
@@ -31,21 +33,26 @@ type Diff struct {
 	Old any
 }
 
-func NewDiffer() *Differ {
-	jsB := PageJavaScript
-
+// Minifying is slow compared to the rest of creating a Page, and the result never changes, so only do it once.
+// Changes to PageJavaScript must be made before the first call to NewDiffer.
+var pageJavaScriptMin = sync.OnceValue(func() []byte {
 	m := minify.New()
 	m.AddFuncRegexp(regexp.MustCompile("^(application|text)/(x-)?(java|ecma)script$"), js.Minify)
-	jsMin, err := m.Bytes("application/javascript", jsB)
-	if err == nil {
-		jsB = jsMin
-	} else {
+	jsMin, err := m.Bytes("application/javascript", PageJavaScript)
+	if err != nil {
 		LoggerDev.Error("NewDiffer: minify", "error", err)
+
+		return PageJavaScript
 	}
 
+	return jsMin
+})
+
+func NewDiffer() *Differ {
 	return &Differ{
-		logger:     slog.New(slog.DiscardHandler),
-		JavaScript: jsB,
+		logger: slog.New(slog.DiscardHandler),
+		// Copy, as this is a public field that a caller could edit in place
+		JavaScript: bytes.Clone(pageJavaScriptMin()),
 	}
 }
 
@@ -135,16 +142,17 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 				Text: &newStr,
 			})
 		}
-	case HTML:
-		newHTML, _ := newNode.(HTML)
+	// The tree copy turns HTML into a pointer, see PipelineProcessorConvertToString
+	case *HTML:
+		newHTML, _ := newNode.(*HTML)
 
 		// content doesn't match, update content
-		if v != newHTML {
+		if *v != *newHTML {
 			diffs = append(diffs, Diff{
 				Root: selector,
 				Path: path,
 				Type: DiffUpdate,
-				HTML: &newHTML,
+				HTML: newHTML,
 			})
 		}
 	case Tagger:
