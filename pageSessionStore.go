@@ -1,9 +1,9 @@
 package hlive
 
 import (
-	"runtime"
+	"context"
+	"fmt"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"log/slog"
@@ -18,6 +18,7 @@ func NewPageSessionStore() *PageSessionStore {
 		GarbageCollectionTick: PageSessionGarbageCollectionTick,
 		Done:                  make(chan bool),
 		sessions:              &sync.Map{},
+		slotFreed:             make(chan struct{}),
 	}
 
 	go pss.GarbageCollection()
@@ -29,15 +30,31 @@ type PageSessionStore struct {
 	sessions              *sync.Map
 	DisconnectTimeout     time.Duration
 	SessionLimit          uint32
-	sessionCount          uint32
 	GarbageCollectionTick time.Duration
 	Done                  chan bool
+
+	// Protects sessionCount and slotFreed
+	muCount      sync.Mutex
+	sessionCount uint32
+	// Closed, and replaced, each time a session is removed to wake everything waiting for room
+	slotFreed chan struct{}
 }
 
 // New PageSession.
+//
+// Blocks until there is room for a new session. Use NewWithContext to be able to stop waiting.
 func (pss *PageSessionStore) New() *PageSession {
-	// Block until we have room for a new session
-	pss.newWait()
+	// The background context is never done, so there is never an error
+	ps, _ := pss.NewWithContext(context.Background())
+
+	return ps
+}
+
+// NewWithContext creates a PageSession, it blocks until there is room for a new session or the context is done.
+func (pss *PageSessionStore) NewWithContext(ctx context.Context) (*PageSession, error) {
+	if err := pss.reserveSlot(ctx); err != nil {
+		return nil, fmt.Errorf("wait for a free session: %w", err)
+	}
 
 	ps := &PageSession{
 		id:      xid.New().String(),
@@ -47,25 +64,36 @@ func (pss *PageSessionStore) New() *PageSession {
 		done:    make(chan bool),
 	}
 
-	pss.mapAdd(ps)
+	pss.sessions.Store(ps.id, ps)
 
-	return ps
+	return ps, nil
 }
 
-// TODO: use sync.Cond
-func (pss *PageSessionStore) newWait() {
-	for atomic.LoadUint32(&pss.sessionCount) > pss.SessionLimit {
-		runtime.Gosched()
+// reserveSlot counts a new session, waiting for room if we're at the limit.
+func (pss *PageSessionStore) reserveSlot(ctx context.Context) error {
+	for {
+		pss.muCount.Lock()
+
+		if pss.sessionCount < pss.SessionLimit {
+			pss.sessionCount++
+			pss.muCount.Unlock()
+
+			return nil
+		}
+
+		slotFreed := pss.slotFreed
+		pss.muCount.Unlock()
+
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-slotFreed:
+		}
 	}
 }
 
 func (pss *PageSessionStore) Get(id string) *PageSession {
 	return pss.mapGet(id)
-}
-
-func (pss *PageSessionStore) mapAdd(ps *PageSession) {
-	pss.sessions.Store(ps.id, ps)
-	atomic.AddUint32(&pss.sessionCount, 1)
 }
 
 func (pss *PageSessionStore) mapGet(id string) *PageSession {
@@ -77,7 +105,11 @@ func (pss *PageSessionStore) mapGet(id string) *PageSession {
 
 func (pss *PageSessionStore) mapDelete(id string) {
 	if _, loaded := pss.sessions.LoadAndDelete(id); loaded {
-		atomic.AddUint32(&pss.sessionCount, ^uint32(0))
+		pss.muCount.Lock()
+		pss.sessionCount--
+		close(pss.slotFreed)
+		pss.slotFreed = make(chan struct{})
+		pss.muCount.Unlock()
 	}
 }
 
@@ -136,5 +168,8 @@ func (pss *PageSessionStore) Delete(id string) {
 }
 
 func (pss *PageSessionStore) GetSessionCount() int {
-	return int(atomic.LoadUint32(&pss.sessionCount))
+	pss.muCount.Lock()
+	defer pss.muCount.Unlock()
+
+	return int(pss.sessionCount)
 }

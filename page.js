@@ -431,7 +431,8 @@ hlive.processMsg = (evt) => {
             } else if (parts[hlive.diffParts.DiffType] === "u" && parts[hlive.diffParts.ContentType] === "h") {
                 let template = document.createElement('template');
                 template.innerHTML = hlive.base64Decode(parts[hlive.diffParts.Content]);
-                target.replaceWith(template.content.firstChild);
+                // Keep a node when the new HTML is empty, so the position of its siblings doesn't change
+                target.replaceWith(template.content.firstChild || document.createTextNode(""));
             }
 
             // Attributes
