@@ -93,7 +93,9 @@ page.DOM().HTML().Add(hlivekit.InstallPubSub(pubSub)) // install once per page
 
 // subscribe a handler to topics
 pubSub.Subscribe(hlivekit.NewSub(func(m hlivekit.QueueMessage) {
-    // react; call l.Render(ctx)/RenderComponent to push updates
+    // This runs in the publisher's goroutine, so use Do to change this page.
+    // ctx is this page's, from Mount or SetMountPubSub. It renders afterwards.
+    l.Do(ctx, func(context.Context) { latest.Set(m.Value.(string)) })
 }), "my-topic")
 
 // publish from anywhere

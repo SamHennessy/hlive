@@ -119,6 +119,10 @@ func TestClick_OneClick(t *testing.T) {
 }
 ```
 
+`ClickAndWait` only waits for the handler's own render. If the handler uses
+`l.Async` or `l.Do`, wait for the later result with Playwright, for example
+`h.pwpage.WaitForFunction(...)`.
+
 Use `ClickAndWait` before an assertion (it waits for HLive's diff to apply). Use
 plain `Click` for intermediate clicks where you'll assert only at the end:
 
