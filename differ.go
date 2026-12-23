@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"regexp"
 	"strconv"
-	"strings"
 	"sync"
 
 	"github.com/tdewolff/minify/v2"
@@ -29,6 +28,8 @@ type Diff struct {
 	Text      *string
 	Attribute *Attribute
 	HTML      *HTML
+	// Only for DiffMove, the position of the node after it's been moved
+	Index int
 	// Not used for render but for Lifecycle events
 	Old any
 }
@@ -230,78 +231,12 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 		oldKids := v.GetNodes().Get()
 		newKids := newTag.GetNodes().Get()
 
-		// Loop old kids
-		i := 0
-		for ; i < len(oldKids); i++ {
-			var newKid any
-			if i < len(newKids) {
-				newKid = newKids[i]
-			}
-
-			kidDiffs, err := d.Trees(selector, path+">"+strconv.Itoa(i), oldKids[i], newKid)
-			if err != nil {
-				return nil, fmt.Errorf("tag diff kids: %w", err)
-			}
-
-			// Reverse order delete batches
-			// TODO: make tests
-			if len(kidDiffs) > 1 {
-				var (
-					newKids     = make([]Diff, 0, len(kidDiffs))
-					deleteBatch []Diff
-				)
-
-				for j := 0; j < len(kidDiffs); j++ {
-					// Vars
-					var (
-						// this diff
-						isEndOfLoop   = len(kidDiffs)-1 == j
-						thisDiffIsDel = kidDiffs[j].Type == DiffDelete
-
-						// Init for next diff
-						nextPathGreater = false
-						nextDiffIsDel   = false
-						// other
-						batchStarted = len(deleteBatch) != 0
-					)
-					// Next diff vars
-					if !isEndOfLoop {
-						nextPathGreater = pathGreater(kidDiffs[j+1].Path, kidDiffs[j].Path)
-						nextDiffIsDel = kidDiffs[j+1].Type == DiffDelete
-					}
-
-					// Next in batch
-					if batchStarted {
-						deleteBatch = append(deleteBatch, kidDiffs[j])
-						// Start of a batch?
-					} else if thisDiffIsDel && nextDiffIsDel && nextPathGreater {
-						deleteBatch = append(deleteBatch, kidDiffs[j])
-					} else {
-						newKids = append(newKids, kidDiffs[j])
-					}
-
-					// end of a batch?
-					if batchStarted && (!nextDiffIsDel || !nextPathGreater) {
-						// Reverse
-						for k := len(deleteBatch) - 1; k >= 0; k-- {
-							newKids = append(newKids, deleteBatch[k])
-						}
-						// Clear batch
-						deleteBatch = nil
-						// Add normally
-					}
-				}
-
-				kidDiffs = newKids
-			}
-
-			diffs = append(diffs, kidDiffs...)
+		kidDiffs, err := d.kids(selector, path, oldKids, newKids)
+		if err != nil {
+			return nil, fmt.Errorf("tag diff kids: %w", err)
 		}
 
-		// Any extra new kids?
-		for ; i < len(newKids); i++ {
-			diffs = append(diffs, diffCreate(selector, path+">"+strconv.Itoa(i), newKids[i])...)
-		}
+		diffs = append(diffs, kidDiffs...)
 	}
 
 	return diffs, nil
@@ -383,80 +318,4 @@ func diffTreeNodeTypeMatch(oldNode, newNode any) bool {
 	default:
 		panic(fmt.Sprintf("unexpected type: %#v", oldNode))
 	}
-}
-
-// Is path a great than path b
-func pathGreater(pathA, pathB string) bool {
-	aPartsStr := strings.Split(pathA, ">")
-	aParts := make([]int, len(aPartsStr))
-	for i := 0; i < len(aPartsStr); i++ {
-		aParts[i], _ = strconv.Atoi(aPartsStr[i])
-	}
-
-	bPartsStr := strings.Split(pathB, ">")
-	bParts := make([]int, len(bPartsStr))
-	for i := 0; i < len(bPartsStr); i++ {
-		bParts[i], _ = strconv.Atoi(bPartsStr[i])
-	}
-
-	return pathGreaterLoop(aParts, bParts)
-}
-
-func pathGreaterLoop(pathA, pathB []int) bool {
-	if len(pathA) != 0 && len(pathB) == 0 {
-		return false
-	}
-
-	if len(pathA) == 0 {
-		return false
-	}
-
-	if pathA[0] > pathB[0] {
-		return true
-	}
-
-	if pathA[0] < pathB[0] {
-		return false
-	}
-
-	// If we are here then this level of the path is equal, go to the next level
-	return pathGreaterLoop(pathA[1:], pathB[1:])
-}
-
-// Is path a great than path b
-func pathLesser(pathA, pathB string) bool {
-	aPartsStr := strings.Split(pathA, ">")
-	aParts := make([]int, len(aPartsStr))
-	for i := 0; i < len(aPartsStr); i++ {
-		aParts[i], _ = strconv.Atoi(aPartsStr[i])
-	}
-
-	bPartsStr := strings.Split(pathB, ">")
-	bParts := make([]int, len(bPartsStr))
-	for i := 0; i < len(bPartsStr); i++ {
-		bParts[i], _ = strconv.Atoi(bPartsStr[i])
-	}
-
-	return pathLesserLoop(aParts, bParts)
-}
-
-func pathLesserLoop(pathA, pathB []int) bool {
-	if len(pathA) != 0 && len(pathB) == 0 {
-		return true
-	}
-
-	if len(pathA) == 0 {
-		return false
-	}
-
-	if pathA[0] > pathB[0] {
-		return false
-	}
-
-	if pathA[0] < pathB[0] {
-		return true
-	}
-
-	// If we are here then this level of the path is equal, go to the next level
-	return pathLesserLoop(pathA[1:], pathB[1:])
 }

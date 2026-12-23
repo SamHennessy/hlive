@@ -371,50 +371,53 @@ func (p *Page) wsSend(ctx context.Context, message string) {
 
 // Create and deletes should only happen at the end of a tag or attr list?
 func (p *Page) diffsToMsg(diffs []Diff) string {
-	message := ""
-	// Reverse order to help with offset changes when adding new nodes
+	var message strings.Builder
+
 	for i := 0; i < len(diffs); i++ {
 		diff := diffs[i]
 		// Diff
-		message += "d|"
-		message += string(diff.Type) + "|"
-		message += diff.Root + "|"
-		message += diff.Path + "|"
+		message.WriteString("d|")
+		message.WriteString(string(diff.Type) + "|")
+		message.WriteString(diff.Root + "|")
+		message.WriteString(diff.Path + "|")
 
 		bb := bytes.NewBuffer(nil)
 
 		var el any
 
 		if diff.Type == DiffDelete && diff.Attribute == nil {
-			message += "|"
+			message.WriteString("|")
+		} else if diff.Type == DiffMove {
+			el = strconv.Itoa(diff.Index)
+			message.WriteString("i|")
 		} else if diff.Text != nil {
 			// We use node.textContent in the browser which doesn't require us to encode
 			el = HTML(*diff.Text)
-			message += "t|"
+			message.WriteString("t|")
 		} else if diff.HTML != nil {
 			el = *diff.HTML
-			message += "h|"
+			message.WriteString("h|")
 		} else if diff.Attribute != nil {
-			message += "a|"
+			message.WriteString("a|")
 
 			if err := p.renderer.Attribute([]Attributer{diff.Attribute}, bb); err != nil {
 				p.logger.Error("diffs to msg: render attribute", "error", err)
 			}
 		} else if diff.Tag != nil {
 			el = diff.Tag
-			message += "h|"
+			message.WriteString("h|")
 		}
 
 		if err := p.renderer.HTML(bb, el); err != nil {
 			p.logger.Error("diffs to msg: render children", "error", err)
 		}
 
-		message += base64.StdEncoding.EncodeToString(bb.Bytes())
+		message.WriteString(base64.StdEncoding.EncodeToString(bb.Bytes()))
 
-		message += "\n"
+		message.WriteString("\n")
 	}
 
-	return message
+	return message.String()
 }
 
 func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {

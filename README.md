@@ -153,9 +153,6 @@ go test ./...
   - Set current z-index higher than Bulma menu for default disconnect layer
 - Allow adding mount and unmount function as elements?
 
-- Add support for "key" to allow better diff logic for lists
-  - Use `hid`
-
 - Add a `func() *l.NodeGroup` value
   - Reduce code count
   - Does it solve any real issues
