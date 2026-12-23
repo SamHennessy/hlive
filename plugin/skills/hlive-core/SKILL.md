@@ -212,15 +212,30 @@ cm := l.CM("table", /* children */)
 cm.SetMount(func(ctx context.Context) {
     // runs after the component mounts (WebSocket phase) — fetch data here
 })
-cm.SetUnmount(func(ctx context.Context) { /* cleanup before removal */ })
+cm.SetUnmount(func(ctx context.Context) { /* it's no longer on the page */ })
 ```
 
-`Unmount` runs once, after the user has gone and their last event handler has
-finished, so it never overlaps one. By default that's about 5 seconds after they
-disconnect (`PageSessionStore.DisconnectTimeout`). The session's own context has
-been cancelled by then, but the one passed to `Unmount` hasn't, so use that to save
-something. A panic in `Unmount` is logged and the other components are still
-unmounted.
+`Unmount` runs once for each `Mount`:
+
+- **When the component leaves the page**, straight after the render that removed it.
+  Moving it to another part of the page in one render doesn't count.
+- **When the user has gone**, for everything that's still on the page. By default
+  that's about 5 seconds after they disconnect
+  (`PageSessionStore.DisconnectTimeout`), once their last event handler has finished.
+
+Children are unmounted before their parents. A panic in `Unmount` is logged and the
+other components are still unmounted.
+
+The `ctx` passed to `Mount` is cancelled when the component is unmounted, so a
+goroutine started there only needs to watch `ctx.Done()`. The one passed to `Unmount`
+isn't cancelled, so use that to save something.
+
+A component that's removed and later added back is **mounted again**. Have `Mount`
+replace its content (`box.Set(...)`, `list.RemoveAllItems()`) instead of only adding
+to it, or it will be there twice. To hide something without unmounting it, use CSS.
+
+Event bindings are dropped when their component leaves the page, so an event that was
+already on its way from the browser is ignored.
 
 `Mount` is the place to load per-session data — including values stashed in
 `ctx` by middleware.

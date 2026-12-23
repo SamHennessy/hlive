@@ -276,13 +276,13 @@ func (l *pageLoop) renderOnce() {
 
 	// A page render includes all the components
 	if len(pages) != 0 {
-		l.page.renderPageWS(pages)
+		l.page.unmount(pages[0], l.page.renderPageWS(pages))
 
 		return
 	}
 
 	for i := 0; i < len(comps); i++ {
-		l.page.renderComponentWS(comps[i].ctx, comps[i].comp)
+		l.page.unmount(comps[i].ctx, l.page.renderComponentWS(comps[i].ctx, comps[i].comp))
 	}
 }
 

@@ -26,7 +26,9 @@ Pick the helper that matches the need:
 ## Dynamic lists — `ComponentList`
 
 For lists whose items are added/removed at runtime (search results, todo items,
-table rows). It tracks items and runs their teardown when removed, avoiding leaks.
+table rows). It calls `Teardown` on items when they're removed, which PubSub needs to
+unsubscribe them. `Unmount` and event bindings don't depend on it: the page takes care
+of those for any component that's no longer on it.
 
 ```go
 list := hlivekit.List("tbody")           // shortcut for NewComponentList
@@ -43,8 +45,8 @@ list.RemoveAllItems()                    // clear
 Constructors: `hlivekit.List(name, ...)` / `hlivekit.NewComponentList(name, ...)`.
 Methods: `Add`, `AddItem(items ...l.Teardowner)`, `RemoveItems`, `RemoveAllItems`.
 
-`hlivekit.NewComponentListSimple(...)` is a lighter variant **without** the memory
-cleanup logic — only use it when you manage item lifetimes yourself.
+`hlivekit.NewComponentListSimple(...)` is a lighter variant that doesn't call
+`Teardown` — don't use it for items that subscribe to PubSub.
 
 It's idiomatic to populate the list inside a `CM` component's `SetMount` (see the
 hlive-core skill) so it fills when the component appears:
@@ -52,6 +54,7 @@ hlive-core skill) so it fills when the component appears:
 ```go
 cm := l.CM("table", list)
 cm.SetMount(func(ctx context.Context) {
+    list.RemoveAllItems() // Mount runs again if the table is removed and added back
     for _, row := range fetchRows(ctx) {
         list.AddItem(l.CM("tr", l.T("td", row.Name)))
     }

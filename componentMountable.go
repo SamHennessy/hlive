@@ -4,23 +4,24 @@ import (
 	"context"
 )
 
-// Mounter wants to be notified after it's mounted.
+// Mounter wants to be notified when it's added to a page.
 type Mounter interface {
 	UniqueTagger
-	// Mount is called after a component is mounted
+	// Mount is called when a component is first rendered for a connected browser. If it's removed from the page, and later
+	// added back, it's called again. The context is cancelled when the component is removed, or the session ends.
 	Mount(ctx context.Context)
 }
 
-// Unmounter wants to be notified before it's unmounted.
+// Unmounter wants to be notified when it's no longer on a page.
 type Unmounter interface {
 	UniqueTagger
-	// Unmount is called before a component is unmounted
+	// Unmount is called once for each time that the component is mounted. That's after the render that removed it from the
+	// page, or when the page is closed. The context hasn't been cancelled, even if the session has ended.
 	Unmount(ctx context.Context)
 }
 
-// Teardowner wants to have manual control when it needs to be removed from a Page.
-// If you have a Mounter or Unmounter that will be permanently removed from a Page they must call the passed
-// function to clean up their references.
+// Teardowner can be told that it won't be used again, so that anything that has a reference to it can let go. You don't need
+// to do this for Mount, Unmount, or event bindings, the Page does that when a component is no longer on it.
 type Teardowner interface {
 	UniqueTagger
 	// AddTeardown adds a teardown function
@@ -71,7 +72,7 @@ func (c *ComponentMountable) Unmount(ctx context.Context) {
 	f := c.unmountFunc
 	c.Tag.mu.RUnlock()
 
-	if c.unmountFunc != nil {
+	if f != nil {
 		f(ctx)
 	}
 }

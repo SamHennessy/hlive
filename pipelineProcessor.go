@@ -5,7 +5,6 @@ import (
 	"io"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -36,16 +35,22 @@ func NewPipelineProcessor(key string) *PipelineProcessor {
 	return &PipelineProcessor{Key: key}
 }
 
+// noSession is for processors that aren't connected to a page
+func noSession() context.Context { return nil }
+
+// PipelineProcessorEventBindingCache adds event bindings to the cache. It doesn't know when a component has been removed,
+// so its bindings will stay in the cache.
 func PipelineProcessorEventBindingCache(cache *sync.Map) *PipelineProcessor {
+	return pipelineProcessorEventBindingCache(cache, newPageComponents(noSession))
+}
+
+func pipelineProcessorEventBindingCache(cache *sync.Map, components *pageComponents) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyEventBindingCache)
 
 	pp.BeforeTagger = func(ctx context.Context, w io.Writer, tag Tagger) (Tagger, error) {
-		if comp, ok := tag.(Componenter); ok {
-			bindings := comp.GetEventBindings()
-
-			for i := 0; i < len(bindings); i++ {
-				cache.Store(bindings[i].ID, bindings[i])
-			}
+		if comp, ok := tag.(Componenter); ok && comp.GetID() != "" {
+			item, _ := components.seen(comp)
+			components.setBindings(item, cache, comp.GetEventBindings())
 		}
 
 		return tag, nil
@@ -54,17 +59,19 @@ func PipelineProcessorEventBindingCache(cache *sync.Map) *PipelineProcessor {
 	return pp
 }
 
+// PipelineProcessorMount gives components an ID, and calls Mount. It doesn't know when a component has been removed, so
+// Mount is only called once.
 func PipelineProcessorMount() *PipelineProcessor {
-	var compID uint64
+	return pipelineProcessorMount(newPageComponents(noSession))
+}
 
+func pipelineProcessorMount(components *pageComponents) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyMount)
 
 	pp.BeforeTagger = func(ctx context.Context, w io.Writer, tag Tagger) (Tagger, error) {
-		if comp, ok := tag.(UniqueTagger); ok && comp.GetID() == "" {
-			comp.SetID(strconv.FormatUint(atomic.AddUint64(&compID, 1), 10))
-
-			if comp, ok := tag.(Mounter); ok {
-				comp.Mount(ctx)
+		if comp, ok := tag.(UniqueTagger); ok {
+			if item, isNew := components.seen(comp); isNew {
+				components.mount(ctx, item)
 			}
 		}
 
@@ -74,39 +81,18 @@ func PipelineProcessorMount() *PipelineProcessor {
 	return pp
 }
 
+// PipelineProcessorUnmount calls Unmount on the components that are still on the page when it's closed. The page calls it
+// for those that are removed before then.
 func PipelineProcessorUnmount(page *Page) *PipelineProcessor {
-	cache := &sync.Map{}
-
 	page.hookClose = append(page.hookClose, func(ctx context.Context, page *Page) {
-		cache.Range(func(key, value interface{}) bool {
-			cache.Delete(key)
-
-			if unmounter, ok := value.(Unmounter); ok && unmounter != nil {
-				page.cleanUp("unmount", func() { unmounter.Unmount(ctx) })
-			}
-
-			return true
-		})
+		page.unmount(ctx, page.components.close())
 	})
 
 	pp := NewPipelineProcessor(PipelineProcessorKeyUnmount)
 
 	pp.BeforeTagger = func(ctx context.Context, w io.Writer, tag Tagger) (Tagger, error) {
-		if comp, ok := tag.(Unmounter); ok {
-			id := comp.GetID()
-
-			if id == "" {
-				return tag, nil
-			}
-
-			if _, loaded := cache.LoadOrStore(id, comp); !loaded {
-				// A way to remove the key when you delete a Component
-				if comp, ok := tag.(Teardowner); ok {
-					comp.AddTeardown(func() {
-						cache.Delete(id)
-					})
-				}
-			}
+		if comp, ok := tag.(Unmounter); ok && comp.GetID() != "" {
+			page.components.seen(comp)
 		}
 
 		return tag, nil
