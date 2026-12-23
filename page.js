@@ -363,6 +363,36 @@ hlive.findDiffTarget = (diff) => {
     return target;
 }
 
+// Move a node to a different position in the same parent
+hlive.moveNode = (el, from, to) => {
+    const parent = el.parentNode;
+    // Our own position is counted until we've moved
+    const before = parent.childNodes[to > from ? to + 1 : to] || null;
+
+    // Keeps focus, animations, iframes, etc.
+    if (parent.moveBefore) {
+        parent.moveBefore(el, before);
+
+        return;
+    }
+
+    const active = document.activeElement;
+    const hasFocus = el.contains(active);
+    // These are null, or missing, when it's not a text input
+    const start = hasFocus ? active.selectionStart : null;
+    const end = hasFocus ? active.selectionEnd : null;
+
+    parent.insertBefore(el, before);
+
+    if (hasFocus) {
+        active.focus({preventScroll: true});
+
+        if (typeof start === "number") {
+            active.setSelectionRange(start, end);
+        }
+    }
+}
+
 hlive.processMsg = (evt) => {
     let messages = evt.data.split('\n');
 
@@ -465,6 +495,11 @@ hlive.processMsg = (evt) => {
 
                     target.removeAttribute(attrName);
                 }
+            }
+
+            // Move
+            if (parts[hlive.diffParts.DiffType] === "m") {
+                hlive.moveNode(target, Number(path[path.length - 1]), Number(hlive.base64Decode(parts[hlive.diffParts.Content])));
             }
 
             // Generic delete

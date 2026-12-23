@@ -261,6 +261,11 @@ already on its way from the browser is ignored.
   not only at render. Do **no** I/O and make no state changes when building
   children — fetch data in event handlers or `Mount`, not while constructing the
   tree.
+- **Make list rows components, and keep them.** Siblings that are components (`l.C`,
+  `l.CM`) are matched by their ID, so adding, removing, or sorting rows only sends what
+  changed, and each row keeps its focus and typed text. Plain tags (`l.T`) are matched
+  by position: insert one at the top and every row below it is updated. Keep the
+  component values between renders, as a new `l.C` gets a new ID each time.
 - **HLive is blind to the real browser DOM.** It assumes the DOM matches what it
   last set. If your own JavaScript mutates the DOM, diffing can break.
 - **Invalid HTML / browser quirks break path-finding.** Browsers silently drop

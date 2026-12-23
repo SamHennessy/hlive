@@ -42,6 +42,9 @@ list.RemoveItems(item)                   // remove specific items
 list.RemoveAllItems()                    // clear
 ```
 
+Items are matched by their component ID, so adding or removing one doesn't re-send the
+others. Keep the item values and change them, rather than making them all again.
+
 Constructors: `hlivekit.List(name, ...)` / `hlivekit.NewComponentList(name, ...)`.
 Methods: `Add`, `AddItem(items ...l.Teardowner)`, `RemoveItems`, `RemoveAllItems`.
 

@@ -45,6 +45,8 @@ const (
 	DiffUpdate DiffType = "u"
 	DiffCreate DiffType = "c"
 	DiffDelete DiffType = "d"
+	// DiffMove changes the position of a node among its siblings
+	DiffMove DiffType = "m"
 )
 
 var newline = []byte{'\n'}
