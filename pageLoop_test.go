@@ -20,6 +20,7 @@ import (
 // testSession is a stand in for a browser
 type testSession struct {
 	t       *testing.T
+	page    *l.Page
 	receive chan l.MessageWS
 	// Number of messages with DOM changes
 	diffs atomic.Int64
@@ -34,7 +35,7 @@ func connect(t *testing.T, page *l.Page) *testSession {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
-	s := &testSession{t: t, receive: make(chan l.MessageWS), done: make(chan error, 1)}
+	s := &testSession{t: t, page: page, receive: make(chan l.MessageWS), done: make(chan error, 1)}
 	send := make(chan l.MessageWS)
 
 	go func() {

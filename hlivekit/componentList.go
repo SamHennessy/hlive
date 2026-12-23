@@ -13,7 +13,7 @@ var ErrInvalidListAdd = errors.New("value is not valid for a list")
 //
 // As the Node values in ComponentList are often added and removed there lies the possibility of memory leaks. To
 // prevent this the items in the list must be Teardowner values. The list will call Teardown on each item as long as
-// they are removed using its RemoveItem and RemoveAllItems functions.
+// they are removed using its RemoveItem and RemoveAllItems functions. PubSub needs this to unsubscribe them.
 //
 // See NewComponentMountable, CM, WrapMountable, and WM for help with creating Teardowner values.
 type ComponentList struct {

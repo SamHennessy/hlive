@@ -44,6 +44,8 @@ type Page struct {
 	sessID string
 	// Component caches, to prevent walking to tree to find something
 	eventBindings *sync.Map
+	// The components that are on the page
+	components *pageComponents
 	// Channel of outbound messages.
 	send chan<- MessageWS
 	// Channel of inbound messages.
@@ -74,6 +76,8 @@ func NewPage(options ...PageOption) *Page {
 		logger: slog.New(slog.DiscardHandler),
 	}
 
+	p.components = newPageComponents(p.sessionContext)
+
 	for i := 0; i < len(options); i++ {
 		options[i](p)
 	}
@@ -95,8 +99,8 @@ func NewPage(options ...PageOption) *Page {
 	if p.pipelineDiff == nil {
 		p.pipelineDiff = NewPipeline(
 			PipelineProcessorAttributePluginMount(p),
-			PipelineProcessorMount(),
-			PipelineProcessorEventBindingCache(p.eventBindings),
+			pipelineProcessorMount(p.components),
+			pipelineProcessorEventBindingCache(p.eventBindings, p.components),
 			PipelineProcessorUnmount(p),
 			PipelineProcessorConvertToString(),
 		)
@@ -307,9 +311,25 @@ func (p *Page) connect(ctx context.Context) {
 	}
 }
 
+// sessionContext is done when the session ends. It's nil if there isn't one.
+func (p *Page) sessionContext() context.Context {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+
+	if p.loop == nil {
+		return nil
+	}
+
+	return p.loop.ctx
+}
+
 // renderPageWS does a single render for one or more requests. Must be called with renderMu locked.
-func (p *Page) renderPageWS(requests []context.Context) {
+//
+// It returns the components that are no longer on the page, they need to be unmounted.
+func (p *Page) renderPageWS(requests []context.Context) []*pageComponent {
 	ctx := requests[0]
+
+	p.components.startRender()
 
 	// Do a dynamic render
 	diffs, err := p.renderWS(ctx)
@@ -330,13 +350,21 @@ func (p *Page) renderPageWS(requests []context.Context) {
 		// Only the first request had anything to change
 		diffs = nil
 	}
+
+	// We may not have got to them all
+	if err != nil {
+		return nil
+	}
+
+	return p.components.removed()
 }
 
 func (p *Page) wsSend(ctx context.Context, message string) {
 	p.logger.Log(ctx, LevelTrace, "ws send", "msg", message)
 
+	// Not the context we were passed. The browser needs every change, even if whatever asked for it has been cancelled.
 	select {
-	case <-ctx.Done():
+	case <-p.sessionContext().Done():
 	case p.send <- MessageWS{Message: []byte(message)}:
 	}
 }
@@ -490,18 +518,16 @@ func (p *Page) getNodes() *NodeGroup {
 
 // Must be called with renderMu locked
 // Will fail if plugins invalidate the tree
-func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) {
-	select {
-	case <-ctx.Done():
-		return
-	default:
-	}
+//
+// It returns the components that are no longer on the page, they need to be unmounted.
+func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) []*pageComponent {
+	p.components.startRender()
 
 	oldTag := p.GetBrowserNodeByID(comp.GetID())
 	if oldTag == nil {
 		p.logger.Error("render component ws: can't find component in tree", "id", comp.GetID(), "name", comp.GetName())
 
-		return
+		return nil
 	}
 
 	// TODO: replace discard
@@ -509,7 +535,7 @@ func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) {
 	if err != nil {
 		p.logger.Error("render component ws: pipeline run node", "id", comp.GetID(), "name", comp.GetName())
 
-		return
+		return nil
 	}
 
 	var newTag *Tag
@@ -524,30 +550,37 @@ func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) {
 	if !ok {
 		p.logger.Error("render component ws: new node is not a tag, component, or group", "id", comp.GetID(), "name", comp.GetName())
 
-		return
+		return nil
 	}
 
 	diffs, err := p.differ.Trees(comp.GetID(), "", oldTag, newTag)
 	if err != nil {
 		p.logger.Error("diff trees", "error", err, "id", comp.GetID(), "name", comp.GetName())
 
-		return
+		return nil
 	}
 
-	if len(diffs) != 0 {
-		p.wsSend(ctx, p.diffsToMsg(diffs))
-
-		p.mu.Lock()
-		oldTag.mu.Lock()
-
-		oldTag.name = newTag.name
-		oldTag.void = newTag.void
-		oldTag.attributes = newTag.attributes
-		oldTag.nodes = newTag.nodes
-
-		oldTag.mu.Unlock()
-		p.mu.Unlock()
+	if len(diffs) == 0 {
+		return nil
 	}
+
+	before := map[string]struct{}{}
+	componentIDs(oldTag, before)
+
+	p.wsSend(ctx, p.diffsToMsg(diffs))
+
+	p.mu.Lock()
+	oldTag.mu.Lock()
+
+	oldTag.name = newTag.name
+	oldTag.void = newTag.void
+	oldTag.attributes = newTag.attributes
+	oldTag.nodes = newTag.nodes
+
+	oldTag.mu.Unlock()
+	p.mu.Unlock()
+
+	return p.components.removedFrom(before, p.DOMBrowser())
 }
 
 func (p *Page) GetBrowserNodeByID(id string) *Tag {
