@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -33,8 +32,12 @@ type Page struct {
 	dom DOM
 	// What we think is the browser DOM is
 	domBrowser any
-	// Lock the page for writes
+	// Held while rendering. Don't wait for it in anything that a component could call when it's being mounted.
+	renderMu sync.Mutex
+	// Protects domBrowser, sessID, send, receive, and loop
 	mu sync.RWMutex
+	// Runs the page once a browser has connected
+	loop *pageLoop
 	// sessID is the WebSocket connection session id
 	// only one page will have this at a time but is can be passed from page to page if connection is kept open
 	sessID string
@@ -146,11 +149,26 @@ func (p *Page) Close(ctx context.Context) {
 }
 
 func (p *Page) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	p.mu.Lock()
+	p.renderMu.Lock()
+	defer p.renderUnlock()
+
 	if err := p.serverHTTP(w, r); err != nil {
 		p.logger.Error("server http", "error", err)
 	}
-	p.mu.Unlock()
+}
+
+// renderUnlock is for renders that aren't done by the loop. The loop won't have waited for this one to finish, so let it
+// know that it can now render.
+func (p *Page) renderUnlock() {
+	p.renderMu.Unlock()
+
+	p.mu.RLock()
+	loop := p.loop
+	p.mu.RUnlock()
+
+	if loop != nil {
+		loop.wakeUp()
+	}
 }
 
 func (p *Page) serverHTTP(w http.ResponseWriter, r *http.Request) error {
@@ -160,8 +178,8 @@ func (p *Page) serverHTTP(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (p *Page) RunRenderPipeline(ctx context.Context, w io.Writer) (*NodeGroup, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.renderMu.Lock()
+	defer p.renderUnlock()
 
 	return p.runRenderPipeline(ctx, w)
 }
@@ -179,8 +197,8 @@ start:
 }
 
 func (p *Page) RunDiffPipeline(ctx context.Context, w io.Writer) (*NodeGroup, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.renderMu.Lock()
+	defer p.renderUnlock()
 
 	return p.runDiffPipeline(ctx, w)
 }
@@ -197,8 +215,14 @@ start:
 	return tree, err
 }
 
+// ServeWS runs the page for a connected browser, it returns when the connection has ended.
+//
+// Event handlers are run one at a time, in order. A panic in an event handler, or while rendering, ends the session and
+// returns an ErrSessionPanic error.
 func (p *Page) ServeWS(ctx context.Context, sessID string, send chan<- MessageWS, receive <-chan MessageWS) error {
-	var err error
+	loop := newPageLoop(ctx, p)
+	defer loop.cancel(nil)
+
 	p.mu.Lock()
 
 	if p.send == nil {
@@ -209,25 +233,39 @@ func (p *Page) ServeWS(ctx context.Context, sessID string, send chan<- MessageWS
 		p.receive = receive
 	}
 
-	// Send session id, it may be new or have changed
+	// It may be new or have changed
 	p.sessID = sessID
-	p.wsSend(ctx, "s|id|"+sessID)
-
-	// Do an initial render
-	if p.domBrowser == nil {
-		p.logger.Debug("ServeWS: browser render")
-		// We need a static render
-		p.domBrowser, err = p.runRenderPipeline(ctx, io.Discard)
-		if err != nil {
-			p.logger.Error("ServeWS: render pipeline", "error", err)
-		}
-	}
-
-	// Add render function to context
-	ctx = context.WithValue(ctx, CtxRender, p.executeRenderWS)
-	ctx = context.WithValue(ctx, CtxRenderComponent, p.renderComponentWS)
+	p.loop = loop
+	receive = p.receive
 
 	p.mu.Unlock()
+
+	loop.turn(p.connect)
+
+	defer loop.turn(func(ctx context.Context) {
+		for i := 0; i < len(p.hookUnmount); i++ {
+			p.hookUnmount[i](ctx, p)
+		}
+	})
+
+	return loop.run(receive)
+}
+
+// connect gets the browser up to date with the page.
+func (p *Page) connect(ctx context.Context) {
+	p.wsSend(ctx, "s|id|"+p.GetSessionID())
+
+	// Do an initial render
+	if p.DOMBrowser() == nil {
+		p.logger.Debug("ServeWS: browser render")
+		// We need a static render
+		tree, err := p.RunRenderPipeline(ctx, io.Discard)
+		if err != nil {
+			p.logger.Error("ServeWS: render pipeline", "error", err)
+		} else {
+			p.SetDOMBrowser(tree)
+		}
+	}
 
 	// TODO: add tests
 	for i := 0; i < len(p.hookBeforeMount); i++ {
@@ -235,97 +273,17 @@ func (p *Page) ServeWS(ctx context.Context, sessID string, send chan<- MessageWS
 	}
 
 	// Do a dynamic render
-	p.executeRenderWS(ctx)
+	Render(ctx)
 
 	// TODO: add tests
 	for i := 0; i < len(p.hookMount); i++ {
 		p.hookMount[i](ctx, p)
 	}
-
-	defer func() {
-		for i := 0; i < len(p.hookUnmount); i++ {
-			p.hookUnmount[i](ctx, p)
-		}
-	}()
-
-	taskQueue := make(chan func())
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case task := <-taskQueue:
-				task()
-			}
-		}
-	}()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case messageWS, ok := <-p.receive:
-			if !ok {
-				return nil
-			}
-
-			// We can't block here else we can't close and events here can trigger a close
-			go func() {
-				f := func() {
-					message := messageWS.Message
-					msg := websocketMessage{Data: map[string]string{}}
-
-					if messageWS.IsBinary {
-						msgParts := bytes.SplitN(message, []byte("\n\n"), 2)
-
-						if len(msgParts) != 2 {
-							p.logger.Error("invalid binary message")
-
-							return
-						}
-
-						message = msgParts[0]
-						msg.fileData = msgParts[1]
-					}
-
-					p.logger.Log(ctx, LevelTrace, "ws msg recv", "msg", string(message))
-
-					if err := json.Unmarshal(message, &msg); err != nil {
-						p.logger.Error("ws msg unmarshal", "error", err, "json", string(message))
-
-						return
-					}
-
-					switch msg.Typ {
-					// log
-					case "l":
-						p.logger.Info("ws log", "log", msg.Data["m"], "sess", sessID)
-					// Event
-					case "e":
-						if len(msg.fileData) != 0 && msg.File != nil {
-							msg.File.Data = msg.fileData
-						}
-
-						// Call handler
-						go p.processMsgEvent(ctx, msg)
-					default:
-						p.logger.Error("ws msg recv: unexpected message format", "msg", string(message))
-					}
-				}
-
-				select {
-				case <-ctx.Done():
-					return
-				case taskQueue <- f:
-				}
-			}()
-		}
-	}
 }
 
-func (p *Page) executeRenderWS(ctx context.Context) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+// renderPageWS does a single render for one or more requests. Must be called with renderMu locked.
+func (p *Page) renderPageWS(requests []context.Context) {
+	ctx := requests[0]
 
 	// Do a dynamic render
 	diffs, err := p.renderWS(ctx)
@@ -338,8 +296,13 @@ func (p *Page) executeRenderWS(ctx context.Context) {
 		p.wsSend(ctx, p.diffsToMsg(diffs))
 	}
 
-	for i := 0; i < len(p.hookAfterRender); i++ {
-		p.hookAfterRender[i](ctx, diffs, p.send)
+	for i := 0; i < len(requests); i++ {
+		for j := 0; j < len(p.hookAfterRender); j++ {
+			p.hookAfterRender[j](requests[i], diffs, p.send)
+		}
+
+		// Only the first request had anything to change
+		diffs = nil
 	}
 }
 
@@ -465,7 +428,7 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 
 			// Auto Render?
 			if e.Binding.Component.IsAutoRender() {
-				p.executeRenderWS(ctx)
+				Render(ctx)
 			}
 		}
 	}
@@ -478,12 +441,12 @@ func (p *Page) renderWS(ctx context.Context) ([]Diff, error) {
 		return nil, fmt.Errorf("run pipeline: %w", err)
 	}
 
-	diffs, err := p.differ.Trees("doc", "", p.domBrowser, tree)
+	diffs, err := p.differ.Trees("doc", "", p.DOMBrowser(), tree)
 	if err != nil {
 		return nil, fmt.Errorf("diff old and new tag trees: %w", err)
 	}
 
-	p.domBrowser = tree
+	p.SetDOMBrowser(tree)
 
 	return diffs, nil
 }
@@ -499,7 +462,7 @@ func (p *Page) getNodes() *NodeGroup {
 	return G(p.dom.docType, p.dom.html)
 }
 
-// Gets a lock as it acts like a public function
+// Must be called with renderMu locked
 // Will fail if plugins invalidate the tree
 func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) {
 	select {
@@ -508,10 +471,7 @@ func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) {
 	default:
 	}
 
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	oldTag := p.findComponentInTree(comp.GetID())
+	oldTag := p.GetBrowserNodeByID(comp.GetID())
 	if oldTag == nil {
 		p.logger.Error("render component ws: can't find component in tree", "id", comp.GetID(), "name", comp.GetName())
 
@@ -551,10 +511,16 @@ func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) {
 	if len(diffs) != 0 {
 		p.wsSend(ctx, p.diffsToMsg(diffs))
 
+		p.mu.Lock()
+		oldTag.mu.Lock()
+
 		oldTag.name = newTag.name
 		oldTag.void = newTag.void
 		oldTag.attributes = newTag.attributes
 		oldTag.nodes = newTag.nodes
+
+		oldTag.mu.Unlock()
+		p.mu.Unlock()
 	}
 }
 
@@ -562,10 +528,6 @@ func (p *Page) GetBrowserNodeByID(id string) *Tag {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 
-	return p.findComponent(id, p.domBrowser)
-}
-
-func (p *Page) findComponentInTree(id string) *Tag {
 	return p.findComponent(id, p.domBrowser)
 }
 
