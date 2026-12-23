@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"log/slog"
-
 	"github.com/gorilla/websocket"
 	"github.com/vmihailenco/msgpack/v5"
 )
@@ -19,7 +17,6 @@ func NewPageServerWithSessionStore(pf func() *Page, sess *PageSessionStore) *Pag
 	return &PageServer{
 		pageFunc: pf,
 		Sessions: sess,
-		logger:   slog.New(slog.DiscardHandler),
 	}
 }
 
@@ -28,7 +25,6 @@ type PageServer struct {
 	Upgrader websocket.Upgrader
 
 	pageFunc func() *Page
-	logger   *slog.Logger
 }
 
 func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -97,18 +93,18 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	hhash := r.URL.Query().Get("hhash")
 
-	s.logger = sess.GetPage().logger
-	s.logger.Debug("ws start", "sessionID", sessID, "hash", hhash)
+	logger := sess.GetPage().logger
+	logger.Debug("ws start", "sessionID", sessID, "hash", hhash)
 
 	if sess.GetPage().cache != nil && hhash != "" && sessID == "1" {
 		val, hit := sess.GetPage().cache.Get(hhash)
 
 		b, ok := val.([]byte)
 		if hit && ok {
-			s.logger.Debug("cache get", "hit", hit, "hhash", hhash, "size", len(b)/1024)
+			logger.Debug("cache get", "hit", hit, "hhash", hhash, "size", len(b)/1024)
 			newTree := G()
 			if err := msgpack.Unmarshal(b, newTree); err != nil {
-				s.logger.Error("ServeHTTP: msgpack.Unmarshal", "error", err)
+				logger.Error("ServeHTTP: msgpack.Unmarshal", "error", err)
 			} else {
 				sess.GetPage().domBrowser = newTree
 			}
@@ -121,7 +117,7 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	sess.wsConn, err = s.Upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		sess.muSess.Unlock()
-		s.logger.Error("ws upgrade", "error", err)
+		logger.Error("ws upgrade", "error", err)
 		w.WriteHeader(http.StatusInternalServerError)
 
 		return
@@ -137,9 +133,17 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if err := sess.GetPage().ServeWS(sess.GetContextPage(), sess.GetID(), sess.Send, sess.Receive); err != nil {
 		sess.GetPage().logger.Error("ws serve", "error", err)
-		w.WriteHeader(http.StatusInternalServerError)
+		// It's too late for an HTTP status, the connection is now a WebSocket. The browser will show that it's disconnected.
+		sess.closeConn(websocket.CloseInternalServerErr, "session ended")
 	}
 
 	// This needs to say open to keep the context active
-	<-sess.done
+	for {
+		select {
+		case <-sess.done:
+			return
+		case <-sess.Receive:
+			// The page has stopped listening, don't block readPump as it needs to see the connection close
+		}
+	}
 }

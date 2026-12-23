@@ -158,6 +158,13 @@ func main() {
 
 The `ctx` passed to your handler is what `Render`/`RenderComponent` need.
 
+When the render happens depends on where you call it from:
+
+- **In an event handler**: straight away, so you can show a loading state part way
+  through.
+- **Anywhere else** (a goroutine, a ticker, `Mount`, another user's session): soon
+  after. The call doesn't wait, and several requests may be done by one render.
+
 ## Lifecycle (CM components)
 
 ```go
@@ -177,6 +184,13 @@ cm.SetUnmount(func(ctx context.Context) { /* cleanup before removal */ })
   (SSR — `Mount` is **not** called) and then a WebSocket connection (where
   `Mount` runs and live diffing begins). The WS connects to the same URL with
   `?hlive=1`. One `Page` instance = one connected user.
+- **Handlers run one at a time.** Each session runs its event handlers in the order
+  the browser sent them. A slow handler holds up that user's other events and
+  renders (not other users), so do slow work in a goroutine and call
+  `RenderComponent` when it's done.
+- **A panic ends the session.** A panic in a handler, or while rendering, is logged
+  and disconnects that user only. A panic in a goroutine you start yourself still
+  stops the whole program, as with any Go code.
 - **`GetNodes` must be deterministic.** A `Tag`'s children are read many times,
   not only at render. Do **no** I/O and make no state changes when building
   children — fetch data in event handlers or `Mount`, not while constructing the

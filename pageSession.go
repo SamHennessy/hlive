@@ -86,6 +86,11 @@ func (sess *PageSession) readPump() {
 		case <-sess.GetContextInitial().Done():
 			return
 		default:
+			// We could have been waiting for an event handler to finish, don't count that time against the browser
+			if err := sess.wsConn.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
+				sess.logger.Error("read pump set read deadline", "error", err)
+			}
+
 			sess.muRead.Lock()
 
 			mt, message, err := sess.wsConn.ReadMessage()
@@ -108,6 +113,20 @@ func (sess *PageSession) readPump() {
 				IsBinary: mt == websocket.BinaryMessage,
 			}
 		}
+	}
+}
+
+// closeConn tells the browser why the connection is ending and then closes it. This will cause readPump to finish.
+func (sess *PageSession) closeConn(code int, reason string) {
+	msg := websocket.FormatCloseMessage(code, reason)
+
+	// Doesn't need muWrite, it's safe to call these at the same time as any other method
+	if err := sess.wsConn.WriteControl(websocket.CloseMessage, msg, time.Now().Add(writeWait)); err != nil {
+		sess.logger.Debug("close conn: write close message", "error", err)
+	}
+
+	if err := sess.wsConn.Close(); err != nil {
+		sess.logger.Debug("close conn", "error", err)
 	}
 }
 
