@@ -79,8 +79,10 @@ func PipelineProcessorUnmount(page *Page) *PipelineProcessor {
 
 	page.hookClose = append(page.hookClose, func(ctx context.Context, page *Page) {
 		cache.Range(func(key, value interface{}) bool {
+			cache.Delete(key)
+
 			if unmounter, ok := value.(Unmounter); ok && unmounter != nil {
-				unmounter.Unmount(ctx)
+				page.cleanUp("unmount", func() { unmounter.Unmount(ctx) })
 			}
 
 			return true

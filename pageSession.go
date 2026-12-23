@@ -2,6 +2,7 @@ package hlive
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -25,7 +26,8 @@ type PageSession struct {
 	ctxPage          context.Context //nolint:containedctx // we are a router and create new contexts from this one
 	ctxPageCancel    context.CancelFunc
 	ctxInitialCancel context.CancelFunc
-	done             chan bool
+	started          bool
+	ended            bool
 	wsConn           *websocket.Conn
 	logger           *slog.Logger
 	muSess           sync.RWMutex
@@ -45,9 +47,7 @@ type MessageWS struct {
 // reads from this goroutine.
 func (sess *PageSession) readPump() {
 	defer func() {
-		sess.muSess.Lock()
-		sess.connected = false
-		sess.muSess.Unlock()
+		sess.SetConnected(false)
 
 		sess.muWrite.Lock()
 		if err := sess.wsConn.Close(); err != nil {
@@ -60,7 +60,6 @@ func (sess *PageSession) readPump() {
 
 	sess.muWrite.Lock()
 
-	// c.conn.SetReadLimit(maxMessageSize)
 	if err := sess.wsConn.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
 		sess.logger.Error("read pump set read deadline", "error", err)
 	}
@@ -95,7 +94,10 @@ func (sess *PageSession) readPump() {
 
 			mt, message, err := sess.wsConn.ReadMessage()
 			if err != nil {
-				if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+				if errors.Is(err, websocket.ErrReadLimit) {
+					// The browser has been told, and disconnected, but it isn't going to be clear why
+					Logger.Warn("browser disconnected: message is larger than PageServer.MaxMessageSize", "sess", sess.id)
+				} else if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 					sess.logger.Debug("unexpected close error", "error", err)
 				}
 
@@ -108,12 +110,54 @@ func (sess *PageSession) readPump() {
 			sess.lastActive = time.Now()
 			sess.muSess.Unlock()
 
-			sess.Receive <- MessageWS{
-				Message:  message,
-				IsBinary: mt == websocket.BinaryMessage,
+			select {
+			case <-sess.GetContextInitial().Done():
+				return
+			case sess.Receive <- MessageWS{Message: message, IsBinary: mt == websocket.BinaryMessage}:
 			}
 		}
 	}
+}
+
+// start is called before serving the page, it returns false if the session has already ended.
+func (sess *PageSession) start() bool {
+	sess.muSess.Lock()
+	defer sess.muSess.Unlock()
+
+	sess.started = !sess.ended
+
+	return sess.started
+}
+
+// end stops the session, it's safe to call more than once. It doesn't wait, the page is closed once the event handler
+// that's running now has finished.
+func (sess *PageSession) end() {
+	sess.muSess.Lock()
+	defer sess.muSess.Unlock()
+
+	if sess.ended {
+		return
+	}
+
+	sess.ended = true
+
+	if sess.ctxInitialCancel != nil {
+		sess.ctxInitialCancel()
+	}
+
+	// There's no PageServer to do this. In a goroutine as it could be slow, and we're used by the garbage collection.
+	if !sess.started && sess.page != nil {
+		go sess.closePage(sess.page, sess.ctxPage)
+	}
+}
+
+// closePage gives the page a context that isn't cancelled, so that it can be used to save something.
+func (sess *PageSession) closePage(page *Page, ctx context.Context) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	page.Close(context.WithoutCancel(ctx))
 }
 
 // closeConn tells the browser why the connection is ending and then closes it. This will cause readPump to finish.
@@ -130,84 +174,66 @@ func (sess *PageSession) closeConn(code int, reason string) {
 	}
 }
 
-// writePump pumps messages from the hub to the websocket connection.
+// writePump sends messages to the browser. It's the only thing that does, other than closeConn.
 //
-// A goroutine running writePump is started for each connection. The
-// application ensures that there is at most one writer to a connection by
-// executing all writes from this goroutine.
+// When a write fails we disconnect, as the browser has missed a change and a WebSocket can't be used after an error.
 func (sess *PageSession) writePump() {
 	ticker := time.NewTicker(pingPeriod)
+	defer ticker.Stop()
 
 	for {
+		messageType, data := websocket.PingMessage, []byte(nil)
+
 		select {
 		case <-sess.GetContextInitial().Done():
-			ticker.Stop()
-
 			return
 		case message, ok := <-sess.Send:
-			sess.muWrite.Lock()
-
-			if err := sess.wsConn.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
-				sess.logger.Error("write pump: message set write deadline", "error", err)
-			}
-
-			sess.muWrite.Unlock()
-
 			if !ok {
-				// Send channel closed.
-				sess.muWrite.Lock()
-
-				if err := sess.wsConn.WriteMessage(websocket.CloseMessage, []byte{}); err != nil {
-					sess.logger.Error("write pump: write close message", "error", err)
-				}
-
-				sess.muWrite.Unlock()
+				sess.closeConn(websocket.CloseNormalClosure, "")
 
 				return
 			}
 
-			mt := websocket.TextMessage
+			messageType, data = websocket.TextMessage, message.Message
 			if message.IsBinary {
-				mt = websocket.BinaryMessage
+				messageType = websocket.BinaryMessage
 			}
-
-			sess.muWrite.Lock()
-
-			w, err := sess.wsConn.NextWriter(mt)
-			if err != nil {
-				sess.logger.Error("write pump: create writer", "error", err)
-
-				sess.muWrite.Unlock()
-
-				continue
-			}
-
-			if _, err := w.Write(message.Message); err != nil {
-				sess.logger.Error("write pump: write first message", "error", err)
-			}
-
-			if err := w.Close(); err != nil {
-				sess.logger.Error("write pump: close write", "error", err)
-			}
-
-			sess.muWrite.Unlock()
-
 		case <-ticker.C:
 			sess.logger.Log(context.Background(), LevelTrace, "ws ping")
+		}
 
-			sess.muWrite.Lock()
+		if err := sess.write(messageType, data); err != nil {
+			sess.logger.Debug("write pump", "error", err, "sess", sess.id)
+			// readPump also does this, but it could be waiting for an event handler to finish
+			sess.SetConnected(false)
+			sess.closeConn(websocket.CloseGoingAway, "write failed")
 
-			if err := sess.wsConn.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
-				sess.logger.Error("write pump: ping tick: set write deadline", "error", err)
-			}
-
-			if err := sess.wsConn.WriteMessage(websocket.PingMessage, nil); err != nil {
-				sess.logger.Error("write pump: ping tick: write write message", "error", err)
-			}
-
-			sess.muWrite.Unlock()
+			break
 		}
 	}
+
+	// The page doesn't know that it's been disconnected, don't make it wait
+	for {
+		select {
+		case <-sess.GetContextInitial().Done():
+			return
+		case _, ok := <-sess.Send:
+			if !ok {
+				return
+			}
+		}
+	}
+}
+
+func (sess *PageSession) write(messageType int, data []byte) error {
+	sess.muWrite.Lock()
+	defer sess.muWrite.Unlock()
+
+	if err := sess.wsConn.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
+		return err
+	}
+
+	return sess.wsConn.WriteMessage(messageType, data)
 }
 
 func (sess *PageSession) GetPage() *Page {

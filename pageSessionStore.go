@@ -61,7 +61,8 @@ func (pss *PageSessionStore) NewWithContext(ctx context.Context) (*PageSession, 
 		logger:  slog.New(slog.DiscardHandler),
 		Send:    make(chan MessageWS),
 		Receive: make(chan MessageWS),
-		done:    make(chan bool),
+		// So that it isn't removed before it's had a chance to connect
+		lastActive: time.Now(),
 	}
 
 	pss.sessions.Store(ps.id, ps)
@@ -136,15 +137,7 @@ func (pss *PageSessionStore) GarbageCollection() {
 				sess.muSess.RUnlock()
 
 				if now.Sub(la) > pss.DisconnectTimeout {
-					if sess.page != nil {
-						sess.page.Close(sess.ctxPage)
-					}
-
-					if sess.ctxInitialCancel != nil {
-						sess.ctxInitialCancel()
-					}
-
-					close(sess.done)
+					sess.end()
 					pss.mapDelete(id)
 				}
 
@@ -154,16 +147,14 @@ func (pss *PageSessionStore) GarbageCollection() {
 	}
 }
 
+// Delete ends a session. It doesn't wait for a running event handler to finish, or for the page to be unmounted.
 func (pss *PageSessionStore) Delete(id string) {
 	ps := pss.mapGet(id)
 	if ps == nil {
 		return
 	}
 
-	if ps.GetPage() != nil {
-		ps.GetPage().Close(ps.GetContextPage())
-	}
-
+	ps.end()
 	pss.mapDelete(id)
 }
 

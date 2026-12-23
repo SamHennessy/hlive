@@ -15,14 +15,18 @@ func NewPageServer(pf func() *Page) *PageServer {
 
 func NewPageServerWithSessionStore(pf func() *Page, sess *PageSessionStore) *PageServer {
 	return &PageServer{
-		pageFunc: pf,
-		Sessions: sess,
+		pageFunc:       pf,
+		Sessions:       sess,
+		MaxMessageSize: WebSocketMaxMessageSizeDefault,
 	}
 }
 
 type PageServer struct {
 	Sessions *PageSessionStore
 	Upgrader websocket.Upgrader
+	// MaxMessageSize is the largest message, in bytes, that a browser can send. It's disconnected if it sends a larger one.
+	// A file upload is a single message, so this also limits the size of those. Zero means there's no limit.
+	MaxMessageSize int64
 
 	pageFunc func() *Page
 }
@@ -57,6 +61,9 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		sess.ctxInitial, sess.ctxInitialCancel = context.WithCancel(r.Context())
 		sess.ctxPage, sess.ctxPageCancel = context.WithCancel(sess.ctxInitial)
 		sess.muSess.Unlock()
+
+		// A session can't be resumed, so once we're done with it make room for another
+		defer s.Sessions.Delete(sess.GetID())
 	} else { // Reconnect
 		// TODO: need to rethink reconnect and double check my assumptions
 		//sess = s.Sessions.Get(sessID)
@@ -117,8 +124,8 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	sess.wsConn, err = s.Upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		sess.muSess.Unlock()
+		// The upgrader has sent the response
 		logger.Error("ws upgrade", "error", err)
-		w.WriteHeader(http.StatusInternalServerError)
 
 		return
 	}
@@ -128,22 +135,34 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	sess.muSess.Unlock()
 
+	if !sess.start() {
+		sess.closeConn(websocket.CloseGoingAway, "session ended")
+
+		return
+	}
+
+	if s.MaxMessageSize > 0 {
+		sess.wsConn.SetReadLimit(s.MaxMessageSize)
+	}
+
 	go sess.writePump()
 	go sess.readPump()
 
-	if err := sess.GetPage().ServeWS(sess.GetContextPage(), sess.GetID(), sess.Send, sess.Receive); err != nil {
-		sess.GetPage().logger.Error("ws serve", "error", err)
-		// It's too late for an HTTP status, the connection is now a WebSocket. The browser will show that it's disconnected.
-		sess.closeConn(websocket.CloseInternalServerErr, "session ended")
-	}
+	page, ctx := sess.GetPage(), sess.GetContextPage()
 
-	// This needs to say open to keep the context active
-	for {
-		select {
-		case <-sess.done:
-			return
-		case <-sess.Receive:
-			// The page has stopped listening, don't block readPump as it needs to see the connection close
+	err = page.serveWS(ctx, sess.GetID(), sess.Send, sess.Receive, func() {
+		// Do this first as unmounting could be slow. It's too late for an HTTP status, the connection is now a WebSocket. The
+		// browser will show that it's disconnected.
+		if ctx.Err() == nil {
+			sess.closeConn(websocket.CloseInternalServerErr, "session ended")
+		} else {
+			sess.closeConn(websocket.CloseGoingAway, "session ended")
 		}
+
+		s.Sessions.Delete(sess.GetID())
+		sess.closePage(page, ctx)
+	})
+	if err != nil {
+		logger.Error("ws serve", "error", err)
 	}
 }
