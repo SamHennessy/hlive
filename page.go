@@ -413,7 +413,7 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 				ctx, e = p.hookBeforeEvent[j](ctx, e)
 			}
 
-			e.Binding.Handler(ctx, e)
+			warnIfSlow(e.Binding.Handler, func() { e.Binding.Handler(ctx, e) })
 
 			// Hook
 			for j := 0; j < len(p.hookAfterEvent); j++ {

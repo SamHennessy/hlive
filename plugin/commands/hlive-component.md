@@ -35,7 +35,8 @@ Generate idiomatic Go that:
    reference (`&v`) for simple display.
 6. Gives elements you'd select in a test a stable id via hhtml's `Id("...")`.
 
-Match the surrounding file's style. Keep handlers as the place for any I/O —
+Match the surrounding file's style. Do I/O from handlers or `Mount`, using
+`l.Async` for anything that could be slow —
 never fetch data while building child nodes (`GetNodes` must stay deterministic).
 
 After generating, show how to add it to a page (`page.DOM().Body().Add(newX())`)

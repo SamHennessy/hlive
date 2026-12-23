@@ -28,7 +28,7 @@ type pageLoop struct {
 	page   *Page
 	ctx    context.Context //nolint:containedctx // it's the lifetime of the loop
 	cancel context.CancelCauseFunc
-	// Tells the loop that there is something to render
+	// Tells the loop that there is something to run or render
 	wake chan struct{}
 
 	// Protects the fields below
@@ -36,6 +36,8 @@ type pageLoop struct {
 	// One for each page render that's been asked for, they're all done by a single render
 	pendingPage []context.Context
 	pendingComp []pendingComponent
+	// Functions passed to Do. There's no limit, as making the caller wait could cause a deadlock.
+	pendingDo []func(ctx context.Context)
 }
 
 type pendingComponent struct {
@@ -57,6 +59,7 @@ func newPageLoop(ctx context.Context, page *Page) *pageLoop {
 	ctx, loop.cancel = context.WithCancelCause(ctx)
 	ctx = context.WithValue(ctx, CtxRender, loop.render)
 	ctx = context.WithValue(ctx, CtxRenderComponent, loop.renderComponent)
+	ctx = context.WithValue(ctx, CtxDo, loop.do)
 	loop.ctx = ctx
 
 	return loop
@@ -82,6 +85,7 @@ func (l *pageLoop) run(receive <-chan MessageWS) error {
 
 			l.turn(func(ctx context.Context) { l.page.processMsg(ctx, message) })
 		case <-l.wake:
+			l.runPendingDo()
 			l.renderPending()
 		}
 	}
@@ -141,6 +145,37 @@ func (l *pageLoop) recover() {
 		"sess", l.page.GetSessionID(), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
 
 	l.cancel(fmt.Errorf("%w: %v", ErrSessionPanic, r))
+}
+
+// do is what Do calls.
+func (l *pageLoop) do(f func(ctx context.Context)) {
+	l.mu.Lock()
+	// It would never be run
+	if l.ctx.Err() == nil {
+		l.pendingDo = append(l.pendingDo, f)
+	}
+	l.mu.Unlock()
+
+	l.wakeUp()
+}
+
+// runPendingDo runs everything that's waiting now, with one render for all of them. Anything they add is left for next
+// time, so that the browser gets a turn. Must only be called by run.
+func (l *pageLoop) runPendingDo() {
+	l.mu.Lock()
+	pending := l.pendingDo
+	l.pendingDo = nil
+	l.mu.Unlock()
+
+	if len(pending) == 0 {
+		return
+	}
+
+	for i := 0; i < len(pending) && l.ctx.Err() == nil; i++ {
+		l.turn(pending[i])
+	}
+
+	l.render(l.ctx)
 }
 
 // render is what Render calls.

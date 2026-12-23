@@ -165,6 +165,46 @@ When the render happens depends on where you call it from:
 - **Anywhere else** (a goroutine, a ticker, `Mount`, another user's session): soon
   after. The call doesn't wait, and several requests may be done by one render.
 
+## Slow work and goroutines — `Async` and `Do`
+
+A session runs one thing at a time, so a slow handler freezes that user's page.
+Use `l.Async` for anything slow (database, HTTP, files):
+
+```go
+l.On("click", func(ctx context.Context, _ l.Event) {
+    status.Set("Loading...") // rendered when the handler returns
+
+    l.Async(ctx,
+        // Runs in its own goroutine. Don't change the page here.
+        func(ctx context.Context) ([]Story, error) { return db.Stories(ctx) },
+        // Runs on the session, then the page renders. Change the page here.
+        func(_ context.Context, stories []Story, err error) {
+            if err != nil {
+                status.Set("Could not load stories")
+                return
+            }
+            status.Set(fmt.Sprintf("%d stories", len(stories)))
+        },
+    )
+})
+```
+
+- Pass a context with a timeout to limit `work`; `done` still runs and gets the
+  error. Call the timeout's `cancel` inside `work` or `done`, not with `defer` in
+  the handler, as the handler returns straight away.
+- A panic in `work` is logged and passed to `done` as `l.ErrAsyncPanic`.
+- If the user leaves first, `work`'s context is cancelled and `done` never runs.
+- The user can click again while `work` is running. Disable the button, or ignore
+  the click, if that matters.
+
+Use `l.Do(ctx, fn)` to change a page from your own goroutine, a ticker, or another
+user's session. `fn` never overlaps that session's handlers, and the page renders
+afterwards. `Do` doesn't wait for `fn` to run, and it renders the **whole page**; on
+a very large page that updates often, `RenderComponent` can be cheaper.
+
+`ctx` decides which session is used. To reach another user's page, keep the `ctx`
+from that page's `Mount`.
+
 ## Lifecycle (CM components)
 
 ```go
@@ -186,8 +226,8 @@ cm.SetUnmount(func(ctx context.Context) { /* cleanup before removal */ })
   `?hlive=1`. One `Page` instance = one connected user.
 - **Handlers run one at a time.** Each session runs its event handlers in the order
   the browser sent them. A slow handler holds up that user's other events and
-  renders (not other users), so do slow work in a goroutine and call
-  `RenderComponent` when it's done.
+  renders (not other users), so do slow work with `l.Async`. A handler that takes
+  more than a second logs a "slow handler" warning with its name and source line.
 - **A panic ends the session.** A panic in a handler, or while rendering, is logged
   and disconnects that user only. A panic in a goroutine you start yourself still
   stops the whole program, as with any Go code.

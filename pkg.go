@@ -34,6 +34,7 @@ type CtxKey string
 const (
 	CtxRender          CtxKey = "render"
 	CtxRenderComponent CtxKey = "render_comp"
+	CtxDo              CtxKey = "do"
 )
 
 type DiffType string
