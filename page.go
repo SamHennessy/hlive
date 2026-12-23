@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -142,10 +143,26 @@ func (p *Page) GetSessionID() string {
 	return p.sessID
 }
 
+// Close unmounts the components, and calls the close hooks. A panic in one of them is logged and doesn't stop the others.
+//
+// You don't need to call this when using a PageServer. It's called after the last event handler has finished.
 func (p *Page) Close(ctx context.Context) {
 	for i := 0; i < len(p.hookClose); i++ {
-		p.hookClose[i](ctx, p)
+		p.cleanUp("close hook", func() { p.hookClose[i](ctx, p) })
 	}
+}
+
+// cleanUp calls f, a panic is logged but otherwise ignored. We're finished with the page so its state doesn't matter, and
+// there may be other things to clean up.
+func (p *Page) cleanUp(what string, f func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			Logger.Error("panic: "+what,
+				"sess", p.GetSessionID(), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+		}
+	}()
+
+	f()
 }
 
 func (p *Page) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -220,6 +237,13 @@ start:
 // Event handlers are run one at a time, in order. A panic in an event handler, or while rendering, ends the session and
 // returns an ErrSessionPanic error.
 func (p *Page) ServeWS(ctx context.Context, sessID string, send chan<- MessageWS, receive <-chan MessageWS) error {
+	return p.serveWS(ctx, sessID, send, receive, func() {})
+}
+
+// serveWS calls ended after the last event handler has finished, and before the unmount hooks.
+func (p *Page) serveWS(
+	ctx context.Context, sessID string, send chan<- MessageWS, receive <-chan MessageWS, ended func(),
+) error {
 	loop := newPageLoop(ctx, p)
 	defer loop.cancel(nil)
 
@@ -242,13 +266,15 @@ func (p *Page) ServeWS(ctx context.Context, sessID string, send chan<- MessageWS
 
 	loop.turn(p.connect)
 
-	defer loop.turn(func(ctx context.Context) {
-		for i := 0; i < len(p.hookUnmount); i++ {
-			p.hookUnmount[i](ctx, p)
-		}
-	})
+	err := loop.run(receive)
 
-	return loop.run(receive)
+	ended()
+
+	for i := 0; i < len(p.hookUnmount); i++ {
+		p.cleanUp("unmount hook", func() { p.hookUnmount[i](loop.ctx, p) })
+	}
+
+	return err
 }
 
 // connect gets the browser up to date with the page.

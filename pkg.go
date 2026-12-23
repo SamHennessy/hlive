@@ -26,6 +26,7 @@ const (
 	WebSocketDisconnectTimeoutDefault      = time.Second * 5
 	PageSessionLimitDefault                = 1000
 	PageSessionGarbageCollectionTick       = time.Second
+	WebSocketMaxMessageSizeDefault         = 32 * 1024 * 1024 // 32 MB
 )
 
 type CtxKey string
@@ -57,7 +58,4 @@ const (
 
 	// Send pings to peer with this period. Must be less than pongWait.
 	pingPeriod = (pongWait * 9) / 10
-
-	// Maximum message size allowed from peer.
-	// maxMessageSize = 512
 )

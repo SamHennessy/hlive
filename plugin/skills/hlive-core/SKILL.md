@@ -215,6 +215,13 @@ cm.SetMount(func(ctx context.Context) {
 cm.SetUnmount(func(ctx context.Context) { /* cleanup before removal */ })
 ```
 
+`Unmount` runs once, after the user has gone and their last event handler has
+finished, so it never overlaps one. By default that's about 5 seconds after they
+disconnect (`PageSessionStore.DisconnectTimeout`). The session's own context has
+been cancelled by then, but the one passed to `Unmount` hasn't, so use that to save
+something. A panic in `Unmount` is logged and the other components are still
+unmounted.
+
 `Mount` is the place to load per-session data — including values stashed in
 `ctx` by middleware.
 
@@ -231,6 +238,10 @@ cm.SetUnmount(func(ctx context.Context) { /* cleanup before removal */ })
 - **A panic ends the session.** A panic in a handler, or while rendering, is logged
   and disconnects that user only. A panic in a goroutine you start yourself still
   stops the whole program, as with any Go code.
+- **Messages from the browser have a size limit.** It's 32 MB by default, and a
+  browser that sends more is disconnected. A file upload is one message, so set
+  `MaxMessageSize` on the `PageServer` to allow larger files (or fewer). Check
+  `e.File.Size` in a `change` handler first, to show a message instead.
 - **`GetNodes` must be deterministic.** A `Tag`'s children are read many times,
   not only at render. Do **no** I/O and make no state changes when building
   children — fetch data in event handlers or `Mount`, not while constructing the
