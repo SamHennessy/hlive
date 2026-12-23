@@ -325,3 +325,122 @@ func TestPageSession_EndsWhenWritesFail(t *testing.T) {
 	waitFor(t, "unmount", unmounted)
 	eventually(t, "session to be removed", func() bool { return store.GetSessionCount() == 0 })
 }
+
+func dialReconnect(t *testing.T, server *httptest.Server, id, token string, received int) *websocket.Conn {
+	t.Helper()
+
+	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/?hlive="+id, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resp.Body.Close()
+	t.Cleanup(func() { conn.Close() })
+	conn.SetReadDeadline(time.Now().Add(5 * time.Second)) //nolint:errcheck
+
+	if err := conn.WriteJSON(map[string]any{"token": token, "received": received}); err != nil {
+		t.Fatal(err)
+	}
+
+	return conn
+}
+
+func readString(t *testing.T, conn *websocket.Conn) string {
+	t.Helper()
+
+	_, msg, err := conn.ReadMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(msg)
+}
+
+func TestPageSession_Resume(t *testing.T) {
+	t.Parallel()
+
+	unmounted := make(chan struct{})
+
+	ps, server := newPageServer(t, 10, func() *l.Page {
+		page := l.NewPage()
+		page.HookUnmountAdd(func(context.Context, *l.Page) { close(unmounted) })
+
+		return page
+	})
+	ps.Sessions.DisconnectTimeout = 2 * time.Second
+
+	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/?hlive=1&hresume=1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resp.Body.Close()
+
+	token := strings.TrimPrefix(readString(t, conn), "r|token|")
+	id := strings.TrimPrefix(readString(t, conn), "s|id|")
+	render := readString(t, conn)
+
+	if len(token) < 20 || strings.Contains(token, id) {
+		t.Errorf("unexpected token: %q", token)
+	}
+
+	// The ID isn't a secret, so it must not be enough
+	for name, bad := range map[string]*websocket.Conn{
+		"no token":      dialReconnect(t, server, id, "", 2),
+		"wrong token":   dialReconnect(t, server, id, token+"x", 2),
+		"wrong session": dialReconnect(t, server, "x", token, 2),
+	} {
+		if _, _, err := bad.ReadMessage(); !websocket.IsCloseError(err, 4001) {
+			t.Errorf("%s: unexpected error: %v", name, err)
+		}
+	}
+
+	// Still connected
+	if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"t":"l"}`)); err != nil {
+		t.Fatal(err)
+	}
+
+	time.Sleep(50 * time.Millisecond)
+
+	next := dialReconnect(t, server, id, token, 1)
+	if got := readString(t, next); got != "r|ok|1" {
+		t.Errorf("unexpected message: %q", got)
+	}
+
+	if got := readString(t, next); got != render {
+		t.Errorf("want missed render, got: %q", got)
+	}
+
+	if _, _, err := conn.ReadMessage(); err == nil {
+		t.Error("old connection is still open")
+	}
+
+	select {
+	case <-unmounted:
+		t.Fatal("session ended")
+	default:
+	}
+
+	next.Close()
+	waitFor(t, "session to end", unmounted)
+}
+
+// The time to reconnect starts when the browser disconnects, it doesn't matter how long it's been since the last event
+func TestPageSession_DisconnectTimeout(t *testing.T) {
+	t.Parallel()
+
+	ps, server := newPageServer(t, 10, func() *l.Page { return l.NewPage() })
+	ps.Sessions.DisconnectTimeout = 2 * time.Second
+
+	conn, _ := dialPage(t, server)
+
+	time.Sleep(2500 * time.Millisecond)
+	conn.Close()
+	time.Sleep(1200 * time.Millisecond)
+
+	if got := ps.Sessions.GetSessionCount(); got != 1 {
+		t.Error("session ended too soon")
+	}
+
+	eventually(t, "session to end", func() bool { return ps.Sessions.GetSessionCount() == 0 })
+}

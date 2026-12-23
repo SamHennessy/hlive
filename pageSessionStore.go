@@ -27,7 +27,8 @@ func NewPageSessionStore() *PageSessionStore {
 }
 
 type PageSessionStore struct {
-	sessions              *sync.Map
+	sessions *sync.Map
+	// DisconnectTimeout is how long a browser has to reconnect before its session ends. After that it has to reload the page.
 	DisconnectTimeout     time.Duration
 	SessionLimit          uint32
 	GarbageCollectionTick time.Duration
@@ -61,6 +62,9 @@ func (pss *PageSessionStore) NewWithContext(ctx context.Context) (*PageSession, 
 		logger:  slog.New(slog.DiscardHandler),
 		Send:    make(chan MessageWS),
 		Receive: make(chan MessageWS),
+		resumes: make(chan sessionResume),
+		// Only needs to know that there was a change
+		ackedChanged: make(chan struct{}, 1),
 		// So that it isn't removed before it's had a chance to connect
 		lastActive: time.Now(),
 	}

@@ -60,4 +60,18 @@ const (
 
 	// Send pings to peer with this period. Must be less than pongWait.
 	pingPeriod = (pongWait * 9) / 10
+
+	// Time allowed for a browser that's reconnecting to say what it wants to resume
+	resumeWait = 10 * time.Second
+	// That message is small
+	resumeMaxMessageSize = 1024
+
+	// Total size of the messages to keep, for each session, in case the browser needs to reconnect
+	outboxMaxSize = 1024 * 1024
+	// Ask the browser what it's received after sending this much, so that we don't keep it for longer than we need to
+	outboxCheckSize = 64 * 1024
+
+	// closeSessionGone is a WebSocket close code that tells the browser that its session can't be resumed, so it needs to
+	// load the page again
+	closeSessionGone = 4001
 )

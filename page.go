@@ -52,6 +52,8 @@ type Page struct {
 	receive <-chan MessageWS
 	// cache async safe
 	cache Cache
+	// The hash of the page that the browser has, empty if it's not known
+	browserHash string
 	//
 	// Hooks
 	//
@@ -113,12 +115,8 @@ func NewPage(options ...PageOption) *Page {
 		)
 	}
 
-	if p.cache != nil {
-		p.pipelineSSR.Add(PipelineProcessorRenderHashAndCache(p.logger, p.renderer, p.cache))
-		p.DOM().HTML().Add(Attrs{PageHashAttr: PageHashAttrTmpl})
-	} else {
-		p.pipelineSSR.Add(PipelineProcessorRenderer(p.renderer))
-	}
+	p.pipelineSSR.Add(PipelineProcessorRenderHashAndCache(p.logger, p.renderer, p.cache))
+	p.DOM().HTML().Add(Attrs{PageHashAttr: PageHashAttrTmpl})
 
 	return p
 }
@@ -294,6 +292,7 @@ func (p *Page) connect(ctx context.Context) {
 			p.logger.Error("ServeWS: render pipeline", "error", err)
 		} else {
 			p.SetDOMBrowser(tree)
+			p.replaceBrowserPage(ctx, tree)
 		}
 	}
 
@@ -309,6 +308,35 @@ func (p *Page) connect(ctx context.Context) {
 	for i := 0; i < len(p.hookMount); i++ {
 		p.hookMount[i](ctx, p)
 	}
+}
+
+// replaceBrowserPage sends the whole page if the browser has a different one. It would otherwise look like it's working, but
+// changes would be made in the wrong place.
+//
+// This could be because the server has been updated, or the data has changed, since the page was loaded. If the page is
+// never the same twice, for example it has the current time in it, then this happens each time that it's loaded.
+func (p *Page) replaceBrowserPage(ctx context.Context, tree *NodeGroup) {
+	if p.browserHash == "" {
+		return
+	}
+
+	hhash := treeHash(tree)
+	if hhash == p.browserHash {
+		return
+	}
+
+	LoggerDev.Warn("the page has changed since the browser loaded it, sending all of it again")
+
+	bb := bytes.NewBuffer(nil)
+	if err := p.renderer.HTML(bb, tree); err != nil {
+		p.logger.Error("replace browser page: render", "error", err)
+
+		return
+	}
+
+	doc := bytes.Replace(bb.Bytes(), []byte(PageHashAttrTmpl), []byte(hhash), 1)
+
+	p.wsSend(ctx, "s|page|"+base64.StdEncoding.EncodeToString(doc))
 }
 
 // sessionContext is done when the session ends. It's nil if there isn't one.

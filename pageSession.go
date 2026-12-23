@@ -2,11 +2,13 @@ package hlive
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
-	"sync"
-	"time"
-
 	"log/slog"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -28,11 +30,42 @@ type PageSession struct {
 	ctxInitialCancel context.CancelFunc
 	started          bool
 	ended            bool
-	wsConn           *websocket.Conn
 	logger           *slog.Logger
 	muSess           sync.RWMutex
-	muWrite          sync.RWMutex
-	muRead           sync.RWMutex
+
+	// The current connection. There can be another one that we haven't noticed has gone.
+	conn *sessionConn
+	// The browser needs this to resume the session, the ID isn't a secret. Empty if it can't be resumed.
+	resumeToken string
+	// Number of messages received
+	received uint64
+	// Held while passing on a message, so that they stay in order when the connection changes
+	muReceive sync.Mutex
+	// New connections for writePump to use
+	resumes chan sessionResume
+	// Number of the last message we know the browser has
+	acked atomic.Uint64
+	// Tells writePump that acked has changed
+	ackedChanged chan struct{}
+}
+
+// sessionConn is one of the connections used by a session.
+type sessionConn struct {
+	ws *websocket.Conn
+	// Closed when it can't be used any more
+	gone chan struct{}
+}
+
+type sessionResume struct {
+	conn *sessionConn
+	// Number of messages the browser has received
+	browserReceived uint64
+	// Number of messages we've received
+	received uint64
+}
+
+func newSessionConn(ws *websocket.Conn) *sessionConn {
+	return &sessionConn{ws: ws, gone: make(chan struct{})}
 }
 
 type MessageWS struct {
@@ -40,82 +73,126 @@ type MessageWS struct {
 	IsBinary bool
 }
 
-// readPump pumps messages from the websocket connection to the hub.
-//
-// The application runs readPump in a per-connection goroutine. The application
-// ensures that there is at most one reader on a connection by executing all
-// reads from this goroutine.
-func (sess *PageSession) readPump() {
+// readPump passes on messages from the browser, until the connection ends. Each connection has its own.
+func (sess *PageSession) readPump(conn *sessionConn) {
 	defer func() {
-		sess.SetConnected(false)
+		sess.disconnected(conn)
+		close(conn.gone)
 
-		sess.muWrite.Lock()
-		if err := sess.wsConn.Close(); err != nil {
-			sess.logger.Error("ws conn close", "error", err, "sess", sess.id)
-		} else {
-			sess.logger.Debug("ws conn close", "sess", sess.id)
+		if err := conn.ws.Close(); err != nil {
+			sess.logger.Debug("ws conn close", "error", err, "sess", sess.id)
 		}
-		sess.muWrite.Unlock()
 	}()
 
-	sess.muWrite.Lock()
-
-	if err := sess.wsConn.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
-		sess.logger.Error("read pump set read deadline", "error", err)
-	}
-
-	sess.wsConn.SetPongHandler(func(string) error {
+	// Called by ReadMessage
+	conn.ws.SetPongHandler(func(number string) error {
 		sess.logger.Log(context.Background(), LevelTrace, "ws pong")
 
-		sess.muWrite.Lock()
-
-		if err := sess.wsConn.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
-			sess.logger.Error("pong handler: set read deadline", "error", err)
-		}
-
-		sess.muWrite.Unlock()
-
-		return nil
-	})
-
-	sess.muWrite.Unlock()
-
-	for {
-		select {
-		case <-sess.GetContextInitial().Done():
-			return
-		default:
-			// We could have been waiting for an event handler to finish, don't count that time against the browser
-			if err := sess.wsConn.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
-				sess.logger.Error("read pump set read deadline", "error", err)
-			}
-
-			sess.muRead.Lock()
-
-			mt, message, err := sess.wsConn.ReadMessage()
-			if err != nil {
-				if errors.Is(err, websocket.ErrReadLimit) {
-					// The browser has been told, and disconnected, but it isn't going to be clear why
-					Logger.Warn("browser disconnected: message is larger than PageServer.MaxMessageSize", "sess", sess.id)
-				} else if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-					sess.logger.Debug("unexpected close error", "error", err)
-				}
-
-				return
-			}
-
-			sess.muRead.Unlock()
-
-			sess.muSess.Lock()
-			sess.lastActive = time.Now()
-			sess.muSess.Unlock()
+		if n, err := strconv.ParseUint(number, base10, bit64); err == nil {
+			sess.acked.Store(n)
 
 			select {
-			case <-sess.GetContextInitial().Done():
-				return
-			case sess.Receive <- MessageWS{Message: message, IsBinary: mt == websocket.BinaryMessage}:
+			case sess.ackedChanged <- struct{}{}:
+			default:
 			}
 		}
+
+		return conn.ws.SetReadDeadline(time.Now().Add(pongWait))
+	})
+
+	for {
+		// We could have been waiting for an event handler to finish, don't count that time against the browser
+		if err := conn.ws.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
+			sess.logger.Error("read pump set read deadline", "error", err)
+		}
+
+		mt, message, err := conn.ws.ReadMessage()
+		if err != nil {
+			if errors.Is(err, websocket.ErrReadLimit) {
+				// The browser has been told, and disconnected, but it isn't going to be clear why
+				Logger.Warn("browser disconnected: message is larger than PageServer.MaxMessageSize", "sess", sess.id)
+			} else if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+				sess.logger.Debug("unexpected close error", "error", err)
+			}
+
+			return
+		}
+
+		if !sess.receive(conn, MessageWS{Message: message, IsBinary: mt == websocket.BinaryMessage}) {
+			return
+		}
+	}
+}
+
+// receive passes on a message. It returns false if the connection isn't in use any more.
+func (sess *PageSession) receive(conn *sessionConn, message MessageWS) bool {
+	sess.muReceive.Lock()
+	defer sess.muReceive.Unlock()
+
+	sess.muSess.Lock()
+
+	// The browser has been told that we didn't get this one, so it will send it again
+	if sess.conn != conn {
+		sess.muSess.Unlock()
+
+		return false
+	}
+
+	sess.received++
+	sess.lastActive = time.Now()
+	ctx := sess.ctxInitial
+	sess.muSess.Unlock()
+
+	select {
+	case <-ctx.Done():
+		return false
+	case sess.Receive <- message:
+		return true
+	}
+}
+
+// disconnected starts the time that the browser has to reconnect.
+func (sess *PageSession) disconnected(conn *sessionConn) {
+	sess.muSess.Lock()
+	defer sess.muSess.Unlock()
+
+	// It may have already reconnected, or we already know
+	if sess.conn == conn && sess.connected {
+		sess.connected = false
+		sess.lastActive = time.Now()
+	}
+}
+
+// resume moves the session to a new connection. It returns false if that's not possible.
+func (sess *PageSession) resume(conn *sessionConn, token string, browserReceived uint64) bool {
+	sess.muSess.Lock()
+
+	if sess.ended || !sess.started || sess.resumeToken == "" ||
+		subtle.ConstantTimeCompare([]byte(sess.resumeToken), []byte(token)) != 1 {
+		sess.muSess.Unlock()
+
+		return false
+	}
+
+	old := sess.conn
+	sess.conn = conn
+	sess.connected = true
+	sess.lastActive = time.Now()
+
+	ctx := sess.ctxInitial
+	next := sessionResume{conn: conn, browserReceived: browserReceived, received: sess.received}
+	sess.muSess.Unlock()
+
+	// writePump could be waiting for this to accept a message
+	if err := old.ws.Close(); err != nil {
+		sess.logger.Debug("resume: close old conn", "error", err)
+	}
+
+	select {
+	case <-ctx.Done():
+		return false
+	case sess.resumes <- next:
+		return true
 	}
 }
 
@@ -160,33 +237,117 @@ func (sess *PageSession) closePage(page *Page, ctx context.Context) {
 	page.Close(context.WithoutCancel(ctx))
 }
 
-// closeConn tells the browser why the connection is ending and then closes it. This will cause readPump to finish.
+// closeConn tells the browser why the session is ending and then closes the connection. This will cause readPump to finish.
 func (sess *PageSession) closeConn(code int, reason string) {
+	sess.muSess.RLock()
+	conn := sess.conn
+	sess.muSess.RUnlock()
+
+	closeWebSocket(sess.logger, conn.ws, code, reason)
+}
+
+func closeWebSocket(logger *slog.Logger, ws *websocket.Conn, code int, reason string) {
 	msg := websocket.FormatCloseMessage(code, reason)
 
-	// Doesn't need muWrite, it's safe to call these at the same time as any other method
-	if err := sess.wsConn.WriteControl(websocket.CloseMessage, msg, time.Now().Add(writeWait)); err != nil {
-		sess.logger.Debug("close conn: write close message", "error", err)
+	// It's safe to call these at the same time as any other method
+	if err := ws.WriteControl(websocket.CloseMessage, msg, time.Now().Add(writeWait)); err != nil {
+		logger.Debug("close conn: write close message", "error", err)
 	}
 
-	if err := sess.wsConn.Close(); err != nil {
-		sess.logger.Debug("close conn", "error", err)
+	if err := ws.Close(); err != nil {
+		logger.Debug("close conn", "error", err)
 	}
 }
 
-// writePump sends messages to the browser. It's the only thing that does, other than closeConn.
+// writePump sends messages to the browser, for as long as the session lasts. It's the only thing that does, other than
+// closeConn.
 //
-// When a write fails we disconnect, as the browser has missed a change and a WebSocket can't be used after an error.
-func (sess *PageSession) writePump() {
+// The page doesn't know when the browser is disconnected. What it sends is kept, for when the browser reconnects. When a
+// write fails we disconnect, as a WebSocket can't be used after an error.
+func (sess *PageSession) writePump(conn *sessionConn) {
 	ticker := time.NewTicker(pingPeriod)
 	defer ticker.Stop()
 
+	sess.muSess.RLock()
+	token := sess.resumeToken
+	sess.muSess.RUnlock()
+
+	outbox := pageOutbox{maxSize: outboxMaxSize}
+	// Bytes sent since we last asked if the browser has them
+	unchecked := 0
+
+	// A nil conn is used when disconnected
+	write := func(messageType int, data []byte) {
+		if conn == nil {
+			return
+		}
+
+		if err := writeWebSocket(conn.ws, messageType, data); err != nil {
+			sess.logger.Debug("write pump", "error", err, "sess", sess.id)
+			// readPump also does this, but it could be waiting for an event handler to finish
+			sess.disconnected(conn)
+			closeWebSocket(sess.logger, conn.ws, websocket.CloseGoingAway, "write failed")
+
+			conn = nil
+		}
+	}
+
+	// The browser answers this once it has everything we sent before it
+	ping := func() {
+		unchecked = 0
+
+		sess.logger.Log(context.Background(), LevelTrace, "ws ping")
+		write(websocket.PingMessage, strconv.AppendUint(nil, outbox.last, base10))
+	}
+
+	send := func(message MessageWS) {
+		messageType := websocket.TextMessage
+		if message.IsBinary {
+			messageType = websocket.BinaryMessage
+		}
+
+		write(messageType, message.Message)
+	}
+
+	if token != "" {
+		write(websocket.TextMessage, []byte("r|token|"+token))
+	}
+
 	for {
-		messageType, data := websocket.PingMessage, []byte(nil)
+		var gone <-chan struct{}
+		if conn != nil {
+			gone = conn.gone
+		}
 
 		select {
 		case <-sess.GetContextInitial().Done():
 			return
+		case <-gone:
+			conn = nil
+		case <-sess.ackedChanged:
+			outbox.received(sess.acked.Load())
+		case <-ticker.C:
+			ping()
+		case next := <-sess.resumes:
+			conn = next.conn
+
+			missed, ok := outbox.after(next.browserReceived)
+			if !ok {
+				sess.disconnected(conn)
+				closeWebSocket(sess.logger, conn.ws, closeSessionGone, "missed too much")
+
+				conn = nil
+
+				continue
+			}
+
+			write(websocket.TextMessage, []byte("r|ok|"+strconv.FormatUint(next.received, base10)))
+
+			for i := 0; i < len(missed); i++ {
+				send(missed[i])
+			}
+
+			ping()
 		case message, ok := <-sess.Send:
 			if !ok {
 				sess.closeConn(websocket.CloseNormalClosure, "")
@@ -194,46 +355,26 @@ func (sess *PageSession) writePump() {
 				return
 			}
 
-			messageType, data = websocket.TextMessage, message.Message
-			if message.IsBinary {
-				messageType = websocket.BinaryMessage
+			if token != "" {
+				outbox.add(message)
 			}
-		case <-ticker.C:
-			sess.logger.Log(context.Background(), LevelTrace, "ws ping")
-		}
 
-		if err := sess.write(messageType, data); err != nil {
-			sess.logger.Debug("write pump", "error", err, "sess", sess.id)
-			// readPump also does this, but it could be waiting for an event handler to finish
-			sess.SetConnected(false)
-			sess.closeConn(websocket.CloseGoingAway, "write failed")
+			send(message)
 
-			break
-		}
-	}
-
-	// The page doesn't know that it's been disconnected, don't make it wait
-	for {
-		select {
-		case <-sess.GetContextInitial().Done():
-			return
-		case _, ok := <-sess.Send:
-			if !ok {
-				return
+			unchecked += len(message.Message)
+			if token != "" && unchecked > outboxCheckSize {
+				ping()
 			}
 		}
 	}
 }
 
-func (sess *PageSession) write(messageType int, data []byte) error {
-	sess.muWrite.Lock()
-	defer sess.muWrite.Unlock()
-
-	if err := sess.wsConn.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
+func writeWebSocket(ws *websocket.Conn, messageType int, data []byte) error {
+	if err := ws.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
 		return err
 	}
 
-	return sess.wsConn.WriteMessage(messageType, data)
+	return ws.WriteMessage(messageType, data)
 }
 
 func (sess *PageSession) GetPage() *Page {

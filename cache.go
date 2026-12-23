@@ -6,8 +6,10 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
-
 	"log/slog"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/vmihailenco/msgpack/v5"
 )
@@ -37,25 +39,26 @@ type Cache interface {
 	Set(key any, value any)
 }
 
-// PipelineProcessorRenderHashAndCache that will cache the returned tree to support SSR
+// PipelineProcessorRenderHashAndCache adds a hash of the tree to the page. When the browser connects, it's used to check that
+// we know what the browser has. If there's a cache then the tree is added to it, so that it doesn't have to be made again.
 func PipelineProcessorRenderHashAndCache(logger *slog.Logger, renderer *Renderer, cache Cache) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyRenderer)
 
 	pp.AfterWalk = func(ctx context.Context, w io.Writer, node *NodeGroup) (*NodeGroup, error) {
 		byteBuf := bytes.NewBuffer(nil)
-		hasher := sha256.New()
-		multiW := io.MultiWriter(byteBuf, hasher)
 
-		if err := renderer.HTML(multiW, node); err != nil {
+		if err := renderer.HTML(byteBuf, node); err != nil {
 			return node, fmt.Errorf("renderer.HTML: %w", err)
 		}
 
 		doc := byteBuf.Bytes()
-		hhash := fmt.Sprintf("%x", hasher.Sum(nil))
+		hhash := treeHash(node)
 		// Add hhash to the output
 		doc = bytes.Replace(doc, []byte(PageHashAttrTmpl), []byte(hhash), 1)
 
-		if nodeBytes, err := msgpack.Marshal(node); err != nil {
+		if cache == nil {
+			// Nothing to do
+		} else if nodeBytes, err := msgpack.Marshal(node); err != nil {
 			logger.Error("PipelineProcessorRenderHashAndCache: msgpack.Marshal", "error", err)
 		} else {
 			cache.Set(hhash, nodeBytes)
@@ -70,4 +73,63 @@ func PipelineProcessorRenderHashAndCache(logger *slog.Logger, renderer *Renderer
 	}
 
 	return pp
+}
+
+// treeHash returns the same value for trees that the browser would show the same way. Attributes, styles, and classes can be
+// in any order, as they often come from a map.
+func treeHash(tree any) string {
+	return fmt.Sprintf("%x", sha256.Sum256(appendNode(nil, tree)))
+}
+
+// appendNode adds everything about a node that matters to b.
+func appendNode(b []byte, node any) []byte {
+	switch v := node.(type) {
+	case *NodeGroup:
+		list := v.Get()
+		for i := 0; i < len(list); i++ {
+			b = appendNode(b, list[i])
+		}
+	case string:
+		b = appendString(append(b, 't'), v)
+	case *HTML:
+		b = appendString(append(b, 'h'), string(*v))
+	case Tagger:
+		b = appendString(append(b, '<'), v.GetName())
+
+		attrs := slices.Clone(v.GetAttributes())
+		slices.SortFunc(attrs, func(a, b Attributer) int { return strings.Compare(a.GetName(), b.GetName()) })
+
+		for i := 0; i < len(attrs); i++ {
+			name, value := attrs[i].GetName(), attrs[i].GetValue()
+
+			switch name {
+			case "style":
+				value = sortedParts(value, ";")
+			case "class":
+				value = sortedParts(value, " ")
+			}
+
+			b = appendString(append(b, 'a'), name)
+			b = appendString(b, value)
+		}
+
+		b = append(appendNode(b, v.GetNodes()), '>')
+	}
+
+	return b
+}
+
+// appendString includes the length, so that text can't be mistaken for something else.
+func appendString(b []byte, s string) []byte {
+	b = strconv.AppendInt(b, int64(len(s)), base10)
+	b = append(b, ':')
+
+	return append(b, s...)
+}
+
+func sortedParts(value, separator string) string {
+	parts := strings.Split(value, separator)
+	slices.Sort(parts)
+
+	return strings.Join(parts, separator)
 }

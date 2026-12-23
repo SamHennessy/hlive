@@ -92,12 +92,6 @@ go test ./...
 - Send config for debug, and log level down to client side
   - Set via an attribute
 
-#### Can we make a hash of a simplified DOM tree?
-
-- If that page hash is not found in the cache then we need a fallback
-  - Force a browser reload with a new hash?
-- Need a way to know that the version of HLive has changed, if so need a hard page reload and cache bypass 
-
 #### Add support for Wails
 - would be a JS binding for reading incoming messages what just blocks when waiting for a message
 - another binding sending messages
@@ -149,8 +143,6 @@ go test ./...
 
 ### New Features/Improvements
 
-- Look for a CSS class to show on a failed reconnect
-  - Set current z-index higher than Bulma menu for default disconnect layer
 - Allow adding mount and unmount function as elements?
 
 - Add a `func() *l.NodeGroup` value
