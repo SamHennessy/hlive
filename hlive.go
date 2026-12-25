@@ -191,8 +191,18 @@ func (g *NodeGroup) Get() []any {
 		return nil
 	}
 
-	newGroup := make([]any, 0, len(g.group))
+	return g.appendLocked(make([]any, 0, len(g.group)))
+}
 
+// appendTo does the same as Get, but adds them to list.
+func (g *NodeGroup) appendTo(list []any) []any {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+
+	return g.appendLocked(list)
+}
+
+func (g *NodeGroup) appendLocked(list []any) []any {
 	for i := 0; i < len(g.group); i++ {
 		node := g.group[i]
 		if node == nil {
@@ -201,15 +211,15 @@ func (g *NodeGroup) Get() []any {
 
 		switch v := node.(type) {
 		case NodeBoxer:
-			newGroup = append(newGroup, v.GetNode())
+			list = append(list, v.GetNode())
 		case LockBoxer:
-			newGroup = append(newGroup, v.GetLockedAny())
+			list = append(list, v.GetLockedAny())
 		default:
-			newGroup = append(newGroup, node)
+			list = append(list, node)
 		}
 	}
 
-	return newGroup
+	return list
 }
 
 // E is shorthand for Elements.

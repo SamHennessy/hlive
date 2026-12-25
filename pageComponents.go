@@ -2,6 +2,7 @@ package hlive
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -115,6 +116,10 @@ func (pc *pageComponents) mountContext(ctx context.Context) (context.Context, co
 func (pc *pageComponents) setBindings(item *pageComponent, cache *sync.Map, bindings []*EventBinding) {
 	pc.mu.Lock()
 	defer pc.mu.Unlock()
+
+	if item.bindingCache == cache && slices.Equal(item.bindings, bindings) {
+		return
+	}
 
 	for i := 0; i < len(bindings); i++ {
 		cache.Store(bindings[i].ID, bindings[i])

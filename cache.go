@@ -45,16 +45,13 @@ func PipelineProcessorRenderHashAndCache(logger *slog.Logger, renderer *Renderer
 	pp := NewPipelineProcessor(PipelineProcessorKeyRenderer)
 
 	pp.AfterWalk = func(ctx context.Context, w io.Writer, node *NodeGroup) (*NodeGroup, error) {
-		byteBuf := bytes.NewBuffer(nil)
-
-		if err := renderer.HTML(byteBuf, node); err != nil {
-			return node, fmt.Errorf("renderer.HTML: %w", err)
+		// When a browser connects we only need the tree, it already has the HTML
+		needHTML := w != io.Discard
+		if !needHTML && cache == nil {
+			return node, nil
 		}
 
-		doc := byteBuf.Bytes()
 		hhash := treeHash(node)
-		// Add hhash to the output
-		doc = bytes.Replace(doc, []byte(PageHashAttrTmpl), []byte(hhash), 1)
 
 		if cache == nil {
 			// Nothing to do
@@ -64,6 +61,19 @@ func PipelineProcessorRenderHashAndCache(logger *slog.Logger, renderer *Renderer
 			cache.Set(hhash, nodeBytes)
 			logger.Debug("cache set", "hhash", hhash, "size", len(nodeBytes)/1024)
 		}
+
+		if !needHTML {
+			return node, nil
+		}
+
+		byteBuf := bytes.NewBuffer(nil)
+
+		if err := renderer.HTML(byteBuf, node); err != nil {
+			return node, fmt.Errorf("renderer.HTML: %w", err)
+		}
+
+		// Add hhash to the output
+		doc := bytes.Replace(byteBuf.Bytes(), []byte(PageHashAttrTmpl), []byte(hhash), 1)
 
 		if _, err := w.Write(doc); err != nil {
 			return node, fmt.Errorf("write doc: %w", err)

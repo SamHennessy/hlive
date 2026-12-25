@@ -156,23 +156,25 @@ func T(name string, elements ...any) *Tag {
 func NewTag(name string, elements ...any) *Tag {
 	name = strings.ToLower(name)
 
-	var void bool
-
-	switch name {
-	case "area", "base", "br", "col", "command", "embed", "hr", "img", "input", "keygen", "link", "meta", "param",
-		"source", "track", "wbr":
-		void = true
-	}
-
 	t := &Tag{
 		name:  name,
-		void:  void,
+		void:  isVoidName(name),
 		nodes: &NodeGroup{},
 	}
 
 	addElementToTag(t, elements)
 
 	return t
+}
+
+func isVoidName(name string) bool {
+	switch name {
+	case "area", "base", "br", "col", "command", "embed", "hr", "img", "input", "keygen", "link", "meta", "param",
+		"source", "track", "wbr":
+		return true
+	}
+
+	return false
 }
 
 // IsNil returns true if pointer is nil
