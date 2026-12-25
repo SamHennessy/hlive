@@ -3,7 +3,6 @@ package hlive
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 const EventBindingsCacheDefault = 10 // Default for a small page
@@ -357,7 +357,13 @@ func (p *Page) replaceBrowserPage(ctx context.Context, tree *NodeGroup) {
 
 	doc := bytes.Replace(bb.Bytes(), []byte(PageHashAttrTmpl), []byte(hhash), 1)
 
-	p.wsSend(ctx, "s|page|"+base64.StdEncoding.EncodeToString(doc))
+	var message strings.Builder
+
+	message.Grow(len(doc) + len("s|page|"))
+	message.WriteString("s|page|")
+	writeMsgContent(&message, doc)
+
+	p.wsSend(ctx, message.String())
 }
 
 // sessionContext is done when the session ends. It's nil if there isn't one.
@@ -430,7 +436,6 @@ func (p *Page) diffsToMsg(diffs []Diff) string {
 	message.Grow(len(diffs) * usualSize)
 
 	bb := bytes.NewBuffer(nil)
-	var encoded []byte
 
 	for i := range diffs {
 		diff := diffs[i]
@@ -475,13 +480,48 @@ func (p *Page) diffsToMsg(diffs []Diff) string {
 			p.logger.Error("diffs to msg: render children", "error", err)
 		}
 
-		encoded = base64.StdEncoding.AppendEncode(encoded[:0], bb.Bytes())
-		message.Write(encoded)
+		writeMsgContent(&message, bb.Bytes())
 
 		message.WriteString("\n")
 	}
 
 	return message.String()
+}
+
+// writeMsgContent writes the last part of a message, which is the only part that can hold any text.
+//
+// A line break ends a message, so it's sent as a backslash and an n, and a backslash is sent twice. A WebSocket text
+// message has to be UTF-8, and a browser closes the connection if it isn't, so what's invalid is replaced.
+func writeMsgContent(message *strings.Builder, content []byte) {
+	if !utf8.Valid(content) {
+		content = bytes.ToValidUTF8(content, []byte("\uFFFD"))
+	}
+
+	// Nearly always
+	if bytes.IndexByte(content, '\\') < 0 && bytes.IndexByte(content, '\n') < 0 {
+		message.Write(content)
+
+		return
+	}
+
+	start := 0
+
+	for i, c := range content {
+		switch c {
+		case '\n':
+			message.Write(content[start:i])
+			message.WriteString(`\n`)
+		case '\\':
+			message.Write(content[start:i])
+			message.WriteString(`\\`)
+		default:
+			continue
+		}
+
+		start = i + 1
+	}
+
+	message.Write(content[start:])
 }
 
 func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
