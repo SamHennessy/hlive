@@ -85,6 +85,14 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 func (d *Differ) trees(out *[]Diff, selector, path string, oldNode, newNode any) error {
 	d.logger.Log(context.Background(), LevelTrace, "diffTrees", "sel", selector, "path", path)
 
+	// The parts that haven't changed are shared by both trees, see walker
+	oldPtr, isTag := oldNode.(*Tag)
+	newPtr, isNewTag := newNode.(*Tag)
+
+	if isTag && isNewTag && oldPtr == newPtr {
+		return nil
+	}
+
 	// More nodes in new node
 	if oldNode == nil && newNode != nil {
 		*out = append(*out, diffCreate(selector, path, newNode)...)
@@ -218,6 +226,10 @@ func (d *Differ) trees(out *[]Diff, selector, path string, oldNode, newNode any)
 		if attr := findAttr(newAttrs, AttrID); attr != nil {
 			selector = attr.GetValue()
 			path = ""
+		}
+
+		if isTag && isNewTag && oldPtr.nodes == newPtr.nodes {
+			return nil
 		}
 
 		if err := d.kids(out, selector, path, tagKids(v), tagKids(newTag)); err != nil {

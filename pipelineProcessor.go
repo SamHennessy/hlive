@@ -29,6 +29,8 @@ type PipelineProcessor struct {
 	AfterAttribute  PipeAttributerHandler
 	AfterTagger     PipeTagHandler
 	AfterWalk       PipeNodegroupHandler
+	// BeforeAttribute only does something for an AttributePluginer
+	onlyPlugins bool
 }
 
 func NewPipelineProcessor(key string) *PipelineProcessor {
@@ -128,7 +130,7 @@ func PipelineProcessorConvertToString() *PipelineProcessor {
 				return nil, nil
 			}
 
-			return v, nil
+			return node, nil
 		case int:
 			return strconv.Itoa(v), nil
 		case int64:
@@ -168,6 +170,7 @@ func PipelineProcessorAttributePluginMount(page *Page) *PipelineProcessor {
 	cache := &sync.Map{}
 
 	pp := NewPipelineProcessor(PipelineProcessorKeyAttributePluginMount)
+	pp.onlyPlugins = true
 
 	pp.BeforeAttribute = func(ctx context.Context, w io.Writer, attr Attributer) (Attributer, error) {
 		var err error
@@ -189,6 +192,7 @@ func PipelineProcessorAttributePluginMountSSR(page *Page) *PipelineProcessor {
 	cache := &sync.Map{}
 
 	pp := NewPipelineProcessor(PipelineProcessorKeyAttributePluginMount)
+	pp.onlyPlugins = true
 
 	pp.BeforeAttribute = func(ctx context.Context, w io.Writer, attr Attributer) (Attributer, error) {
 		var err error

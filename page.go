@@ -205,7 +205,7 @@ func (p *Page) RunRenderPipeline(ctx context.Context, w io.Writer) (*NodeGroup, 
 
 func (p *Page) runRenderPipeline(ctx context.Context, w io.Writer) (*NodeGroup, error) {
 start:
-	tree, err := p.pipelineSSR.run(ctx, w, p.getNodes())
+	tree, err := p.pipelineSSR.run(ctx, w, p.getNodes(), nil)
 
 	// A plugin being added will do this
 	if errors.Is(err, ErrDOMInvalidated) {
@@ -219,12 +219,13 @@ func (p *Page) RunDiffPipeline(ctx context.Context, w io.Writer) (*NodeGroup, er
 	p.renderMu.Lock()
 	defer p.renderUnlock()
 
-	return p.runDiffPipeline(ctx, w)
+	return p.runDiffPipeline(ctx, w, nil)
 }
 
-func (p *Page) runDiffPipeline(ctx context.Context, w io.Writer) (*NodeGroup, error) {
+// runDiffPipeline uses the parts of old that haven't changed, instead of making a copy of them. It can be nil.
+func (p *Page) runDiffPipeline(ctx context.Context, w io.Writer, old *NodeGroup) (*NodeGroup, error) {
 start:
-	tree, err := p.pipelineDiff.run(ctx, w, p.getNodes())
+	tree, err := p.pipelineDiff.run(ctx, w, p.getNodes(), old)
 
 	// Plugins will do this
 	if errors.Is(err, ErrDOMInvalidated) {
@@ -530,12 +531,15 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 
 func (p *Page) renderWS(ctx context.Context) ([]Diff, error) {
 	// TODO: replace discard with something useful
-	tree, err := p.runDiffPipeline(ctx, io.Discard)
+	old := p.DOMBrowser()
+	oldGroup, _ := old.(*NodeGroup)
+
+	tree, err := p.runDiffPipeline(ctx, io.Discard, oldGroup)
 	if err != nil {
 		return nil, fmt.Errorf("run pipeline: %w", err)
 	}
 
-	diffs, err := p.differ.Trees("doc", "", p.DOMBrowser(), tree)
+	diffs, err := p.differ.Trees("doc", "", old, tree)
 	if err != nil {
 		return nil, fmt.Errorf("diff old and new tag trees: %w", err)
 	}
@@ -571,7 +575,7 @@ func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) []*pageC
 	}
 
 	// TODO: replace discard
-	newTreeNode, err := p.pipelineDiff.runNode(ctx, io.Discard, comp)
+	newTreeNode, err := p.pipelineDiff.runNode(ctx, io.Discard, comp, oldTag)
 	if err != nil {
 		p.logger.Error("render component ws: pipeline run node", "id", comp.GetID(), "name", comp.GetName())
 

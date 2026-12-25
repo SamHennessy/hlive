@@ -252,17 +252,29 @@ func (p *Pipeline) afterAttr(ctx context.Context, w io.Writer, attr Attributer) 
 	return attr, nil
 }
 
-// Run all the steps
-func (p *Pipeline) run(ctx context.Context, w io.Writer, nodeGroup *NodeGroup) (*NodeGroup, error) {
+// Run all the steps. See walker for old, it can be nil.
+func (p *Pipeline) run(ctx context.Context, w io.Writer, nodeGroup, old *NodeGroup) (*NodeGroup, error) {
 	nodeGroup, err := p.beforeWalk(ctx, w, nodeGroup)
 	if err != nil {
 		return nil, fmt.Errorf("run: beforeWalk: %w", err)
 	}
 
+	var oldList []any
+	if old != nil {
+		oldList = old.Get()
+	}
+
+	wk := p.newWalker(ctx, w)
 	newGroup := G()
 	list := nodeGroup.Get()
+
 	for i := 0; i < len(list); i++ {
-		newNode, err := p.walk(ctx, w, list[i])
+		var oldNode any
+		if i < len(oldList) {
+			oldNode = oldList[i]
+		}
+
+		newNode, err := wk.node(list[i], oldNode)
 		if err != nil {
 			return nil, fmt.Errorf("run: walk: %w", err)
 		}
@@ -278,157 +290,7 @@ func (p *Pipeline) run(ctx context.Context, w io.Writer, nodeGroup *NodeGroup) (
 	return newGroup, nil
 }
 
-// Skips some steps
-func (p *Pipeline) runNode(ctx context.Context, w io.Writer, node any) (any, error) {
-	return p.walk(ctx, w, node)
-}
-
-func (p *Pipeline) walk(ctx context.Context, w io.Writer, node any) (any, error) {
-	switch v := node.(type) {
-	case nil:
-		return nil, nil
-	// Single Node,
-	// Not a Tagger
-	case string, HTML,
-		int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64:
-
-		return p.onSimpleNode(ctx, w, node)
-	// All Taggers wil be converted to a Tag
-	case Tagger:
-		if v.IsNil() {
-			return nil, nil
-		}
-
-		v, err := p.beforeTagger(ctx, w, v)
-		if err != nil {
-			return nil, err
-		}
-
-		kids, err := p.walk(ctx, w, v.GetNodes())
-		if err != nil {
-			return nil, err
-		}
-
-		oldAttrs := v.GetAttributes()
-		attrs := make([]Attributer, 0, len(oldAttrs))
-
-		for i := 0; i < len(oldAttrs); i++ {
-			attr := oldAttrs[i]
-
-			attr, err = p.beforeAttr(ctx, w, attr)
-			if err != nil {
-				return nil, err
-			}
-
-			attr = oldAttrs[i].Clone()
-
-			attr, err = p.afterAttr(ctx, w, attr)
-			if err != nil {
-				return nil, err
-			}
-
-			attrs = append(attrs, attr)
-		}
-
-		tag := T(v.GetName(), attrs, kids)
-		tag.SetVoid(tag.IsVoid())
-
-		tag, err = p.afterTagger(ctx, w, tag)
-		if err != nil {
-			return tag, err
-		}
-
-		return tag, nil
-	//
-	// Lists, the following will all eventually be sent to the above simple node or Tagger cases
-	//
-	case *NodeGroup:
-		if v == nil || len(v.Get()) == 0 {
-			return nil, nil
-		}
-
-		var (
-			list     = v.Get()
-			newGroup = make([]any, 0, len(list))
-
-			thisNodeStr   string
-			thisNodeIsStr bool
-			lastNodeStr   string
-			lastNodeIsStr bool
-		)
-
-		for i := 0; i < len(list); i++ {
-			if list[i] == nil {
-				continue
-			}
-
-			node, err := p.walk(ctx, w, list[i])
-			if err != nil {
-				return nil, err
-			}
-
-			if node == nil {
-				continue
-			}
-
-			// Combine consecutive strings
-			thisNodeStr, thisNodeIsStr = node.(string)
-
-			// Combine strings like a browser would
-			if lastNodeIsStr && thisNodeIsStr && len(newGroup) > 0 {
-				// update this in case we have another string
-				thisNodeStr = lastNodeStr + thisNodeStr
-				// replace last node
-				newGroup[len(newGroup)-1] = thisNodeStr
-			} else {
-				newGroup = append(newGroup, node)
-			}
-			// Update state for the next loop
-			lastNodeStr, lastNodeIsStr = thisNodeStr, thisNodeIsStr
-		}
-
-		return newGroup, nil
-	case []Componenter:
-		g := G()
-
-		for i := 0; i < len(v); i++ {
-			g.Add(v[i])
-		}
-
-		return p.walk(ctx, w, g)
-	case []Tagger:
-		g := G()
-
-		for i := 0; i < len(v); i++ {
-			g.Add(v[i])
-		}
-
-		return p.walk(ctx, w, g)
-	case []UniqueTagger:
-		g := G()
-
-		for i := 0; i < len(v); i++ {
-			g.Add(v[i])
-		}
-
-		return p.walk(ctx, w, g)
-	case []*Component:
-		g := G()
-
-		for i := 0; i < len(v); i++ {
-			g.Add(v[i])
-		}
-
-		return p.walk(ctx, w, g)
-	case []*Tag:
-		g := G()
-
-		for i := 0; i < len(v); i++ {
-			g.Add(v[i])
-		}
-
-		return p.walk(ctx, w, g)
-	default:
-		return nil, fmt.Errorf("pileline.walk: node: %#v: %w", v, ErrRenderElement)
-	}
+// Skips some steps. See walker for old, it can be nil.
+func (p *Pipeline) runNode(ctx context.Context, w io.Writer, node, old any) (any, error) {
+	return p.newWalker(ctx, w).node(node, old)
 }
