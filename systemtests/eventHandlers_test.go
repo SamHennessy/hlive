@@ -33,9 +33,18 @@ func TestEventHandlers_OnlySetWhenChanged(t *testing.T) {
 			box.RemoveEventBinding(first.ID)
 			box.Add(count)
 		}, "#box", "1", true},
+		// Nothing needs a handler set, the old one is taken off as the change is made
 		{"remove handler", func(box *l.Component, first, _ *l.EventBinding) {
 			box.RemoveEventBinding(first.ID)
-		}, "#box", "0", true},
+		}, "#box", "0", false},
+		// Only what's new is looked at, so the handler has to be found inside it
+		{"add element with a handler inside it", func(box *l.Component, _, count *l.EventBinding) {
+			box.Add(l.T("p", l.T("span", l.C("b", l.Attrs{"id": "new"}, "new", count))))
+		}, "#new", "2", true},
+		{"replace element", func(box *l.Component, _, count *l.EventBinding) {
+			box.Add(l.C("b", l.Attrs{"id": "new"}, "new", count))
+			box.SetName("section")
+		}, "#new", "2", true},
 	}
 
 	for _, tt := range tests {

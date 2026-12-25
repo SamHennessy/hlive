@@ -26,8 +26,10 @@ let hlive = {
     sent: [],
     // Values that the server has set for fields, the user may have changed them since
     values: new WeakMap(),
-    // There could be elements that need their event handlers set. It's slow to look for them, so we don't after every message.
+    // Every element needs its event handlers set. It's slow to look for them all, so that's only done for a whole page.
     bindingsChanged: true,
+    // The elements that are new, or have new event bindings. Only these, and what's inside them, are looked at.
+    newBindings: [],
     connectTimer: null,
     savedFields: null,
     reconnectTimer: null,
@@ -89,8 +91,6 @@ hlive.eventHandler = (e) => {
 }
 
 hlive.removeEventHandlers = (el) => {
-    hlive.bindingsChanged = true;
-
     hlive.beforeRemoveEventHandlers.forEach(function (fn) {
         fn(el);
     })
@@ -269,15 +269,43 @@ hlive.log = (message) => {
 }
 
 hlive.setEventHandlers = () => {
-    hlive.bindingsChanged = false;
-
-    document.querySelectorAll("[hon]").forEach(function (el) {
+    // Adding the same handler again does nothing
+    const set = (el) => {
         const pairs = el.getAttribute("hon").split(",");
         for (let i = 0; i < pairs.length; i++) {
             const parts = pairs[i].split("|");
             el.addEventListener(parts[1].toLowerCase(), hlive.eventHandler);
         }
+    };
+
+    const changed = hlive.newBindings;
+    hlive.newBindings = [];
+
+    if (hlive.bindingsChanged) {
+        hlive.bindingsChanged = false;
+        document.querySelectorAll("[hon]").forEach(set);
+
+        return;
+    }
+
+    changed.forEach((el) => {
+        if (!el.isConnected) {
+            return;
+        }
+
+        if (el.hasAttribute("hon")) {
+            set(el);
+        }
+
+        el.querySelectorAll("[hon]").forEach(set);
     });
+}
+
+// An element that was added, or has new event bindings
+hlive.bindingsFor = (node) => {
+    if (node && node.nodeType === Node.ELEMENT_NODE) {
+        hlive.newBindings.push(node);
+    }
 }
 
 // Sync Initial Input Values
@@ -433,7 +461,7 @@ hlive.postMessage = () => {
         return;
     }
 
-    if (hlive.bindingsChanged) {
+    if (hlive.bindingsChanged || hlive.newBindings.length !== 0) {
         hlive.setEventHandlers();
     }
 
@@ -690,10 +718,6 @@ hlive.processMsg = (evt) => {
             }
 
             // Tag / HTML
-            if (parts[hlive.diffParts.ContentType] === "h") {
-                hlive.bindingsChanged = true;
-            }
-
             if (parts[hlive.diffParts.DiffType] === "c" && parts[hlive.diffParts.ContentType] === "h") {
                 // Only a single root element is allowed
                 let template = document.createElement('template');
@@ -701,17 +725,22 @@ hlive.processMsg = (evt) => {
 
                 exJS(template.content);
 
+                const node = template.content.firstChild;
                 const index = path[path.length - 1];
                 if (index < target.childNodes.length) {
-                    target.insertBefore(template.content.firstChild, target.childNodes[index]);
+                    target.insertBefore(node, target.childNodes[index]);
                 } else {
-                    target.appendChild(template.content.firstChild);
+                    target.appendChild(node);
                 }
+
+                hlive.bindingsFor(node);
             } else if (parts[hlive.diffParts.DiffType] === "u" && parts[hlive.diffParts.ContentType] === "h") {
                 let template = document.createElement('template');
                 template.innerHTML = hlive.msgContent(parts[hlive.diffParts.Content]);
                 // Keep a node when the new HTML is empty, so the position of its siblings doesn't change
-                target.replaceWith(template.content.firstChild || document.createTextNode(""));
+                const node = template.content.firstChild || document.createTextNode("");
+                target.replaceWith(node);
+                hlive.bindingsFor(node);
             }
 
             // Attributes
@@ -730,7 +759,7 @@ hlive.processMsg = (evt) => {
                             hlive.removeEventHandlers(target);
                         }
 
-                        hlive.bindingsChanged = true;
+                        hlive.bindingsFor(target);
                     }
 
                     if (attrName === "value") {
