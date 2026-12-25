@@ -196,6 +196,13 @@ func (sess *PageSession) resume(conn *sessionConn, token string, browserReceived
 	}
 }
 
+func (sess *PageSession) isCurrent(conn *sessionConn) bool {
+	sess.muSess.RLock()
+	defer sess.muSess.RUnlock()
+
+	return sess.conn == conn
+}
+
 // start is called before serving the page, it returns false if the session has already ended.
 func (sess *PageSession) start() bool {
 	sess.muSess.Lock()
@@ -329,6 +336,11 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 		case <-ticker.C:
 			ping()
 		case next := <-sess.resumes:
+			// The browser has already moved on to another connection, these can arrive in any order
+			if !sess.isCurrent(next.conn) {
+				continue
+			}
+
 			conn = next.conn
 
 			missed, ok := outbox.after(next.browserReceived)

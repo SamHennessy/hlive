@@ -2,16 +2,35 @@ package hlive
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
 	"sync"
+	"sync/atomic"
 )
+
+var (
+	// Used to give each page a number
+	lastPageNumber atomic.Uint64
+	// Number of the last component ID that's safe to use on any page
+	lastSharedID atomic.Uint64
+	// Held while giving a component an ID, as it could be on more than one page
+	componentIDMu sync.Mutex
+)
+
+// idOwner is a component that knows which page its ID is for. That's anything with a Component in it.
+type idOwner interface {
+	idAndOwner() (string, uint64)
+	prepareID(owner uint64, renew bool)
+}
 
 // pageComponents keeps track of the components that are on a page, so that we know when one has been removed.
 type pageComponents struct {
 	// When the page has a session, how long that will last. Otherwise, it returns nil.
 	session func() context.Context
+	// Which page this is, zero if we don't belong to one
+	number uint64
 
 	mu     sync.Mutex
 	lastID uint64
@@ -19,6 +38,8 @@ type pageComponents struct {
 	// Changes at the start of each render
 	render uint64
 	list   map[string]*pageComponent
+	// The same as list, but by component as an ID can change
+	byComp map[UniqueTagger]*pageComponent
 	// There could be a render running when the page is closed, nothing would unmount what that mounts
 	closed bool
 }
@@ -38,7 +59,11 @@ type pageComponent struct {
 }
 
 func newPageComponents(session func() context.Context) *pageComponents {
-	return &pageComponents{session: session, list: map[string]*pageComponent{}}
+	return &pageComponents{
+		session: session,
+		list:    map[string]*pageComponent{},
+		byComp:  map[UniqueTagger]*pageComponent{},
+	}
 }
 
 func (pc *pageComponents) startRender() {
@@ -47,7 +72,10 @@ func (pc *pageComponents) startRender() {
 	pc.mu.Unlock()
 }
 
-// setID gives a component an ID, if it doesn't have one.
+// setID gives a component an ID, if it doesn't have one that we can use.
+//
+// Each page numbers its own components, so that the IDs are the same each time that a page is made. If a component is also on
+// another page then its ID could be the same as one of ours. It's given a new one, that no page will use for anything else.
 func (pc *pageComponents) setID(comp UniqueTagger) string {
 	pc.mu.Lock()
 	defer pc.mu.Unlock()
@@ -56,14 +84,80 @@ func (pc *pageComponents) setID(comp UniqueTagger) string {
 }
 
 func (pc *pageComponents) setIDLocked(comp UniqueTagger) string {
-	id := comp.GetID()
-	if id == "" {
-		pc.lastID++
-		id = strconv.FormatUint(pc.lastID, base10)
+	owned, ok := comp.(idOwner)
+	if !ok {
+		id := comp.GetID()
+		if id == "" {
+			id = pc.nextID()
+			comp.SetID(id)
+		}
+
+		return id
+	}
+
+	if id, owner := owned.idAndOwner(); id != "" && pc.canUseID(owner) {
+		return id
+	}
+
+	componentIDMu.Lock()
+	defer componentIDMu.Unlock()
+
+	// Another page could have just done this
+	id, owner := owned.idAndOwner()
+
+	switch {
+	case id == "":
+		id = pc.nextID()
+		owned.prepareID(pc.number, false)
+		comp.SetID(id)
+	case !pc.canUseID(owner):
+		id = nextSharedID()
+		owned.prepareID(0, true)
 		comp.SetID(id)
 	}
 
 	return id
+}
+
+func (pc *pageComponents) canUseID(owner uint64) bool {
+	return owner == 0 || pc.number == 0 || owner == pc.number
+}
+
+// nextID must be called with mu locked.
+func (pc *pageComponents) nextID() string {
+	if pc.number == 0 {
+		return nextSharedID()
+	}
+
+	pc.lastID++
+
+	return strconv.FormatUint(pc.lastID, base10)
+}
+
+// nextSharedID has a prefix so that it's never the same as an ID from a page.
+func nextSharedID() string {
+	return "s" + strconv.FormatUint(lastSharedID.Add(1), base10)
+}
+
+// changedID is true if a component that's on the page has a different ID to the one that the browser has. That happens when
+// it's added to another page.
+func (pc *pageComponents) changedID(comp UniqueTagger) bool {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+
+	item := pc.find(comp)
+
+	return item != nil && item.id != comp.GetID()
+}
+
+// find must be called with mu locked.
+func (pc *pageComponents) find(comp UniqueTagger) *pageComponent {
+	// Using some types as a key would panic, a struct that has a slice in it for example
+	if !reflect.ValueOf(comp).Comparable() {
+		return nil
+	}
+
+	return pc.byComp[comp]
 }
 
 // seen records that a component is in the current render. It returns true if it wasn't on the page before.
@@ -75,8 +169,19 @@ func (pc *pageComponents) seen(comp UniqueTagger) (*pageComponent, bool) {
 
 	item, exists := pc.list[id]
 	if !exists {
-		pc.order++
-		item = &pageComponent{id: id, comp: comp, order: pc.order}
+		if item = pc.find(comp); item != nil {
+			// It's only the ID that's new, so don't mount it again
+			delete(pc.list, item.id)
+			item.id, exists = id, true
+		} else {
+			pc.order++
+			item = &pageComponent{id: id, comp: comp, order: pc.order}
+
+			if reflect.ValueOf(comp).Comparable() {
+				pc.byComp[comp] = item
+			}
+		}
+
 		pc.list[id] = item
 	}
 
@@ -184,6 +289,10 @@ func (pc *pageComponents) takeOut(match func(item *pageComponent) bool) []*pageC
 
 		items = append(items, item)
 		delete(pc.list, id)
+
+		if pc.find(item.comp) == item {
+			delete(pc.byComp, item.comp)
+		}
 
 		// Do this now, so that an event that's already on its way from the browser is ignored
 		for i := 0; i < len(item.bindings); i++ {

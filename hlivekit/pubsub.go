@@ -3,6 +3,7 @@ package hlivekit
 import (
 	"context"
 	"io"
+	"reflect"
 	"sync"
 
 	"github.com/SamHennessy/hlive"
@@ -124,7 +125,7 @@ func (ps *PubSub) UnsubscribeWait(sub QueueSubscriber, topics ...string) {
 		var newList []QueueSubscriber
 
 		for j := 0; j < len(ps.subscribers[topics[i]]); j++ {
-			if ps.subscribers[topics[i]][j].GetID() == sub.GetID() {
+			if isSameSubscriber(ps.subscribers[topics[i]][j], sub) {
 				continue
 			}
 
@@ -154,7 +155,7 @@ func (ps *PubSub) Unsubscribe(sub QueueSubscriber, topics ...string) {
 			var newList []QueueSubscriber
 
 			for j := 0; j < len(ps.subscribers[topics[i]]); j++ {
-				if ps.subscribers[topics[i]][j].GetID() == sub.GetID() {
+				if isSameSubscriber(ps.subscribers[topics[i]][j], sub) {
 					continue
 				}
 
@@ -164,6 +165,20 @@ func (ps *PubSub) Unsubscribe(sub QueueSubscriber, topics ...string) {
 			ps.subscribers[topics[i]] = newList
 		}
 	}()
+}
+
+// isSameSubscriber compares subscribers by their ID, unless they're components. Those IDs are only unique on a page, and a
+// PubSub is normally used by all of them.
+func isSameSubscriber(a, b QueueSubscriber) bool {
+	_, isCompA := a.(hlive.UniqueTagger)
+	_, isCompB := b.(hlive.UniqueTagger)
+
+	// Comparing some types would panic, a struct that has a slice in it for example
+	if (isCompA || isCompB) && reflect.ValueOf(a).Comparable() && reflect.ValueOf(b).Comparable() {
+		return a == b
+	}
+
+	return a.GetID() == b.GetID()
 }
 
 func (ps *PubSub) Publish(topic string, value any) {
@@ -204,8 +219,10 @@ func (a *PubSubAttribute) PipelineProcessorPubSub() *hlive.PipelineProcessor {
 			a.mu.Lock()
 			defer a.mu.Unlock()
 
-			if _, exists := a.mountedMap[comp.GetID()]; !exists {
-				a.mountedMap[comp.GetID()] = struct{}{}
+			key := mountedKey(comp)
+
+			if _, exists := a.mountedMap[key]; !exists {
+				a.mountedMap[key] = struct{}{}
 				comp.PubSubMount(ctx, a.pubSub)
 
 				if afterComp, ok := comp.(PubSubAfterMounter); ok {
@@ -216,7 +233,7 @@ func (a *PubSubAttribute) PipelineProcessorPubSub() *hlive.PipelineProcessor {
 				if comp, ok := tag.(hlive.Teardowner); ok {
 					comp.AddTeardown(func() {
 						a.mu.Lock()
-						delete(a.mountedMap, comp.GetID())
+						delete(a.mountedMap, key)
 						a.mu.Unlock()
 					})
 				}
@@ -246,13 +263,22 @@ func (a *PubSubAttribute) PipelineProcessorPubSub() *hlive.PipelineProcessor {
 	return pp
 }
 
+// mountedKey is the component, as its ID changes if it's added to another page.
+func mountedKey(comp PubSubMounter) any {
+	if reflect.ValueOf(comp).Comparable() {
+		return comp
+	}
+
+	return comp.GetID()
+}
+
 const PubSubAttributeName = "data-hlive-pubsub"
 
 func InstallPubSub(pubSub *PubSub) hlive.Attributer {
 	attr := &PubSubAttribute{
 		Attribute:  hlive.NewAttribute(PubSubAttributeName, ""),
 		pubSub:     pubSub,
-		mountedMap: map[string]struct{}{},
+		mountedMap: map[any]struct{}{},
 	}
 
 	return attr
@@ -263,7 +289,7 @@ type PubSubAttribute struct {
 
 	pubSub *PubSub
 	// Will memory leak is you don't use a Teardowner when deleting Components
-	mountedMap      map[string]struct{}
+	mountedMap      map[any]struct{}
 	afterMountQueue []PubSubAfterMounter
 	mu              sync.Mutex
 	rendered        bool
