@@ -170,8 +170,7 @@ func main() {
 ```
 
 `page.DOM()` is a **method** that returns the document; `.Title()`, `.Head()`,
-`.Body()`, and `.HTML()` are methods on it. (Some older README snippets show
-`page.DOM.Body` as a field — that's stale; always call `page.DOM().Body()`.)
+`.Body()`, and `.HTML()` are methods on it.
 
 ## Rendering model
 

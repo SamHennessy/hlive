@@ -87,12 +87,11 @@ func (t *Tag) MarshalMsgpack() ([]byte, error) {
 		}
 	}
 
-	return msgpack.Marshal([8]any{ //nolint:wrapcheck
+	return msgpack.Marshal([7]any{ //nolint:wrapcheck
 		t.name,
 		t.void,
 		attrs,
 		t.nodes,
-		nil, // Was cssExists, that comes from cssOrder. Keep the position, there could be older values in a cache.
 		t.cssOrder,
 		styleValues,
 		t.styleOrder,
@@ -103,7 +102,7 @@ func (t *Tag) UnmarshalMsgpack(b []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	var values [8]any
+	var values [7]any
 	err := msgpack.Unmarshal(b, &values)
 	if err != nil {
 		return fmt.Errorf("msgpack.Unmarshal: %w", err)
@@ -128,13 +127,13 @@ func (t *Tag) UnmarshalMsgpack(b []byte) error {
 		t.styleValues = map[string]*LockBox[string]{}
 	}
 
-	t.cssOrder = anyToStrings(values[5])
+	t.cssOrder = anyToStrings(values[4])
 	for i := range t.cssOrder {
 		t.cssExists[t.cssOrder[i]] = true
 	}
 
-	styles := anyToStrings(values[6])
-	t.styleOrder = anyToStrings(values[7])
+	styles := anyToStrings(values[5])
+	t.styleOrder = anyToStrings(values[6])
 
 	if len(styles) != len(t.styleOrder) {
 		return fmt.Errorf("%w: %d style names, and %d values", errTagStyles, len(t.styleOrder), len(styles))
