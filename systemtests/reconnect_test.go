@@ -148,7 +148,7 @@ func openPage(t *testing.T, url string) playwright.Page {
 
 	_, err := page.Goto(url)
 	hlivetest.FatalOnErr(t, err)
-	waitForJS(t, page, `hlive.received > 1`)
+	waitForJS(t, page, `hlive.ready`)
 
 	return page
 }
@@ -498,7 +498,7 @@ func TestPageHash_SamePageIsNotReplaced(t *testing.T) {
 
 	for i := 0; i < 5; i++ {
 		page := openPage(t, n.URL)
-		// Would have been counted
+		// The ID of the session, and that it's ready
 		if got := fmt.Sprint(eval(t, page, `hlive.received`)); strings.TrimSpace(got) != "2" {
 			t.Errorf("want 2 messages, got %s", got)
 		}

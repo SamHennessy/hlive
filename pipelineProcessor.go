@@ -15,6 +15,7 @@ const (
 	PipelineProcessorKeyAttributePluginMount = "hlive_attr_mount"
 	PipelineProcessorKeyMount                = "hlive_mount"
 	PipelineProcessorKeyUnmount              = "hlive_unmount"
+	PipelineProcessorKeyID                   = "hlive_id"
 	PipelineProcessorKeyConvertToString      = "hlive_conv_str"
 )
 
@@ -75,6 +76,22 @@ func pipelineProcessorMount(components *pageComponents) *PipelineProcessor {
 			if item, isNew := components.seen(comp); isNew {
 				components.mount(ctx, item)
 			}
+		}
+
+		return tag, nil
+	}
+
+	return pp
+}
+
+// pipelineProcessorID gives components an ID without mounting them, so that it's already in the HTML when the browser
+// connects. They're numbered in the order that they're on the page, so it's the same each time that the page is made.
+func pipelineProcessorID(components *pageComponents) *PipelineProcessor {
+	pp := NewPipelineProcessor(PipelineProcessorKeyID)
+
+	pp.BeforeTagger = func(ctx context.Context, w io.Writer, tag Tagger) (Tagger, error) {
+		if comp, ok := tag.(UniqueTagger); ok {
+			components.setID(comp)
 		}
 
 		return tag, nil
