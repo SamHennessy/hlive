@@ -214,6 +214,12 @@ func (wk *walker) kid(kids *kidList, node any) error {
 		kids.add(newNode)
 
 		return nil
+	case *HTML:
+		if v == nil {
+			return nil
+		}
+
+		return wk.kid(kids, *v)
 	// All Taggers wil be converted to a Tag
 	case Tagger:
 		tag, err := wk.before(v)
@@ -229,6 +235,8 @@ func (wk *walker) kid(kids *kidList, node any) error {
 		kids.add(newTag)
 
 		return nil
+	case GetTagger:
+		return wk.kid(kids, v.GetTagger())
 	//
 	// Lists, the following will all eventually be sent to the above simple node or Tagger cases
 	//

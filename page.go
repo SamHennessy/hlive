@@ -551,7 +551,6 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 }
 
 func (p *Page) renderWS(ctx context.Context) ([]Diff, error) {
-	// TODO: replace discard with something useful
 	old := p.DOMBrowser()
 	oldGroup, _ := old.(*NodeGroup)
 
@@ -600,7 +599,6 @@ func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) []*pageC
 		return nil
 	}
 
-	// TODO: replace discard
 	newTreeNode, err := p.pipelineDiff.runNode(ctx, io.Discard, comp, oldTag)
 	if err != nil {
 		p.logger.Error("render component ws: pipeline run node", "id", comp.GetID(), "name", comp.GetName())

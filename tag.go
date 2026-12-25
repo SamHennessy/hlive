@@ -1,12 +1,15 @@
 package hlive
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
 
 	"github.com/vmihailenco/msgpack/v5"
 )
+
+var errTagStyles = errors.New("invalid tag styles")
 
 // GetTagger is for a value that isn't a Tagger but can give you one.
 type GetTagger interface {
@@ -76,9 +79,12 @@ func (t *Tag) MarshalMsgpack() ([]byte, error) {
 		attrs[i], _ = t.attributes[i].(*Attribute)
 	}
 
-	styleValues := make([]string, 0, len(t.styleValues))
-	for _, l := range t.styleValues {
-		styleValues = append(styleValues, l.Get())
+	// In the same order as styleOrder
+	styleValues := make([]string, len(t.styleOrder))
+	for i := range t.styleOrder {
+		if value := t.styleValues[t.styleOrder[i]]; value != nil {
+			styleValues[i] = value.Get()
+		}
 	}
 
 	return msgpack.Marshal([8]any{ //nolint:wrapcheck
@@ -86,7 +92,7 @@ func (t *Tag) MarshalMsgpack() ([]byte, error) {
 		t.void,
 		attrs,
 		t.nodes,
-		t.cssExists, // TODO: get from cssOrder
+		nil, // Was cssExists, that comes from cssOrder. Keep the position, there could be older values in a cache.
 		t.cssOrder,
 		styleValues,
 		t.styleOrder,
@@ -122,27 +128,38 @@ func (t *Tag) UnmarshalMsgpack(b []byte) error {
 		t.styleValues = map[string]*LockBox[string]{}
 	}
 
-	cssList, _ := values[4].(map[string]any)
-	for key, val := range cssList {
-		t.cssExists[key], _ = val.(bool)
+	t.cssOrder = anyToStrings(values[5])
+	for i := range t.cssOrder {
+		t.cssExists[t.cssOrder[i]] = true
 	}
 
-	if values[5] != nil {
-		t.cssOrder, _ = values[5].([]string)
+	styles := anyToStrings(values[6])
+	t.styleOrder = anyToStrings(values[7])
+
+	if len(styles) != len(t.styleOrder) {
+		return fmt.Errorf("%w: %d style names, and %d values", errTagStyles, len(t.styleOrder), len(styles))
 	}
 
-	if values[6] != nil && values[7] != nil {
-		styles, _ := values[6].([]string)
-		t.styleOrder, _ = values[7].([]string)
-
-		if len(styles) == len(t.styleOrder) {
-			for i := range styles {
-				t.styleValues[t.styleOrder[i]] = NewLockBox(styles[i])
-			}
-		}
+	for i := range styles {
+		t.styleValues[t.styleOrder[i]] = NewLockBox(styles[i])
 	}
 
 	return nil
+}
+
+// anyToStrings is for a decoded list, msgpack doesn't know that it only had strings.
+func anyToStrings(value any) []string {
+	list, _ := value.([]any)
+	if len(list) == 0 {
+		return nil
+	}
+
+	values := make([]string, len(list))
+	for i := range list {
+		values[i], _ = list[i].(string)
+	}
+
+	return values
 }
 
 // T is a shortcut for NewTag.

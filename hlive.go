@@ -36,7 +36,7 @@ func IsElement(el any) bool {
 func IsNonNodeElement(el any) bool {
 	switch el.(type) {
 	case []Attributer, []*Attribute, *Attribute, Attributer, Attrs, AttrsLockBox, AttrsOff,
-		ClassBool, Style, ClassList, ClassListOff, Class, ClassOff,
+		ClassBool, Style, StyleLockBox, StyleOff, ClassList, ClassListOff, Class, ClassOff,
 		*EventBinding:
 		return true
 	default:
@@ -108,8 +108,7 @@ func NewLockBox[V any](val V) *LockBox[V] {
 // valid HTML. An attribute would not be valid and doesn't make sense to cast to a string.
 func IsNode(node any) bool {
 	switch node.(type) {
-	// TODO: Need *HTML for encoding, maybe new read only Tag will help
-	case nil, string, HTML, *HTML, Tagger,
+	case nil, string, HTML, *HTML, Tagger, GetTagger,
 		[]any, *NodeGroup, []*Component, []*Tag, []Componenter, []Tagger, []UniqueTagger,
 		int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64,
 		NodeBoxer, LockBoxer:
@@ -172,8 +171,21 @@ func (g *NodeGroup) Add(nodes ...any) {
 			continue
 		}
 
+		// Only do this once, like Tag.Add, as it could return a new component each time
+		if v, ok := nodes[i].(GetTagger); ok && !isTagger(nodes[i]) {
+			g.group = append(g.group, v.GetTagger())
+
+			continue
+		}
+
 		g.group = append(g.group, nodes[i])
 	}
+}
+
+func isTagger(node any) bool {
+	_, ok := node.(Tagger)
+
+	return ok
 }
 
 // Get returns all nodes, dereferences any valid pointers

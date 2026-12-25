@@ -230,7 +230,6 @@ func (d *Differ) tags(out *[]Diff, selector, path string, oldTag, newTag Tagger)
 	}
 
 	// Is this tag a component?
-	// TODO: add tests to ensure this always works
 	if attr := findAttr(newAttrs, AttrID); attr != nil {
 		selector = attr.GetValue()
 		path = ""

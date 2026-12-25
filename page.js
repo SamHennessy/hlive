@@ -149,7 +149,6 @@ hlive.eventHandlerHelper = (e, handlerID, isInitial) => {
     }
 
     // File
-    // TODO: move out to plugin
     if (el.files) {
         // No files
         msg.file = {
@@ -244,7 +243,6 @@ hlive.setEventHandlers = () => {
 
 // Sync Initial Input Values
 // Looks at the current value of the input and if needed triggers events to sync that value to the backend
-// TODO: move out as plugin?
 hlive.initSync = () => {
     document.querySelectorAll("[hon]").forEach(function (el) {
         // Radio
@@ -970,7 +968,6 @@ document.addEventListener("DOMContentLoaded", function (evt) {
         hlive.log("init");
         hlive.connect();
     } else {
-        // TODO: do something better?
         alert("Your browser does not support WebSockets");
     }
 });
