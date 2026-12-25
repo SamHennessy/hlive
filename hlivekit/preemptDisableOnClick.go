@@ -15,6 +15,7 @@ const (
 var PreemptDisableOnClickJavaScript []byte
 
 // PreemptDisableOn disables the element in the browser as soon as the event happens, without waiting for the server.
+// If the binding is a Once, then the element is also only disabled once.
 func PreemptDisableOn(eb *l.EventBinding) *l.ElementGroup {
 	sourceAttr := &PreemptDisableAttribute{
 		Attribute: l.NewAttribute(PreemptDisableAttributeName, eb.Name),
@@ -39,6 +40,11 @@ func PreemptDisableOn(eb *l.EventBinding) *l.ElementGroup {
 		// Call original handler
 		if ogHandler != nil {
 			ogHandler(ctx, e)
+		}
+
+		// The handler can change this. We won't get another event, so if it's enabled again the browser has to leave it alone.
+		if adder, ok := e.Binding.Component.(l.Adder); ok && e.Binding.Once {
+			adder.Add(l.AttrsOff{PreemptDisableAttributeName})
 		}
 	}
 
