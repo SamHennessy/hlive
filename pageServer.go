@@ -29,6 +29,13 @@ type PageServer struct {
 	// MaxMessageSize is the largest message, in bytes, that a browser can send. It's disconnected if it sends a larger one.
 	// A file upload is a single message, so this also limits the size of those. Zero means there's no limit.
 	MaxMessageSize int64
+	// Compress makes pages, and the messages sent to the browser, much smaller. That's faster unless the network is very fast,
+	// but uses more CPU and memory. Leave it off if something in front of the server already does this for pages, you can still
+	// use Upgrader.EnableCompression for the messages.
+	//
+	// It's possible to work out a secret from the size of compressed data, if someone can also choose some of what's on the page
+	// (see the BREACH and CRIME attacks). Don't use this for pages that have both.
+	Compress bool
 
 	pageFunc func() *Page
 }
@@ -38,6 +45,13 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	sessID := r.URL.Query().Get("hlive")
 
 	if sessID == "" {
+		if s.Compress {
+			var done func()
+			w, done = compressResponse(w, r)
+
+			defer done()
+		}
+
 		s.pageFunc().ServeHTTP(w, r)
 
 		return
@@ -95,7 +109,7 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	ws, err := s.Upgrader.Upgrade(w, r, nil)
+	ws, err := s.upgrade(w, r)
 	if err != nil {
 		// The upgrader has sent the response
 		logger.Error("ws upgrade", "error", err)
@@ -147,11 +161,19 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *PageServer) upgrade(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {
+	// A copy, as other requests are using it
+	upgrader := s.Upgrader
+	upgrader.EnableCompression = upgrader.EnableCompression || s.Compress
+
+	return upgrader.Upgrade(w, r, nil) //nolint:wrapcheck
+}
+
 // serveReconnect continues a session using a new connection.
 //
 // The browser can't see the status of a failed request, so we always accept the connection and then say what's wrong.
 func (s *PageServer) serveReconnect(w http.ResponseWriter, r *http.Request, sessID string) {
-	ws, err := s.Upgrader.Upgrade(w, r, nil)
+	ws, err := s.upgrade(w, r)
 	if err != nil {
 		// The upgrader has sent the response
 		LoggerDev.Debug("ws reconnect: upgrade", "error", err)

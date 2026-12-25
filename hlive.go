@@ -187,7 +187,11 @@ func (g *NodeGroup) Get() []any {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
 
-	var newGroup []any
+	if len(g.group) == 0 {
+		return nil
+	}
+
+	newGroup := make([]any, 0, len(g.group))
 
 	for i := 0; i < len(g.group); i++ {
 		node := g.group[i]

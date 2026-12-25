@@ -400,16 +400,24 @@ func (p *Page) wsSend(ctx context.Context, message string) {
 // Create and deletes should only happen at the end of a tag or attr list?
 func (p *Page) diffsToMsg(diffs []Diff) string {
 	var message strings.Builder
+	// Most are small, so this is close to what's needed for a large number of them
+	message.Grow(len(diffs) * 40)
+
+	bb := bytes.NewBuffer(nil)
+	var encoded []byte
 
 	for i := 0; i < len(diffs); i++ {
 		diff := diffs[i]
 		// Diff
 		message.WriteString("d|")
-		message.WriteString(string(diff.Type) + "|")
-		message.WriteString(diff.Root + "|")
-		message.WriteString(diff.Path + "|")
+		message.WriteString(string(diff.Type))
+		message.WriteByte('|')
+		message.WriteString(diff.Root)
+		message.WriteByte('|')
+		message.WriteString(diff.Path)
+		message.WriteByte('|')
 
-		bb := bytes.NewBuffer(nil)
+		bb.Reset()
 
 		var el any
 
@@ -440,7 +448,8 @@ func (p *Page) diffsToMsg(diffs []Diff) string {
 			p.logger.Error("diffs to msg: render children", "error", err)
 		}
 
-		message.WriteString(base64.StdEncoding.EncodeToString(bb.Bytes()))
+		encoded = base64.StdEncoding.AppendEncode(encoded[:0], bb.Bytes())
+		message.Write(encoded)
 
 		message.WriteString("\n")
 	}

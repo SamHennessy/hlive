@@ -114,6 +114,14 @@ func (t *Tag) UnmarshalMsgpack(b []byte) error {
 
 	t.nodes, _ = values[3].(*NodeGroup)
 
+	if t.cssExists == nil {
+		t.cssExists = map[string]bool{}
+	}
+
+	if t.styleValues == nil {
+		t.styleValues = map[string]*LockBox[string]{}
+	}
+
 	cssList, _ := values[4].(map[string]any)
 	for key, val := range cssList {
 		t.cssExists[key], _ = val.(bool)
@@ -157,11 +165,9 @@ func NewTag(name string, elements ...any) *Tag {
 	}
 
 	t := &Tag{
-		name:        name,
-		void:        void,
-		cssExists:   map[string]bool{},
-		styleValues: map[string]*LockBox[string]{},
-		nodes:       G(),
+		name:  name,
+		void:  void,
+		nodes: &NodeGroup{},
 	}
 
 	addElementToTag(t, elements)
@@ -280,7 +286,7 @@ func (t *Tag) GetNodes() *NodeGroup {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 
-	return G(t.nodes.Get()...)
+	return &NodeGroup{group: t.nodes.Get()}
 }
 
 // AddAttributes will add zero or more attributes types (Attributer, Attribute, Attrs, Style, ClassBool).
@@ -451,6 +457,10 @@ func addElementToTag(t *Tag, v any) {
 }
 
 func addStyle(t *Tag, styleMap Style) {
+	if t.styleValues == nil {
+		t.styleValues = map[string]*LockBox[string]{}
+	}
+
 	for name, value := range styleMap {
 		if lockBox, exists := t.styleValues[name]; exists {
 			lockBox.Set(value)
@@ -462,6 +472,10 @@ func addStyle(t *Tag, styleMap Style) {
 }
 
 func addStyleLockBox(t *Tag, styleMap StyleLockBox) {
+	if t.styleValues == nil {
+		t.styleValues = map[string]*LockBox[string]{}
+	}
+
 	for name, value := range styleMap {
 		if _, exists := t.styleValues[name]; exists {
 			t.styleValues[name] = value
@@ -489,6 +503,10 @@ func removeStyle(t *Tag, offList StyleOff) {
 
 // This does allow duplicates in the same hlive.ClassBool element.
 func addCSS(t *Tag, v ClassBool) {
+	if t.cssExists == nil {
+		t.cssExists = map[string]bool{}
+	}
+
 	// Update the map
 	for class, enable := range v {
 		if enable {
