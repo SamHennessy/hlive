@@ -73,7 +73,7 @@ func Async[T any](
 	}()
 }
 
-func asyncWork[T any](ctx context.Context, work func(ctx context.Context) (T, error)) (result T, err error) {
+func asyncWork[T any](ctx context.Context, work func(ctx context.Context) (T, error)) (result T, err error) { //nolint:nonamedreturns // set after a panic
 	defer func() {
 		if r := recover(); r != nil {
 			Logger.Error("panic: async work", "panic", fmt.Sprint(r), "stack", string(debug.Stack()))

@@ -246,7 +246,7 @@ func TestDo_PanicEndsSession(t *testing.T) {
 	var after atomic.Bool
 
 	started := make(chan struct{})
-	l.Do(ctx, func(ctx context.Context) {
+	l.Do(ctx, func(_ context.Context) {
 		<-started
 		panic("boom")
 	})

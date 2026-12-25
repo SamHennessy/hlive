@@ -54,9 +54,9 @@ func (c *ComponentMountable) Mount(ctx context.Context) {
 		return
 	}
 
-	c.Tag.mu.RLock()
+	c.mu.RLock()
 	f := c.mountFunc
-	c.Tag.mu.RUnlock()
+	c.mu.RUnlock()
 
 	if f != nil {
 		f(ctx)
@@ -68,9 +68,9 @@ func (c *ComponentMountable) Unmount(ctx context.Context) {
 		return
 	}
 
-	c.Tag.mu.RLock()
+	c.mu.RLock()
 	f := c.unmountFunc
-	c.Tag.mu.RUnlock()
+	c.mu.RUnlock()
 
 	if f != nil {
 		f(ctx)
@@ -78,27 +78,27 @@ func (c *ComponentMountable) Unmount(ctx context.Context) {
 }
 
 func (c *ComponentMountable) SetMount(mount func(ctx context.Context)) {
-	c.Tag.mu.Lock()
+	c.mu.Lock()
 	c.mountFunc = mount
-	c.Tag.mu.Unlock()
+	c.mu.Unlock()
 }
 
 func (c *ComponentMountable) SetUnmount(unmount func(ctx context.Context)) {
-	c.Tag.mu.Lock()
+	c.mu.Lock()
 	c.unmountFunc = unmount
-	c.Tag.mu.Unlock()
+	c.mu.Unlock()
 }
 
 func (c *ComponentMountable) AddTeardown(teardown func()) {
-	c.Tag.mu.Lock()
+	c.mu.Lock()
 	c.teardowns = append(c.teardowns, teardown)
-	c.Tag.mu.Unlock()
+	c.mu.Unlock()
 }
 
 func (c *ComponentMountable) Teardown() {
-	c.Tag.mu.RLock()
+	c.mu.RLock()
 	teardowns := c.teardowns
-	c.Tag.mu.RUnlock()
+	c.mu.RUnlock()
 
 	for i := 0; i < len(teardowns); i++ {
 		teardowns[i]()

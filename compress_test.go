@@ -47,7 +47,7 @@ func newCompressServer(t *testing.T, compress bool) *httptest.Server {
 func TestPageServer_CompressPage(t *testing.T) {
 	t.Parallel()
 
-	get := func(server *httptest.Server, accept string) (*http.Response, string) {
+	get := func(server *httptest.Server, accept string) (http.Header, string) {
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -67,7 +67,7 @@ func TestPageServer_CompressPage(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		return resp, string(body)
+		return resp.Header, string(body)
 	}
 
 	_, want := get(newCompressServer(t, false), "gzip")
@@ -81,18 +81,18 @@ func TestPageServer_CompressPage(t *testing.T) {
 		"gzip": true, "br, GZIP;q=0.5": true, "deflate, gzip ; q=1.0": true,
 		"identity": false, "br": false, "gzip;q=0": false, "gzip;q=0.0, br": false,
 	} {
-		resp, got := get(server, accept)
+		header, got := get(server, accept)
 
-		if resp.Header.Get("Vary") != "Accept-Encoding" {
-			t.Errorf("%s: vary: %q", accept, resp.Header.Get("Vary"))
+		if header.Get("Vary") != "Accept-Encoding" {
+			t.Errorf("%s: vary: %q", accept, header.Get("Vary"))
 		}
 
-		if contentType := resp.Header.Get("Content-Type"); contentType != "text/html; charset=utf-8" {
+		if contentType := header.Get("Content-Type"); contentType != "text/html; charset=utf-8" {
 			t.Errorf("%s: content type: %q", accept, contentType)
 		}
 
-		if (resp.Header.Get("Content-Encoding") == "gzip") != compressed {
-			t.Errorf("%s: content encoding: %q", accept, resp.Header.Get("Content-Encoding"))
+		if (header.Get("Content-Encoding") == "gzip") != compressed {
+			t.Errorf("%s: content encoding: %q", accept, header.Get("Content-Encoding"))
 
 			continue
 		}
@@ -141,8 +141,8 @@ func TestPageServer_CompressMessages(t *testing.T) {
 	for _, compress := range []bool{false, true} {
 		var read atomic.Int64
 
-		dialer := websocket.Dialer{EnableCompression: true, NetDial: func(network, addr string) (net.Conn, error) {
-			conn, err := net.Dial(network, addr)
+		dialer := websocket.Dialer{EnableCompression: true, NetDialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			conn, err := (&net.Dialer{}).DialContext(ctx, network, addr)
 
 			return countConn{conn, &read}, err
 		}}

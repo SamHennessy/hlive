@@ -172,69 +172,78 @@ func (d *Differ) trees(out *[]Diff, selector, path string, oldNode, newNode any)
 	case Tagger:
 		newTag, _ := newNode.(Tagger)
 
-		// Different tag?
-		if v.GetName() != newTag.GetName() || v.IsVoid() != newTag.IsVoid() {
+		return d.tags(out, selector, path, v, newTag)
+	}
+
+	return nil
+}
+
+func (d *Differ) tags(out *[]Diff, selector, path string, oldTag, newTag Tagger) error {
+	// Different tag?
+	if oldTag.GetName() != newTag.GetName() || oldTag.IsVoid() != newTag.IsVoid() {
+		*out = append(*out, Diff{
+			Root: selector,
+			Path: path,
+			Type: DiffUpdate,
+			Tag:  newTag,
+		})
+
+		return nil
+	}
+
+	// Attributes
+	// The browser doesn't care about the order as we use setAttribute and removeAttribute.
+
+	oldAttrs := oldTag.GetAttributes()
+	newAttrs := newTag.GetAttributes()
+
+	// Update existing or create new
+	for i := 0; i < len(newAttrs); i++ {
+		oldAttr := findAttr(oldAttrs, newAttrs[i].GetName())
+
+		if oldAttr == nil || newAttrs[i].GetValue() != oldAttr.GetValue() {
+			dt := DiffUpdate
+			if oldAttr == nil {
+				dt = DiffCreate
+			}
+
 			*out = append(*out, Diff{
-				Root: selector,
-				Path: path,
-				Type: DiffUpdate,
-				Tag:  newTag,
+				Root:      selector,
+				Path:      path,
+				Type:      dt,
+				Attribute: newAttrs[i].Clone(),
 			})
-
-			return nil
 		}
+	}
 
-		// Attributes
-		// The browser doesn't care about the order as we use setAttribute and removeAttribute.
-
-		oldAttrs := v.GetAttributes()
-		newAttrs := newTag.GetAttributes()
-
-		// Update existing or create new
-		for i := 0; i < len(newAttrs); i++ {
-			oldAttr := findAttr(oldAttrs, newAttrs[i].GetName())
-
-			if oldAttr == nil || newAttrs[i].GetValue() != oldAttr.GetValue() {
-				dt := DiffUpdate
-				if oldAttr == nil {
-					dt = DiffCreate
-				}
-
-				*out = append(*out, Diff{
-					Root:      selector,
-					Path:      path,
-					Type:      dt,
-					Attribute: newAttrs[i].Clone(),
-				})
-			}
+	// Delete old attrs that have been removed
+	for i := 0; i < len(oldAttrs); i++ {
+		if findAttr(newAttrs, oldAttrs[i].GetName()) == nil {
+			*out = append(*out, Diff{
+				Root:      selector,
+				Path:      path,
+				Type:      DiffDelete,
+				Attribute: oldAttrs[i].Clone(),
+			})
 		}
+	}
 
-		// Delete old attrs that have been removed
-		for i := 0; i < len(oldAttrs); i++ {
-			if findAttr(newAttrs, oldAttrs[i].GetName()) == nil {
-				*out = append(*out, Diff{
-					Root:      selector,
-					Path:      path,
-					Type:      DiffDelete,
-					Attribute: oldAttrs[i].Clone(),
-				})
-			}
-		}
+	// Is this tag a component?
+	// TODO: add tests to ensure this always works
+	if attr := findAttr(newAttrs, AttrID); attr != nil {
+		selector = attr.GetValue()
+		path = ""
+	}
 
-		// Is this tag a component?
-		// TODO: add tests to ensure this always works
-		if attr := findAttr(newAttrs, AttrID); attr != nil {
-			selector = attr.GetValue()
-			path = ""
-		}
+	oldPtr, isTag := oldTag.(*Tag)
+	newPtr, isNewTag := newTag.(*Tag)
 
-		if isTag && isNewTag && oldPtr.nodes == newPtr.nodes {
-			return nil
-		}
+	if isTag && isNewTag && oldPtr.nodes == newPtr.nodes {
+		return nil
+	}
 
-		if err := d.kids(out, selector, path, tagKids(v), tagKids(newTag)); err != nil {
-			return fmt.Errorf("tag diff kids: %w", err)
-		}
+	if err := d.kids(out, selector, path, tagKids(oldTag), tagKids(newTag)); err != nil {
+		return fmt.Errorf("tag diff kids: %w", err)
 	}
 
 	return nil
@@ -312,7 +321,7 @@ func diffCreate(compID, path string, el any) []Diff {
 	case nil:
 		return nil
 	default:
-		panic(fmt.Errorf("unexpected type: %#v", el))
+		panic(fmt.Sprintf("unexpected type: %#v", el))
 	}
 }
 

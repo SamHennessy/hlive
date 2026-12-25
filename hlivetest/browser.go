@@ -16,7 +16,7 @@ func NewBrowserPage() playwright.Page {
 	browserOnce.Do(func() {
 		pw, err := playwright.Run(&playwright.RunOptions{SkipInstallBrowsers: true})
 		if err != nil {
-			panic(fmt.Errorf("launch playwrite: %w", err))
+			panic(fmt.Errorf("launch playwright: %w", err))
 		}
 
 		browser, err := pw.Chromium.Launch()
@@ -26,13 +26,13 @@ func NewBrowserPage() playwright.Page {
 
 		pwContext, err = browser.NewContext()
 		if err != nil {
-			panic(fmt.Errorf("playwrite browser context: %w", err))
+			panic(fmt.Errorf("playwright browser context: %w", err))
 		}
 	})
 
 	page, err := pwContext.NewPage()
 	if err != nil {
-		panic(fmt.Errorf("playwrite context new page: %w", err))
+		panic(fmt.Errorf("playwright context new page: %w", err))
 	}
 
 	return page

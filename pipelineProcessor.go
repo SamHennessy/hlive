@@ -50,7 +50,7 @@ func PipelineProcessorEventBindingCache(cache *sync.Map) *PipelineProcessor {
 func pipelineProcessorEventBindingCache(cache *sync.Map, components *pageComponents) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyEventBindingCache)
 
-	pp.BeforeTagger = func(ctx context.Context, w io.Writer, tag Tagger) (Tagger, error) {
+	pp.BeforeTagger = func(_ context.Context, _ io.Writer, tag Tagger) (Tagger, error) {
 		if comp, ok := tag.(Componenter); ok && comp.GetID() != "" {
 			item, _ := components.seen(comp)
 			components.setBindings(item, cache, comp.GetEventBindings())
@@ -71,7 +71,7 @@ func PipelineProcessorMount() *PipelineProcessor {
 func pipelineProcessorMount(components *pageComponents) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyMount)
 
-	pp.BeforeTagger = func(ctx context.Context, w io.Writer, tag Tagger) (Tagger, error) {
+	pp.BeforeTagger = func(ctx context.Context, _ io.Writer, tag Tagger) (Tagger, error) {
 		if comp, ok := tag.(UniqueTagger); ok {
 			if item, isNew := components.seen(comp); isNew {
 				components.mount(ctx, item)
@@ -89,7 +89,7 @@ func pipelineProcessorMount(components *pageComponents) *PipelineProcessor {
 func pipelineProcessorID(components *pageComponents) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyID)
 
-	pp.BeforeTagger = func(ctx context.Context, w io.Writer, tag Tagger) (Tagger, error) {
+	pp.BeforeTagger = func(_ context.Context, _ io.Writer, tag Tagger) (Tagger, error) {
 		if comp, ok := tag.(UniqueTagger); ok {
 			components.setID(comp)
 		}
@@ -109,7 +109,7 @@ func PipelineProcessorUnmount(page *Page) *PipelineProcessor {
 
 	pp := NewPipelineProcessor(PipelineProcessorKeyUnmount)
 
-	pp.BeforeTagger = func(ctx context.Context, w io.Writer, tag Tagger) (Tagger, error) {
+	pp.BeforeTagger = func(_ context.Context, _ io.Writer, tag Tagger) (Tagger, error) {
 		if comp, ok := tag.(Unmounter); ok && comp.GetID() != "" {
 			page.components.seen(comp)
 		}
@@ -123,12 +123,13 @@ func PipelineProcessorUnmount(page *Page) *PipelineProcessor {
 func PipelineProcessorRenderer(renderer *Renderer) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyRenderer)
 
-	pp.AfterWalk = func(ctx context.Context, w io.Writer, node *NodeGroup) (*NodeGroup, error) {
+	pp.AfterWalk = func(_ context.Context, w io.Writer, node *NodeGroup) (*NodeGroup, error) {
 		LoggerDev.Debug("HTML Start")
 		t := time.Now()
 		defer func() {
 			LoggerDev.Debug("HTML Done", "dur", time.Since(t))
 		}()
+
 		return node, renderer.HTML(w, node)
 	}
 
@@ -138,13 +139,13 @@ func PipelineProcessorRenderer(renderer *Renderer) *PipelineProcessor {
 func PipelineProcessorConvertToString() *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyConvertToString)
 
-	pp.OnSimpleNode = func(ctx context.Context, w io.Writer, node any) (any, error) {
+	pp.OnSimpleNode = func(_ context.Context, _ io.Writer, node any) (any, error) {
 		switch v := node.(type) {
 		case nil:
-			return nil, nil
+			return nil, nil //nolint:nilnil // nothing to show
 		case string:
 			if v == "" {
-				return nil, nil
+				return nil, nil //nolint:nilnil // nothing to show
 			}
 
 			return node, nil
@@ -189,7 +190,7 @@ func PipelineProcessorAttributePluginMount(page *Page) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyAttributePluginMount)
 	pp.onlyPlugins = true
 
-	pp.BeforeAttribute = func(ctx context.Context, w io.Writer, attr Attributer) (Attributer, error) {
+	pp.BeforeAttribute = func(_ context.Context, _ io.Writer, attr Attributer) (Attributer, error) {
 		var err error
 		if ap, ok := attr.(AttributePluginer); ok {
 			if _, loaded := cache.LoadOrStore(ap.GetName(), nil); !loaded {
@@ -211,7 +212,7 @@ func PipelineProcessorAttributePluginMountSSR(page *Page) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyAttributePluginMount)
 	pp.onlyPlugins = true
 
-	pp.BeforeAttribute = func(ctx context.Context, w io.Writer, attr Attributer) (Attributer, error) {
+	pp.BeforeAttribute = func(_ context.Context, _ io.Writer, attr Attributer) (Attributer, error) {
 		var err error
 		if ap, ok := attr.(AttributePluginer); ok {
 			if _, loaded := cache.LoadOrStore(ap.GetName(), nil); !loaded {

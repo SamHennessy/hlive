@@ -26,7 +26,7 @@ const (
 	msgpackExtNodeGroup
 )
 
-func init() {
+func init() { //nolint:gochecknoinits // msgpack needs to know about these before anything uses it
 	msgpack.RegisterExt(msgpackExtHTML, (*HTML)(nil))
 	msgpack.RegisterExt(msgpackExtTag, (*Tag)(nil))
 	msgpack.RegisterExt(msgpackExtAttr, (*Attribute)(nil))
@@ -44,7 +44,7 @@ type Cache interface {
 func PipelineProcessorRenderHashAndCache(logger *slog.Logger, renderer *Renderer, cache Cache) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyRenderer)
 
-	pp.AfterWalk = func(ctx context.Context, w io.Writer, node *NodeGroup) (*NodeGroup, error) {
+	pp.AfterWalk = func(_ context.Context, w io.Writer, node *NodeGroup) (*NodeGroup, error) {
 		// When a browser connects we only need the tree, it already has the HTML
 		needHTML := w != io.Discard
 		if !needHTML && cache == nil {
@@ -53,13 +53,13 @@ func PipelineProcessorRenderHashAndCache(logger *slog.Logger, renderer *Renderer
 
 		hhash := treeHash(node)
 
-		if cache == nil {
-			// Nothing to do
-		} else if nodeBytes, err := msgpack.Marshal(node); err != nil {
-			logger.Error("PipelineProcessorRenderHashAndCache: msgpack.Marshal", "error", err)
-		} else {
-			cache.Set(hhash, nodeBytes)
-			logger.Debug("cache set", "hhash", hhash, "size", len(nodeBytes)/1024)
+		if cache != nil {
+			if nodeBytes, err := msgpack.Marshal(node); err != nil {
+				logger.Error("PipelineProcessorRenderHashAndCache: msgpack.Marshal", "error", err)
+			} else {
+				cache.Set(hhash, nodeBytes)
+				logger.Debug("cache set", "hhash", hhash, "size", len(nodeBytes)/bytesPerKB)
+			}
 		}
 
 		if !needHTML {

@@ -57,57 +57,46 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var sess *PageSession
-	// New
 	if sessID == "1" {
-		var err error
-
-		sess, err = s.Sessions.NewWithContext(r.Context())
-		if err != nil {
-			// Gave up waiting for room, most likely the browser has gone
-			w.WriteHeader(http.StatusServiceUnavailable)
-
-			return
-		}
-
-		sess.muSess.Lock()
-		sess.page = s.pageFunc()
-		sess.connectedAt = time.Now()
-		sess.lastActive = sess.connectedAt
-		sess.ctxInitial, sess.ctxInitialCancel = context.WithCancel(r.Context())
-		sess.ctxPage, sess.ctxPageCancel = context.WithCancel(sess.ctxInitial)
-		sess.muSess.Unlock()
-
-		// A session can't be resumed, so once we're done with it make room for another
-		defer s.Sessions.Delete(sess.GetID())
-	} else {
-		s.serveReconnect(w, r, sessID)
+		s.serveConnect(w, r)
 
 		return
 	}
 
+	s.serveReconnect(w, r, sessID)
+}
+
+// serveConnect starts a new session.
+func (s *PageServer) serveConnect(w http.ResponseWriter, r *http.Request) {
+	sess, err := s.Sessions.NewWithContext(r.Context())
+	if err != nil {
+		// Gave up waiting for room, most likely the browser has gone
+		w.WriteHeader(http.StatusServiceUnavailable)
+
+		return
+	}
+
+	// Locked while making the page, so that the session isn't removed if that's slow
+	sess.muSess.Lock()
+	page := s.pageFunc()
+	sess.page = page
+	sess.connectedAt = time.Now()
+	sess.lastActive = sess.connectedAt
+	sess.ctxInitial, sess.ctxInitialCancel = context.WithCancel(r.Context())
+	sess.ctxPage, sess.ctxPageCancel = context.WithCancel(sess.ctxInitial) //nolint:gosec // ended by ctxInitialCancel
+	sess.muSess.Unlock()
+
+	// A session can't be resumed, so once we're done with it make room for another
+	defer s.Sessions.Delete(sess.GetID())
+
 	hhash := r.URL.Query().Get("hhash")
 
-	logger := sess.GetPage().logger
-	logger.Debug("ws start", "sessionID", sessID, "hash", hhash)
+	logger := page.logger
+	logger.Debug("ws start", "sessionID", sess.GetID(), "hash", hhash)
 
 	// If this isn't the page we're about to render then it will need to be replaced
-	sess.GetPage().browserHash = hhash
-
-	if sess.GetPage().cache != nil && hhash != "" {
-		val, hit := sess.GetPage().cache.Get(hhash)
-
-		b, ok := val.([]byte)
-		if hit && ok {
-			logger.Debug("cache get", "hit", hit, "hhash", hhash, "size", len(b)/1024)
-			newTree := G()
-			if err := msgpack.Unmarshal(b, newTree); err != nil {
-				logger.Error("ServeHTTP: msgpack.Unmarshal", "error", err)
-			} else {
-				sess.GetPage().domBrowser = newTree
-			}
-		}
-	}
+	page.browserHash = hhash
+	page.loadBrowserTree(hhash)
 
 	ws, err := s.upgrade(w, r)
 	if err != nil {
@@ -142,7 +131,7 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	go sess.writePump(conn)
 	go sess.readPump(conn)
 
-	page, ctx := sess.GetPage(), sess.GetContextPage()
+	ctx := sess.GetContextPage()
 
 	err = page.serveWS(ctx, sess.GetID(), sess.Send, sess.Receive, func() {
 		// Do this first as unmounting could be slow. It's too late for an HTTP status, the connection is now a WebSocket. The
@@ -154,11 +143,36 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		s.Sessions.Delete(sess.GetID())
-		sess.closePage(page, ctx)
+		sess.closePage(ctx, page)
 	})
 	if err != nil {
 		logger.Error("ws serve", "error", err)
 	}
+}
+
+// loadBrowserTree gets the tree that the browser's page was made from, if it's in the cache.
+func (p *Page) loadBrowserTree(hhash string) {
+	if p.cache == nil || hhash == "" {
+		return
+	}
+
+	val, hit := p.cache.Get(hhash)
+
+	b, ok := val.([]byte)
+	if !hit || !ok {
+		return
+	}
+
+	p.logger.Debug("cache get", "hit", hit, "hhash", hhash, "size", len(b)/bytesPerKB)
+
+	tree := G()
+	if err := msgpack.Unmarshal(b, tree); err != nil {
+		p.logger.Error("ServeHTTP: msgpack.Unmarshal", "error", err)
+
+		return
+	}
+
+	p.SetDOMBrowser(tree)
 }
 
 func (s *PageServer) upgrade(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {

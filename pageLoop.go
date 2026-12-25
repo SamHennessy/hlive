@@ -115,7 +115,7 @@ func (l *pageLoop) fillInbox(inbox chan<- MessageWS, receive <-chan MessageWS) {
 // err is why the loop ended, nil unless it was a panic.
 func (l *pageLoop) err() error {
 	if err := context.Cause(l.ctx); errors.Is(err, ErrSessionPanic) {
-		return err
+		return err //nolint:wrapcheck // it's ours
 	}
 
 	return nil
@@ -291,16 +291,15 @@ func (p *Page) processMsg(ctx context.Context, messageWS MessageWS) {
 	msg := websocketMessage{Data: map[string]string{}}
 
 	if messageWS.IsBinary {
-		msgParts := bytes.SplitN(message, []byte("\n\n"), 2)
-
-		if len(msgParts) != 2 {
+		meta, data, ok := bytes.Cut(message, []byte("\n\n"))
+		if !ok {
 			p.logger.Error("invalid binary message")
 
 			return
 		}
 
-		message = msgParts[0]
-		msg.fileData = msgParts[1]
+		message = meta
+		msg.fileData = data
 	}
 
 	p.logger.Log(ctx, LevelTrace, "ws msg recv", "msg", string(message))

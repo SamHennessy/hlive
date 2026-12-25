@@ -357,6 +357,27 @@ func (t *Tag) removeAttributes(names ...string) {
 	t.attributes = newAttrs
 }
 
+func addNodes[T any](group *NodeGroup, nodes []T) {
+	group.mu.Lock()
+	defer group.mu.Unlock()
+
+	for i := 0; i < len(nodes); i++ {
+		group.group = append(group.group, nodes[i])
+	}
+}
+
+// addClasses turns each class in the list on or off.
+func addClasses(t *Tag, list string, enable bool) {
+	classes := strings.Split(list, " ")
+	for i := 0; i < len(classes); i++ {
+		if classes[i] == "" {
+			continue
+		}
+
+		addCSS(t, ClassBool{classes[i]: enable})
+	}
+}
+
 func addElementToTag(t *Tag, v any) {
 	switch v := v.(type) {
 	// Common error
@@ -374,35 +395,15 @@ func addElementToTag(t *Tag, v any) {
 			addElementToTag(t, v[i])
 		}
 	case []*Component:
-		t.nodes.mu.Lock()
-		for i := 0; i < len(v); i++ {
-			t.nodes.group = append(t.nodes.group, v[i])
-		}
-		t.nodes.mu.Unlock()
+		addNodes(t.nodes, v)
 	case []*Tag:
-		t.nodes.mu.Lock()
-		for i := 0; i < len(v); i++ {
-			t.nodes.group = append(t.nodes.group, v[i])
-		}
-		t.nodes.mu.Unlock()
+		addNodes(t.nodes, v)
 	case []Componenter:
-		t.nodes.mu.Lock()
-		for i := 0; i < len(v); i++ {
-			t.nodes.group = append(t.nodes.group, v[i])
-		}
-		t.nodes.mu.Unlock()
+		addNodes(t.nodes, v)
 	case []Tagger:
-		t.nodes.mu.Lock()
-		for i := 0; i < len(v); i++ {
-			t.nodes.group = append(t.nodes.group, v[i])
-		}
-		t.nodes.mu.Unlock()
+		addNodes(t.nodes, v)
 	case []UniqueTagger:
-		t.nodes.mu.Lock()
-		for i := 0; i < len(v); i++ {
-			t.nodes.group = append(t.nodes.group, v[i])
-		}
-		t.nodes.mu.Unlock()
+		addNodes(t.nodes, v)
 	case *NodeGroup:
 		t.nodes.Add(v)
 	case *ElementGroup:
@@ -418,23 +419,9 @@ func addElementToTag(t *Tag, v any) {
 	case nil:
 		return
 	case Class:
-		classes := strings.Split(string(v), " ")
-		for i := 0; i < len(classes); i++ {
-			if classes[i] == "" {
-				continue
-			}
-
-			addCSS(t, ClassBool{classes[i]: true})
-		}
+		addClasses(t, string(v), true)
 	case ClassOff:
-		classes := strings.Split(string(v), " ")
-		for i := 0; i < len(classes); i++ {
-			if classes[i] == "" {
-				continue
-			}
-
-			addCSS(t, ClassBool{classes[i]: false})
-		}
+		addClasses(t, string(v), false)
 	case ClassList:
 		for i := 0; i < len(v); i++ {
 			addCSS(t, ClassBool{v[i]: true})

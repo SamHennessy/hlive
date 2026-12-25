@@ -36,14 +36,14 @@ type testComponenter struct {
 	testUniqueTagger
 }
 
-func (c *testComponenter) GetEventBinding(id string) *l.EventBinding {
+func (c *testComponenter) GetEventBinding(_ string) *l.EventBinding {
 	return nil
 }
 
 func (c *testComponenter) GetEventBindings() []*l.EventBinding {
 	return nil
 }
-func (c *testComponenter) RemoveEventBinding(id string) {}
+func (c *testComponenter) RemoveEventBinding(_ string) {}
 func (c *testComponenter) IsAutoRender() bool {
 	return false
 }

@@ -20,14 +20,14 @@ func TestEvents_Propagation(t *testing.T) {
 
 		page.DOM().Body().Add(
 			l.C("div",
-				l.On("click", func(ctx context.Context, e l.Event) {
+				l.On("click", func(_ context.Context, _ l.Event) {
 					mu.Lock()
 					btnOuter = true
 					mu.Unlock()
 				}),
 
 				l.C("button", l.Attrs{"id": "btn"}, "Click Me",
-					l.On("click", func(ctx context.Context, e l.Event) {
+					l.On("click", func(_ context.Context, _ l.Event) {
 						mu.Lock()
 						btnInner = true
 						mu.Unlock()
@@ -64,7 +64,7 @@ func TestEvents_StopPropagation(t *testing.T) {
 
 		page.DOM().Body().Add(
 			l.C("div",
-				l.On("click", func(ctx context.Context, e l.Event) {
+				l.On("click", func(_ context.Context, _ l.Event) {
 					mu.Lock()
 					btnOuter = true
 					mu.Unlock()
@@ -72,7 +72,7 @@ func TestEvents_StopPropagation(t *testing.T) {
 
 				l.C("button", l.Attrs{"id": "btn"}, "Click Me",
 					l.StopPropagation(),
-					l.On("click", func(ctx context.Context, e l.Event) {
+					l.On("click", func(_ context.Context, _ l.Event) {
 						mu.Lock()
 						btnInner = true
 						mu.Unlock()

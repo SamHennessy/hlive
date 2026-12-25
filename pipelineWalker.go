@@ -70,7 +70,7 @@ func (wk *walker) node(node, old any) (any, error) {
 
 	switch {
 	case len(list) == 0:
-		return nil, nil
+		return nil, nil //nolint:nilnil // nothing to show
 	case len(list) == 1:
 		return list[0], nil
 	}
@@ -81,7 +81,7 @@ func (wk *walker) node(node, old any) (any, error) {
 // before returns nil if there's nothing to show.
 func (wk *walker) before(tag Tagger) (Tagger, error) {
 	if tag.IsNil() {
-		return nil, nil
+		return nil, nil //nolint:nilnil // nothing to show
 	}
 
 	return wk.p.beforeTagger(wk.ctx, wk.w, tag)
@@ -299,7 +299,7 @@ func (wk *walker) cloneAttrs(attrs []Attributer) error {
 }
 
 // compareAttrs checks the attributes without making a list of them. It returns false for known if that's not possible.
-func (wk *walker) compareAttrs(tag Tagger, old *Tag) (same, known bool) {
+func (wk *walker) compareAttrs(tag Tagger, old *Tag) (same, known bool) { //nolint:nonamedreturns // they would be easy to mix up
 	t := plainTag(tag)
 	if t == nil || old == nil || wk.allAttrs {
 		return false, false
@@ -416,7 +416,7 @@ func plainTag(tag Tagger) *Tag {
 	case *Component:
 		return v.Tag
 	case *ComponentMountable:
-		return v.Component.Tag
+		return v.Tag
 	}
 
 	return nil

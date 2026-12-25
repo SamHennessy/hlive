@@ -3,9 +3,8 @@ package hlivekit
 import (
 	"fmt"
 
-	"github.com/Yiling-J/theine-go"
-
 	l "github.com/SamHennessy/hlive"
+	"github.com/Yiling-J/theine-go"
 )
 
 // NewCacheTheine wraps a Theine cache for use as an HLive Cache.

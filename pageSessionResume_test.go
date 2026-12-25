@@ -1,4 +1,4 @@
-package hlive
+package hlive //nolint:testpackage // for things that are private
 
 import (
 	"context"

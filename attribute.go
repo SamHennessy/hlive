@@ -98,7 +98,12 @@ type Attribute struct {
 }
 
 func (a *Attribute) MarshalMsgpack() ([]byte, error) {
-	return msgpack.Marshal([2]any{a.name, a.value.Get()})
+	b, err := msgpack.Marshal([2]any{a.name, a.value.Get()})
+	if err != nil {
+		return nil, fmt.Errorf("msgpack.Marshal: %w", err)
+	}
+
+	return b, nil
 }
 
 func (a *Attribute) UnmarshalMsgpack(b []byte) error {

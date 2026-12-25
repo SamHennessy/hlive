@@ -32,7 +32,7 @@ type network struct {
 func newNetwork(t *testing.T, handler http.Handler) *network {
 	t.Helper()
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	hlivetest.FatalOnErr(t, err)
 	t.Cleanup(func() { ln.Close() })
 
@@ -56,7 +56,7 @@ func newNetwork(t *testing.T, handler http.Handler) *network {
 				continue
 			}
 
-			server, err := net.Dial("tcp", address)
+			server, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
 			if err != nil {
 				browser.Close()
 
@@ -277,7 +277,7 @@ func TestReconnect_ServerChangesWhileDisconnected(t *testing.T) {
 	waitForJS(t, page, covered+` && `+covered+`.dataset.state === "reconnecting"`)
 
 	// Focus isn't lost, so the user can still type
-	hlivetest.FatalOnErr(t, page.Focus("#in"))
+	hlivetest.FatalOnErr(t, page.Locator("#in").Focus())
 	hlivetest.FatalOnErr(t, page.Keyboard().Type("typed"))
 	n.setDown(false)
 
@@ -322,7 +322,7 @@ func TestReconnect_ReloadsWhenServerIsRestarted(t *testing.T) {
 
 	hlivetest.Click(t, page, "#add")
 	waitForJS(t, page, hasText("#count", "1"))
-	hlivetest.FatalOnErr(t, page.Fill("#in", "typed"))
+	hlivetest.FatalOnErr(t, page.Locator("#in").Fill("typed"))
 	waitForJS(t, page, hasText("#typed", "typed"))
 
 	n.setDown(true)

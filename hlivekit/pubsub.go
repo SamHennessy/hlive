@@ -214,30 +214,34 @@ const PipelineProcessorKeyPubSubMount = "hlivekit_ps_mount"
 func (a *PubSubAttribute) PipelineProcessorPubSub() *hlive.PipelineProcessor {
 	pp := hlive.NewPipelineProcessor(PipelineProcessorKeyPubSubMount)
 
-	pp.BeforeTagger = func(ctx context.Context, w io.Writer, tag hlive.Tagger) (hlive.Tagger, error) {
-		if comp, ok := tag.(PubSubMounter); ok {
-			a.mu.Lock()
-			defer a.mu.Unlock()
+	pp.BeforeTagger = func(ctx context.Context, _ io.Writer, tag hlive.Tagger) (hlive.Tagger, error) {
+		comp, ok := tag.(PubSubMounter)
+		if !ok {
+			return tag, nil
+		}
 
-			key := mountedKey(comp)
+		a.mu.Lock()
+		defer a.mu.Unlock()
 
-			if _, exists := a.mountedMap[key]; !exists {
-				a.mountedMap[key] = struct{}{}
-				comp.PubSubMount(ctx, a.pubSub)
+		key := mountedKey(comp)
+		if _, exists := a.mountedMap[key]; exists {
+			return tag, nil
+		}
 
-				if afterComp, ok := comp.(PubSubAfterMounter); ok {
-					a.afterMountQueue = append(a.afterMountQueue, afterComp)
-				}
+		a.mountedMap[key] = struct{}{}
+		comp.PubSubMount(ctx, a.pubSub)
 
-				// A way to remove the key when you delete a Component
-				if comp, ok := tag.(hlive.Teardowner); ok {
-					comp.AddTeardown(func() {
-						a.mu.Lock()
-						delete(a.mountedMap, key)
-						a.mu.Unlock()
-					})
-				}
-			}
+		if afterComp, ok := comp.(PubSubAfterMounter); ok {
+			a.afterMountQueue = append(a.afterMountQueue, afterComp)
+		}
+
+		// A way to remove the key when you delete a Component
+		if comp, ok := tag.(hlive.Teardowner); ok {
+			comp.AddTeardown(func() {
+				a.mu.Lock()
+				delete(a.mountedMap, key)
+				a.mu.Unlock()
+			})
 		}
 
 		return tag, nil

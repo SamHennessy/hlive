@@ -10,19 +10,15 @@ import (
 const LevelTrace = slog.Level(-8)
 
 // Logger is a global logger used when a logger is not available
-var Logger *slog.Logger
+var Logger = slog.New(slog.NewJSONHandler(os.Stderr, nil))
 
 // LoggerDev is a global logger needed for developer warnings to avoid the need for panics
-var LoggerDev *slog.Logger
-
-func init() {
-	Logger = slog.New(slog.NewJSONHandler(os.Stderr, nil))
-	LoggerDev = slog.New(slog.NewTextHandler(os.Stderr, nil))
-}
+var LoggerDev = slog.New(slog.NewTextHandler(os.Stderr, nil))
 
 func callerFrame(skip int) (runtime.Frame, bool) {
 	rpc := make([]uintptr, 1)
-	n := runtime.Callers(skip+2, rpc[:])
+	// Skip runtime.Callers and this function
+	n := runtime.Callers(skip+2, rpc) //nolint:mnd
 	if n < 1 {
 		return runtime.Frame{}, false
 	}
@@ -44,6 +40,7 @@ startFrame:
 		stack = fmt.Sprintf("%s:%v%s%s", frame.Function, frame.Line, prefix, stack)
 
 		prefix = " > "
+
 		goto startFrame
 	}
 

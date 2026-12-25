@@ -63,7 +63,7 @@ func (list *ComponentList) Add(elements ...any) {
 // See NewComponentMountable, CM, WrapMountable, and WM for help with creating Teardowner values.
 func (list *ComponentList) AddItem(items ...l.Teardowner) {
 	for i := 0; i < len(items); i++ {
-		list.ComponentListSimple.AddItems(items[i])
+		list.AddItems(items[i])
 	}
 }
 
@@ -77,8 +77,8 @@ func (list *ComponentList) RemoveItems(items ...l.Teardowner) {
 
 // RemoveAllItems empties the list of items and calls Teardown on each of them.
 func (list *ComponentList) RemoveAllItems() {
-	for i := 0; i < len(list.ComponentListSimple.items); i++ {
-		if td, ok := list.ComponentListSimple.items[i].(l.Teardowner); ok {
+	for i := 0; i < len(list.items); i++ {
+		if td, ok := list.items[i].(l.Teardowner); ok {
 			td.Teardown()
 		}
 	}

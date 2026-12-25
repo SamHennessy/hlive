@@ -62,7 +62,7 @@ func generateTags() {
 	fmt.Fprintln(f)
 
 	// Get all tag names from DataAll and sort them
-	var tagNames []string
+	tagNames := make([]string, 0, len(hhtml.DataAll))
 	for tagName := range hhtml.DataAll {
 		tagNames = append(tagNames, tagName)
 	}

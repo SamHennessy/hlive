@@ -63,7 +63,7 @@ func receive[T any](t *testing.T, what string, c <-chan T) T {
 }
 
 // do runs f on the session and waits for the render that follows it
-func do(t *testing.T, ctx context.Context, f func(ctx context.Context)) {
+func do(t *testing.T, ctx context.Context, f func(ctx context.Context)) { //nolint:revive // t is always first
 	t.Helper()
 
 	done := make(chan struct{})
@@ -133,7 +133,10 @@ func TestLifecycle_RemoveAndAddBack(t *testing.T) {
 			eventually(t, "event after adding it back", func() bool { return clicks.Load() == 101 })
 
 			close(s.receive)
-			<-s.done
+			if err := receive(t, "session to end", s.done); err != nil {
+				t.Error(err)
+			}
+
 			s.page.Close(context.Background())
 			s.page.Close(context.Background())
 			log.want(t, "+parent +child -child -parent +parent +child -child -parent")
@@ -228,7 +231,10 @@ func TestLifecycle_MountContext(t *testing.T) {
 	}
 
 	close(s.receive)
-	<-s.done
+	if err := receive(t, "session to end", s.done); err != nil {
+		t.Error(err)
+	}
+
 	waitFor(t, "context to be cancelled with the session", second.Done())
 }
 

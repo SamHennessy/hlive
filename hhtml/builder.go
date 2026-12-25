@@ -34,5 +34,6 @@ func hasEventBinding(elements ...any) bool {
 			}
 		}
 	}
+
 	return false
 }

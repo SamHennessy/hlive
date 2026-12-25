@@ -20,7 +20,7 @@ func TestHTML_Update(t *testing.T) {
 		page.DOM().Body().Add(
 			l.T("div", l.Attrs{"id": "content"}, content, l.T("span", "after")),
 			l.C("button", l.Attrs{"id": "btn"}, "Next",
-				l.On("click", func(ctx context.Context, e l.Event) {
+				l.On("click", func(_ context.Context, _ l.Event) {
 					content.Set(steps[0])
 					steps = steps[1:]
 				})),
@@ -38,7 +38,7 @@ func TestHTML_Update(t *testing.T) {
 		"<span>after</span>",
 		"<u>back</u><span>after</span>",
 	} {
-		got, err := h.pwpage.InnerHTML("#content")
+		got, err := h.pwpage.Locator("#content").InnerHTML()
 		hlivetest.FatalOnErr(t, err)
 		hlivetest.Diff(t, want, got)
 

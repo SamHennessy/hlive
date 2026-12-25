@@ -18,7 +18,7 @@ func FatalOnErr(t *testing.T, err error) {
 func Click(t *testing.T, pwpage playwright.Page, selector string) {
 	t.Helper()
 
-	FatalOnErr(t, pwpage.Click(selector))
+	FatalOnErr(t, pwpage.Locator(selector).First().Click())
 }
 
 func ClickAndWait(t *testing.T, pwpage playwright.Page, selector string) {
@@ -36,7 +36,7 @@ func ClickAndWait(t *testing.T, pwpage playwright.Page, selector string) {
 func TextContent(t *testing.T, pwpage playwright.Page, selector string) string {
 	t.Helper()
 
-	text, err := pwpage.TextContent(selector)
+	text, err := pwpage.Locator(selector).First().TextContent()
 
 	FatalOnErr(t, err)
 
@@ -46,10 +46,13 @@ func TextContent(t *testing.T, pwpage playwright.Page, selector string) string {
 func GetAttribute(t *testing.T, pwpage playwright.Page, selector string, attribute string) string {
 	t.Helper()
 
-	el, err := pwpage.QuerySelector(selector)
+	el := pwpage.Locator(selector).First()
+
+	// It would wait for one to be added
+	count, err := el.Count()
 	FatalOnErr(t, err)
 
-	if el == nil {
+	if count == 0 {
 		t.Fatalf("element not found for selector: %s", selector)
 	}
 

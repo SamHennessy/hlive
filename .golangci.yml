@@ -15,6 +15,18 @@ linters:
     - goconst
     - godot
     - lll
+    # A long type switch is still simple, gocyclo and gocognit find what isn't
+    - funlen
+    # Same as gocyclo, and close to gocognit, but with a much lower limit
+    - cyclop
+    # A session lasts longer than the request, or render, that started it. So a new context is nearly always deliberate.
+    - contextcheck
+    # The loggers are public, and the rest are pools and counters that every page has to share
+    - gochecknoglobals
+    # We use TODO for notes
+    - godox
+    # Interfaces like Adder, Attributer, and Tagger are how the API works
+    - ireturn
     # Without its own config it now denies every import that isn't in the standard library
     - depguard
     # Deprecated
@@ -37,6 +49,25 @@ linters:
       - common-false-positives
       - legacy
       - std-error-handling
+    rules:
+      - path: _test\.go
+        linters:
+          - err113
+          - forcetypeassert
+          - gocognit
+          - wrapcheck
+      # Tests use random numbers that can be repeated
+      - path: _test\.go
+        text: G404
+      # Small files that follow the same pattern, sharing code would make them harder to follow
+      - path: ^hlivekit/(cache|scroll)
+        linters:
+          - dupl
+      # Command line tools, and a demo that makes up its data
+      - path: ^(hhtml/cmd|demo)/
+        linters:
+          - forbidigo
+          - mnd
 
 formatters:
   enable:

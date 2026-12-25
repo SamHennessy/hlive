@@ -7,13 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
-
-	"log/slog"
 )
 
 const EventBindingsCacheDefault = 10 // Default for a small page
@@ -421,7 +420,9 @@ func (p *Page) wsSend(ctx context.Context, message string) {
 func (p *Page) diffsToMsg(diffs []Diff) string {
 	var message strings.Builder
 	// Most are small, so this is close to what's needed for a large number of them
-	message.Grow(len(diffs) * 40)
+	const usualSize = 40
+
+	message.Grow(len(diffs) * usualSize)
 
 	bb := bytes.NewBuffer(nil)
 	var encoded []byte
@@ -441,25 +442,26 @@ func (p *Page) diffsToMsg(diffs []Diff) string {
 
 		var el any
 
-		if diff.Type == DiffDelete && diff.Attribute == nil {
+		switch {
+		case diff.Type == DiffDelete && diff.Attribute == nil:
 			message.WriteString("|")
-		} else if diff.Type == DiffMove {
+		case diff.Type == DiffMove:
 			el = strconv.Itoa(diff.Index)
 			message.WriteString("i|")
-		} else if diff.Text != nil {
+		case diff.Text != nil:
 			// We use node.textContent in the browser which doesn't require us to encode
 			el = HTML(*diff.Text)
 			message.WriteString("t|")
-		} else if diff.HTML != nil {
+		case diff.HTML != nil:
 			el = *diff.HTML
 			message.WriteString("h|")
-		} else if diff.Attribute != nil {
+		case diff.Attribute != nil:
 			message.WriteString("a|")
 
 			if err := p.renderer.Attribute([]Attributer{diff.Attribute}, bb); err != nil {
 				p.logger.Error("diffs to msg: render attribute", "error", err)
 			}
-		} else if diff.Tag != nil {
+		case diff.Tag != nil:
 			el = diff.Tag
 			message.WriteString("h|")
 		}
@@ -506,44 +508,46 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 
 		p.logger.Log(ctx, LevelTrace, "call event handler", "id", id)
 
-		if bindingInterface, ok := p.eventBindings.Load(id); !ok || bindingInterface == nil {
+		value, _ := p.eventBindings.Load(id)
+
+		binding, ok := value.(*EventBinding)
+		if !ok || binding == nil {
 			p.logger.Error("unable to find binding", "id", id)
 
 			continue
-		} else {
-			binding := bindingInterface.(*EventBinding)
-			e.Binding = binding
+		}
 
-			if binding.Handler == nil {
-				p.logger.Error("binding handler nil", "id", id)
+		e.Binding = binding
 
-				p.eventBindings.Delete(id)
+		if binding.Handler == nil {
+			p.logger.Error("binding handler nil", "id", id)
 
-				break
-			}
+			p.eventBindings.Delete(id)
 
-			// Hook
-			for j := 0; j < len(p.hookBeforeEvent); j++ {
-				ctx, e = p.hookBeforeEvent[j](ctx, e)
-			}
+			break
+		}
 
-			warnIfSlow(e.Binding.Handler, func() { e.Binding.Handler(ctx, e) })
+		// Hook
+		for j := 0; j < len(p.hookBeforeEvent); j++ {
+			ctx, e = p.hookBeforeEvent[j](ctx, e)
+		}
 
-			// Hook
-			for j := 0; j < len(p.hookAfterEvent); j++ {
-				ctx, e = p.hookAfterEvent[j](ctx, e)
-			}
+		warnIfSlow(e.Binding.Handler, func() { e.Binding.Handler(ctx, e) })
 
-			// Once, do this after calling the handler so the developer can change their mind
-			if e.Binding.Once {
-				p.eventBindings.Delete(id)
-				binding.Component.RemoveEventBinding(id)
-			}
+		// Hook
+		for j := 0; j < len(p.hookAfterEvent); j++ {
+			ctx, e = p.hookAfterEvent[j](ctx, e)
+		}
 
-			// Auto Render?
-			if e.Binding.Component.IsAutoRender() {
-				Render(ctx)
-			}
+		// Once, do this after calling the handler so the developer can change their mind
+		if e.Binding.Once {
+			p.eventBindings.Delete(id)
+			binding.Component.RemoveEventBinding(id)
+		}
+
+		// Auto Render?
+		if e.Binding.Component.IsAutoRender() {
+			Render(ctx)
 		}
 	}
 }

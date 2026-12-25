@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	l "github.com/SamHennessy/hlive"
 	"github.com/SamHennessy/hlive/hlivekit"
@@ -59,7 +60,10 @@ func main() {
 	}
 
 	log.Printf("data grid (%s): http://%s", *label, *addr)
-	log.Fatal(http.ListenAndServe(*addr, mux))
+
+	// Only for the headers, as a WebSocket stays open
+	server := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	log.Fatal(server.ListenAndServe())
 }
 
 func gridPage(mode, label string, rows, cols int) *l.Page {
@@ -156,8 +160,7 @@ func gridRows(mode string, page, rows, cols int, selected *l.LockBox[string]) *l
 // reusedRows makes the cells once. They keep their IDs and event bindings, so only the text changes for each page.
 func reusedRows(rows, cols int, selected *l.LockBox[string]) (*l.NodeGroup, []*l.LockBox[string]) {
 	group := l.G()
-
-	var boxes []*l.LockBox[string]
+	boxes := make([]*l.LockBox[string], 0, rows*cols)
 
 	for range rows {
 		row := l.T("tr")

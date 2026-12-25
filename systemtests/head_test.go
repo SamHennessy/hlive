@@ -38,7 +38,7 @@ func TestHead_TitleDynamic(t *testing.T) {
 		page.DOM().Body().Add(
 			l.C("button",
 				l.Attrs{"id": "btn"},
-				l.On("click", func(ctx context.Context, e l.Event) {
+				l.On("click", func(_ context.Context, _ l.Event) {
 					title.Set("value 2")
 				}),
 				"Click Me",
@@ -66,7 +66,7 @@ func TestHead_ScriptTag(t *testing.T) {
 
 		page.DOM().Body().Add(
 			l.C("button", l.Attrs{"id": "btn"}, "Click Me",
-				l.On("click", func(ctx context.Context, e l.Event) {
+				l.On("click", func(_ context.Context, _ l.Event) {
 					page.DOM().Head().Add(l.T("script", l.HTML(`document.getElementById("content").innerText = "value 2"`)))
 				}),
 			),

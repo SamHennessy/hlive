@@ -21,7 +21,7 @@ func TestAddRemove_AddSibling(t *testing.T) {
 
 		page.DOM().Body().Add(
 			l.C("button", l.Attrs{"id": "btn"}, "Click Me",
-				l.On("click", func(ctx context.Context, e l.Event) {
+				l.On("click", func(_ context.Context, _ l.Event) {
 					parent.Add(l.T("div", l.Attrs{"id": "c"}))
 				}),
 			),
@@ -54,7 +54,7 @@ func TestAddRemove_AddMultipleSibling(t *testing.T) {
 
 		page.DOM().Body().Add(
 			l.C("button", l.Attrs{"id": "btn"}, "Click Me",
-				l.On("click", func(ctx context.Context, e l.Event) {
+				l.On("click", func(_ context.Context, _ l.Event) {
 					parent.Add(
 						l.T("div", l.Attrs{"id": "c"}),
 						l.T("div", l.Attrs{"id": "d"}),

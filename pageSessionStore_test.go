@@ -112,7 +112,7 @@ func TestPageServer_StopWaitingWhenRequestIsCancelled(t *testing.T) {
 	defer cancel()
 
 	rec := httptest.NewRecorder()
-	server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?hlive=1", nil).WithContext(ctx))
+	server.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/?hlive=1", nil))
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("expected 503, got %d", rec.Code)

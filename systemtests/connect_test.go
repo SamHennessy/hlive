@@ -63,8 +63,8 @@ func TestConnect_FieldsAreSentAfterMount(t *testing.T) {
 	}))
 	page := goTo(t, n.URL)
 
-	hlivetest.FatalOnErr(t, page.Fill("#changed", "user"))
-	hlivetest.FatalOnErr(t, page.Fill("#typed", "user"))
+	hlivetest.FatalOnErr(t, page.Locator("#changed").Fill("user"))
+	hlivetest.FatalOnErr(t, page.Locator("#typed").Fill("user"))
 	// It won't change the value of a field that has focus
 	eval(t, page, `document.activeElement.blur()`)
 	waitForJS(t, page, `hlive.received > 0`)

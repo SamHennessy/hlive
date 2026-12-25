@@ -77,20 +77,20 @@ func Wrap(tag *Tag, elements ...any) *Component {
 
 // GetID returns this component's unique ID
 func (c *Component) GetID() string {
-	c.Tag.mu.RLock()
-	defer c.Tag.mu.RUnlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 
 	return c.id
 }
 
 // SetID component's unique ID
 func (c *Component) SetID(id string) {
-	c.Tag.mu.Lock()
-	defer c.Tag.mu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
 	c.id = id
 	c.idOwner, c.nextOwner = c.nextOwner, 0
-	c.Tag.addAttributes(NewAttribute(AttrID, id))
+	c.addAttributes(NewAttribute(AttrID, id))
 
 	if c.renewing {
 		c.renewing = false
@@ -106,23 +106,23 @@ func (c *Component) SetID(id string) {
 	}
 
 	if value := c.bindingAttrValue(); value != "" {
-		c.Tag.addAttributes(NewAttribute(AttrOn, value))
+		c.addAttributes(NewAttribute(AttrOn, value))
 	}
 }
 
 // idAndOwner returns the ID, and the page that it's for.
 func (c *Component) idAndOwner() (string, uint64) {
-	c.Tag.mu.RLock()
-	defer c.Tag.mu.RUnlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 
 	return c.id, c.idOwner
 }
 
 // prepareID is called before SetID, to say which page the ID is for. When it's renewed the event bindings also get new IDs.
 func (c *Component) prepareID(owner uint64, renew bool) {
-	c.Tag.mu.Lock()
+	c.mu.Lock()
 	c.nextOwner, c.renewing = owner, renew
-	c.Tag.mu.Unlock()
+	c.mu.Unlock()
 }
 
 func (c *Component) bindingAttrValue() string {
@@ -141,8 +141,8 @@ func (c *Component) bindingAttrValue() string {
 
 // IsAutoRender indicates if this component should trigger "Auto Render"
 func (c *Component) IsAutoRender() bool {
-	c.Tag.mu.RLock()
-	defer c.Tag.mu.RUnlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 
 	return c.AutoRender
 }
@@ -150,8 +150,8 @@ func (c *Component) IsAutoRender() bool {
 // GetEventBinding will return an EventBinding that exists directly on this element, it doesn't check its children.
 // Returns nil is not found.
 func (c *Component) GetEventBinding(id string) *EventBinding {
-	c.Tag.mu.RLock()
-	defer c.Tag.mu.RUnlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 
 	for i := 0; i < len(c.bindings); i++ {
 		if c.bindings[i].ID == id {
@@ -164,8 +164,8 @@ func (c *Component) GetEventBinding(id string) *EventBinding {
 
 // GetEventBindings returns all EventBindings for this component, not it's children.
 func (c *Component) GetEventBindings() []*EventBinding {
-	c.Tag.mu.RLock()
-	defer c.Tag.mu.RUnlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 
 	return append([]*EventBinding{}, c.bindings...)
 }
@@ -175,8 +175,8 @@ func (c *Component) GetEventBindings() []*EventBinding {
 // No error if the passed id doesn't match an EventBinding.
 // It doesn't check its children.
 func (c *Component) RemoveEventBinding(id string) {
-	c.Tag.mu.Lock()
-	defer c.Tag.mu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
 	var newList []*EventBinding
 	for i := 0; i < len(c.bindings); i++ {
@@ -192,7 +192,7 @@ func (c *Component) RemoveEventBinding(id string) {
 	if value := c.bindingAttrValue(); value == "" {
 		c.removeAttributes(AttrOn)
 	} else {
-		c.Tag.addAttributes(NewAttribute(AttrOn, value))
+		c.addAttributes(NewAttribute(AttrOn, value))
 	}
 }
 
@@ -234,9 +234,9 @@ func (c *Component) Add(elements ...any) {
 				continue
 			}
 
-			c.Tag.mu.Lock()
+			c.mu.Lock()
 			c.on(v)
-			c.Tag.mu.Unlock()
+			c.mu.Unlock()
 		default:
 			c.Tag.Add(v)
 		}
@@ -253,6 +253,6 @@ func (c *Component) on(binding *EventBinding) {
 	}
 
 	if value := c.bindingAttrValue(); value != "" {
-		c.Tag.addAttributes(NewAttribute(AttrOn, value))
+		c.addAttributes(NewAttribute(AttrOn, value))
 	}
 }

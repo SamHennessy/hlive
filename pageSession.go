@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -62,6 +63,15 @@ type sessionResume struct {
 	browserReceived uint64
 	// Number of messages we've received
 	received uint64
+}
+
+// closed blocks forever when there isn't a connection.
+func (conn *sessionConn) closed() <-chan struct{} {
+	if conn == nil {
+		return nil
+	}
+
+	return conn.gone
 }
 
 func newSessionConn(ws *websocket.Conn) *sessionConn {
@@ -231,12 +241,12 @@ func (sess *PageSession) end() {
 
 	// There's no PageServer to do this. In a goroutine as it could be slow, and we're used by the garbage collection.
 	if !sess.started && sess.page != nil {
-		go sess.closePage(sess.page, sess.ctxPage)
+		go sess.closePage(sess.ctxPage, sess.page)
 	}
 }
 
 // closePage gives the page a context that isn't cancelled, so that it can be used to save something.
-func (sess *PageSession) closePage(page *Page, ctx context.Context) {
+func (sess *PageSession) closePage(ctx context.Context, page *Page) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -321,15 +331,10 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 	}
 
 	for {
-		var gone <-chan struct{}
-		if conn != nil {
-			gone = conn.gone
-		}
-
 		select {
 		case <-sess.GetContextInitial().Done():
 			return
-		case <-gone:
+		case <-conn.closed():
 			conn = nil
 		case <-sess.ackedChanged:
 			outbox.received(sess.acked.Load())
@@ -383,13 +388,17 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 
 func writeWebSocket(ws *websocket.Conn, messageType int, data []byte) error {
 	if err := ws.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
-		return err
+		return fmt.Errorf("set write deadline: %w", err)
 	}
 
 	// Does nothing if the connection doesn't use compression
 	ws.EnableWriteCompression(len(data) >= compressMinSize)
 
-	return ws.WriteMessage(messageType, data)
+	if err := ws.WriteMessage(messageType, data); err != nil {
+		return fmt.Errorf("write message: %w", err)
+	}
+
+	return nil
 }
 
 func (sess *PageSession) GetPage() *Page {
