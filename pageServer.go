@@ -101,8 +101,6 @@ func (s *PageServer) serveConnect(w http.ResponseWriter, r *http.Request) {
 	ws, err := s.upgrade(w, r)
 	if err != nil {
 		// The upgrader has sent the response
-		logger.Error("ws upgrade", "error", err)
-
 		return
 	}
 
@@ -180,7 +178,14 @@ func (s *PageServer) upgrade(w http.ResponseWriter, r *http.Request) (*websocket
 	upgrader := s.Upgrader
 	upgrader.EnableCompression = upgrader.EnableCompression || s.Compress
 
-	return upgrader.Upgrade(w, r, nil) //nolint:wrapcheck
+	ws, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		// All that the user sees is that the page can't connect. It's often a proxy that changes the host, or doesn't pass on
+		// WebSockets.
+		Logger.Warn("websocket refused", "error", err, "origin", r.Header.Get("Origin"), "host", r.Host)
+	}
+
+	return ws, err //nolint:wrapcheck
 }
 
 // serveReconnect continues a session using a new connection.
@@ -190,8 +195,6 @@ func (s *PageServer) serveReconnect(w http.ResponseWriter, r *http.Request, sess
 	ws, err := s.upgrade(w, r)
 	if err != nil {
 		// The upgrader has sent the response
-		LoggerDev.Debug("ws reconnect: upgrade", "error", err)
-
 		return
 	}
 
