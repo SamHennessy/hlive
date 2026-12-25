@@ -48,19 +48,30 @@ hlive.diffParts = {
     DiffType: 1, Root: 2, Path: 3, ContentType: 4, Content: 5,
 }
 
-// Base64 decode with unicode support
-// Ref: https://stackoverflow.com/questions/30106476/using-javascripts-atob-to-decode-base64-doesnt-properly-decode-utf-8-strings
-hlive.base64Decode = (str) => {
-    const bytes = atob(str);
-    // The rest is slow, and it's nearly always only ASCII
-    if (!/[^\x00-\x7f]/.test(bytes)) {
-        return bytes;
+// Split a message into at most count parts. The last part is the content, which can have a | in it.
+hlive.splitMsg = (msg, count) => {
+    const parts = msg.split("|", count - 1);
+
+    let start = parts.length;
+    for (let i = 0; i < parts.length; i++) {
+        start += parts[i].length;
     }
 
-    // Going backwards: from byte stream, to percent-encoding, to original string.
-    return decodeURIComponent(bytes.split('').map(function (c) {
-        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-    }).join(''));
+    if (parts.length === count - 1 && start <= msg.length) {
+        parts.push(msg.substring(start));
+    }
+
+    return parts;
+}
+
+// The content of a message has its line breaks and backslashes escaped, as a line break ends a message
+hlive.msgContent = (str) => {
+    if (str.indexOf("\\") === -1) {
+        return str;
+    }
+
+    // What's between two escaped backslashes can only have escaped line breaks in it
+    return str.split("\\\\").map((part) => part.replaceAll("\\n", "\n")).join("\\");
 }
 
 hlive.eventHandler = (e) => {
@@ -646,7 +657,7 @@ hlive.processMsg = (evt) => {
             continue;
         }
 
-        const parts = msg.split("|");
+        const parts = hlive.splitMsg(msg, 6);
 
         // DOM Diffs
         if (parts[hlive.msgPart.Type] === "d") {
@@ -666,7 +677,7 @@ hlive.processMsg = (evt) => {
             // Text
             if (parts[hlive.diffParts.ContentType] === "t") {
                 if (parts[hlive.diffParts.DiffType] === "c") {
-                    let element = document.createTextNode(hlive.base64Decode(parts[hlive.diffParts.Content]));
+                    let element = document.createTextNode(hlive.msgContent(parts[hlive.diffParts.Content]));
 
                     const index = path[path.length - 1];
                     if (index < target.childNodes.length) {
@@ -675,7 +686,7 @@ hlive.processMsg = (evt) => {
                         target.appendChild(element.cloneNode(true));
                     }
                 } else {
-                    target.textContent = hlive.base64Decode(parts[hlive.diffParts.Content]);
+                    target.textContent = hlive.msgContent(parts[hlive.diffParts.Content]);
                 }
             }
 
@@ -687,7 +698,7 @@ hlive.processMsg = (evt) => {
             if (parts[hlive.diffParts.DiffType] === "c" && parts[hlive.diffParts.ContentType] === "h") {
                 // Only a single root element is allowed
                 let template = document.createElement('template');
-                template.innerHTML = hlive.base64Decode(parts[hlive.diffParts.Content]);
+                template.innerHTML = hlive.msgContent(parts[hlive.diffParts.Content]);
 
                 exJS(template.content);
 
@@ -699,14 +710,14 @@ hlive.processMsg = (evt) => {
                 }
             } else if (parts[hlive.diffParts.DiffType] === "u" && parts[hlive.diffParts.ContentType] === "h") {
                 let template = document.createElement('template');
-                template.innerHTML = hlive.base64Decode(parts[hlive.diffParts.Content]);
+                template.innerHTML = hlive.msgContent(parts[hlive.diffParts.Content]);
                 // Keep a node when the new HTML is empty, so the position of its siblings doesn't change
                 target.replaceWith(template.content.firstChild || document.createTextNode(""));
             }
 
             // Attributes
             if (parts[hlive.diffParts.ContentType] === "a") {
-                const attrData = hlive.base64Decode(parts[hlive.diffParts.Content]);
+                const attrData = hlive.msgContent(parts[hlive.diffParts.Content]);
 
                 // We strictly control this Attribute data format
                 const index = attrData.indexOf("=");
@@ -754,7 +765,7 @@ hlive.processMsg = (evt) => {
 
             // Move
             if (parts[hlive.diffParts.DiffType] === "m") {
-                hlive.moveNode(target, Number(path[path.length - 1]), Number(hlive.base64Decode(parts[hlive.diffParts.Content])));
+                hlive.moveNode(target, Number(path[path.length - 1]), Number(hlive.msgContent(parts[hlive.diffParts.Content])));
             }
 
             // Generic delete
@@ -766,8 +777,8 @@ hlive.processMsg = (evt) => {
         } else if (parts[hlive.msgPart.Type] === "s") {
             if (parts.length === 3 && parts[1] === "id") {
                 hlive.sessID = parts[2];
-            } else if (parts.length === 3 && parts[1] === "page") {
-                hlive.replacePage(hlive.base64Decode(parts[2]));
+            } else if (parts.length >= 3 && parts[1] === "page") {
+                hlive.replacePage(hlive.msgContent(parts.slice(2).join("|")));
             } else if (parts[1] === "ready") {
                 hlive.ready = true;
             }

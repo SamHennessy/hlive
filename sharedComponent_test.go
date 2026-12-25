@@ -2,7 +2,6 @@ package hlive_test
 
 import (
 	"context"
-	"encoding/base64"
 	"io"
 	"log/slog"
 	"strings"
@@ -89,7 +88,7 @@ func TestPage_SharedComponent(t *testing.T) {
 	refreshA()
 
 	for {
-		if msg := readString(t, connA); strings.HasPrefix(msg, "d|") && strings.Contains(msg, "|"+"t|dHdv") {
+		if msg := readString(t, connA); strings.HasPrefix(msg, "d|") && strings.Contains(msg, "|t|two") {
 			break
 		}
 	}
@@ -203,7 +202,7 @@ func TestPage_SharedData(t *testing.T) {
 		t.Helper()
 
 		// It fails if this takes too long
-		for !strings.Contains(readString(t, conn), "|t|"+base64.StdEncoding.EncodeToString([]byte(text))) {
+		for !strings.Contains(readString(t, conn), "|t|"+text+"\n") {
 			continue
 		}
 	}

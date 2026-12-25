@@ -322,9 +322,9 @@ sent, so the user doesn't wait for the server. HLive doesn't know about that cha
 - **A page's own log is off by default.** Use `page.SetLogger(logger)`. With a handler at
   `l.LevelTrace` it has every message sent to the browser, so not in production.
 - **In the browser**, look at the messages of the WebSocket request (`hlive=1`).
-  `d|u|5|>0|t|Q2xp...` is: diff, update (or `c`reate, `d`elete, `m`ove), component `hid`,
-  path of child positions, text (or `h`tml, `a`ttribute), and base64 content. Read that
-  with `hlive.base64Decode("...")` in the console. `hlive.debug = true` shows HLive's own
+  `d|u|5|>0|t|Clicks: 1` is: diff, update (or `c`reate, `d`elete, `m`ove), component `hid`,
+  path of child positions, text (or `h`tml, `a`ttribute), and the content. In the content
+  a line break is `\n` and a backslash is `\\`. `hlive.debug = true` shows HLive's own
   messages there.
 - **"Reconnecting…" soon after the page loads** means the browser can't connect. Look for
   "websocket refused" in the log. "request origin not allowed": the page is on a different
