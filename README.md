@@ -54,26 +54,6 @@ go test ./...
       - d|d|doc|1>1>0>0>1>2||
       - d|d|doc|1>1>0>0>1>3||
 
-### Docs
-
-- Add initial page sync to concepts
-  - An input needs to have binding for this to work
-- Add one page one user to concepts
-- How to debug in browser
-- How on mount render order issues
-  - Try to update an element that has already been processed the diff will not be noticed
-  - Use the dirty tree error?
-- Logging
-- Plugins
-- Preempt pattern
-- Event bubbling 
-- Prevent default
-- Stop propagation 
-- Explain performance goals
-  - Explain why WASM is not a good fit for the goals
-- From the beginning tech intro - https://www.reddit.com/r/golang/comments/w5v4oe/comment/ihcm8i9/?utm_source=share&utm_medium=web2x&context=3
-- Page hooks
-
 ### Security
 
 - Add a CSRF token
