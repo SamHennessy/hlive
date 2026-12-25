@@ -27,6 +27,8 @@ let hlive = {
     sent: [],
     // Values that the server has set for fields, the user may have changed them since
     values: new WeakMap(),
+    // There could be elements that need their event handlers set. It's slow to look for them, so we don't after every message.
+    bindingsChanged: true,
     connectTimer: null,
     savedFields: null,
     reconnectTimer: null,
@@ -77,6 +79,8 @@ hlive.eventHandler = (e) => {
 }
 
 hlive.removeEventHandlers = (el) => {
+    hlive.bindingsChanged = true;
+
     hlive.beforeRemoveEventHandlers.forEach(function (fn) {
         fn(el);
     })
@@ -255,6 +259,8 @@ hlive.log = (message) => {
 }
 
 hlive.setEventHandlers = () => {
+    hlive.bindingsChanged = false;
+
     document.querySelectorAll("[hon]").forEach(function (el) {
         const pairs = el.getAttribute("hon").split(",");
         for (let i = 0; i < pairs.length; i++) {
@@ -417,7 +423,9 @@ hlive.postMessage = () => {
         return;
     }
 
-    hlive.setEventHandlers();
+    if (hlive.bindingsChanged) {
+        hlive.setEventHandlers();
+    }
 
     // Before the sync, so that the server gets them
     if (hlive.savedFields && !hlive.initSyncDone) {
@@ -592,6 +600,8 @@ hlive.replacePage = (html) => {
 
     const changed = hlive.changedFields();
 
+    hlive.bindingsChanged = true;
+
     ["documentElement", "head", "body"].forEach((name) => {
         const from = next[name];
         const to = document[name];
@@ -671,6 +681,10 @@ hlive.processMsg = (evt) => {
             }
 
             // Tag / HTML
+            if (parts[hlive.diffParts.ContentType] === "h") {
+                hlive.bindingsChanged = true;
+            }
+
             if (parts[hlive.diffParts.DiffType] === "c" && parts[hlive.diffParts.ContentType] === "h") {
                 // Only a single root element is allowed
                 let template = document.createElement('template');
@@ -701,9 +715,13 @@ hlive.processMsg = (evt) => {
                 const attrValue = attrData.substring(index + 2, attrData.length - 1);
 
                 if (parts[hlive.diffParts.DiffType] === "c" || parts[hlive.diffParts.DiffType] === "u") {
-                    if (attrName === "hon" && parts[hlive.diffParts.DiffType] === "u") {
-                        // They'll be set again if only some were removed
-                        hlive.removeEventHandlers(target);
+                    if (attrName === "hon") {
+                        if (parts[hlive.diffParts.DiffType] === "u") {
+                            // They'll be set again if only some were removed
+                            hlive.removeEventHandlers(target);
+                        }
+
+                        hlive.bindingsChanged = true;
                     }
 
                     if (attrName === "value") {
@@ -722,8 +740,9 @@ hlive.processMsg = (evt) => {
                         }
                     }
                 } else if (parts[hlive.diffParts.DiffType] === "d") {
-                    // They'll be set again if only some were removed
-                    hlive.removeEventHandlers(target);
+                    if (attrName === "hon") {
+                        hlive.removeEventHandlers(target);
+                    }
 
                     target.removeAttribute(attrName);
                     hlive.setChoice(target, attrName, false);
