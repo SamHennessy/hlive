@@ -111,6 +111,7 @@ func NewPage(options ...PageOption) *Page {
 	if p.pipelineSSR == nil {
 		p.pipelineSSR = NewPipeline(
 			PipelineProcessorAttributePluginMountSSR(p),
+			pipelineProcessorID(p.components),
 			PipelineProcessorConvertToString(),
 		)
 	}
@@ -295,6 +296,8 @@ func (p *Page) connect(ctx context.Context) {
 			p.SetDOMBrowser(tree)
 			p.replaceBrowserPage(ctx, tree)
 		}
+	} else if err := p.setIDs(ctx); err != nil {
+		p.logger.Error("ServeWS: set IDs", "error", err)
 	}
 
 	// TODO: add tests
@@ -305,10 +308,25 @@ func (p *Page) connect(ctx context.Context) {
 	// Do a dynamic render
 	Render(ctx)
 
+	// The browser now has everything that was changed by mounting, so it's safe for it to send us events
+	p.wsSend(ctx, "s|ready")
+
 	// TODO: add tests
 	for i := 0; i < len(p.hookMount); i++ {
 		p.hookMount[i](ctx, p)
 	}
+}
+
+// setIDs is for when the page the browser has came from the cache. The components have to be given their IDs before any are
+// mounted, as that could add more of them, or they won't be the same as the ones that the browser has.
+func (p *Page) setIDs(ctx context.Context) error {
+	p.renderMu.Lock()
+	defer p.renderUnlock()
+
+	old, _ := p.DOMBrowser().(*NodeGroup)
+	_, err := NewPipeline(pipelineProcessorID(p.components)).run(ctx, io.Discard, p.getNodes(), old)
+
+	return err
 }
 
 // replaceBrowserPage sends the whole page if the browser has a different one. It would otherwise look like it's working, but

@@ -103,6 +103,65 @@ func TestWalker_ReusesWhatIsTheSame(t *testing.T) {
 	}
 }
 
+// The browser is only told what's changed by mounting, as the HTML already has the IDs.
+func TestPage_IDsInHTML(t *testing.T) {
+	t.Parallel()
+
+	mounted := 0
+	newPage := func() *Page {
+		comp := CM("p", Attrs{"id": "x"}, On("click", func(context.Context, Event) {}))
+		comp.SetMount(func(context.Context) { mounted++ })
+
+		page := NewPage()
+		page.DOM().Body().Add(comp)
+
+		return page
+	}
+
+	get := func() string {
+		w := httptest.NewRecorder()
+		newPage().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+
+		return w.Body.String()
+	}
+
+	html := get()
+	if html != get() {
+		t.Error("the page isn't the same each time")
+	}
+
+	// html=1, head=2, title=3, body=4
+	if want := `<p id="x" hid="5" hon="5-1|click"></p>`; !strings.Contains(html, want) {
+		t.Errorf("want %s in %s", want, html[strings.Index(html, "<body"):])
+	}
+
+	if mounted != 0 {
+		t.Error("mounted without a browser")
+	}
+
+	send, receive := make(chan MessageWS, 10), make(chan MessageWS)
+	close(receive)
+
+	if err := newPage().ServeWS(context.Background(), "test", send, receive); err != nil {
+		t.Fatal(err)
+	}
+
+	close(send)
+
+	var got []string
+	for message := range send {
+		got = append(got, string(message.Message))
+	}
+
+	if want := []string{"s|id|test", "s|ready"}; !slices.Equal(got, want) {
+		t.Errorf("want %q, got %q", want, got)
+	}
+
+	if mounted != 1 {
+		t.Errorf("want 1 mount, got %d", mounted)
+	}
+}
+
 // Something that changes the copy must always be given a new one.
 func TestWalker_AfterTaggerGetsEveryTag(t *testing.T) {
 	t.Parallel()
@@ -394,7 +453,10 @@ func (r *randomPage) change() {
 		case 5:
 			tag.Add(r.node(3))
 		case 6:
-			tag.Add(On("keydown", func(context.Context, Event) {}))
+			// Only components can have one
+			if _, plain := tag.(*Tag); !plain {
+				tag.Add(On("keydown", func(context.Context, Event) {}))
+			}
 		}
 	}
 }

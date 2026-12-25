@@ -247,6 +247,10 @@ already on its way from the browser is ignored.
   (SSR — `Mount` is **not** called) and then a WebSocket connection (where
   `Mount` runs and live diffing begins). The WS connects to the same URL with
   `?hlive=1`. One `Page` instance = one connected user.
+  The HTML already has component IDs (`hid`) and event bindings (`hon`), numbered in page
+  order. The browser sends nothing until the first WebSocket render is done, so it can't
+  send a field's value before `Mount` has set it. In a browser test, wait for
+  `hlive.ready` before clicking on anything.
 - **Handlers run one at a time.** Each session runs its event handlers in the order
   the browser sent them. A slow handler holds up that user's other events and
   renders (not other users), so do slow work with `l.Async`. A handler that takes
