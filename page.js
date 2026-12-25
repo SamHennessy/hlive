@@ -25,6 +25,8 @@ let hlive = {
     sentCount: 0,
     // The last messages we sent, in case they need to be sent again
     sent: [],
+    // Values that the server has set for fields, the user may have changed them since
+    values: new WeakMap(),
     connectTimer: null,
     savedFields: null,
     reconnectTimer: null,
@@ -588,6 +590,13 @@ hlive.replacePage = (html) => {
     hlive.restoreFields(changed);
 }
 
+// The attribute is only the default, the browser ignores it once the user has changed the field
+hlive.setChoice = (el, attrName, on) => {
+    if ((attrName === "checked" || attrName === "selected") && attrName in el) {
+        el[attrName] = on;
+    }
+}
+
 hlive.processMsg = (evt) => {
     let messages = evt.data.split('\n');
     hlive.roots.clear();
@@ -677,6 +686,8 @@ hlive.processMsg = (evt) => {
                     }
 
                     if (attrName === "value") {
+                        hlive.values.set(target, attrValue);
+
                         if (target === document.activeElement && attrValue !== "") {
                             // Don't update when someone is typing
                         } else {
@@ -684,6 +695,7 @@ hlive.processMsg = (evt) => {
                         }
                     } else {
                         target.setAttribute(attrName, attrValue);
+                        hlive.setChoice(target, attrName, true);
                         if (attrName === "hid") {
                             hlive.roots.set(attrValue, target);
                         }
@@ -693,6 +705,11 @@ hlive.processMsg = (evt) => {
                     hlive.removeEventHandlers(target);
 
                     target.removeAttribute(attrName);
+                    hlive.setChoice(target, attrName, false);
+
+                    if (attrName === "value") {
+                        hlive.values.delete(target);
+                    }
                 }
             }
 

@@ -316,6 +316,9 @@ already on its way from the browser is ignored.
   invalid HTML and "fix" some structures (e.g. injecting `<tbody>`, merging
   adjacent text nodes). HLive locates elements by path, so these surprises can
   make updates land in the wrong place. Keep markup valid and well-formed.
+- **Setting a field to the value it already has does nothing.** What the user typed or
+  picked isn't in the server's copy of the page, so there's no change to send. Use
+  `hlivekit.ResetField()` to clear or reset a field.
 - **Initial sync.** Some browsers (e.g. Firefox) keep form field values across a
   reload. HLive resends that data; an input needs an event binding to receive it,
   and you can detect it with `e.IsInitial`.
