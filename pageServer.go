@@ -2,6 +2,8 @@ package hlive
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -64,36 +66,8 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		// A session can't be resumed, so once we're done with it make room for another
 		defer s.Sessions.Delete(sess.GetID())
-	} else { // Reconnect
-		// TODO: need to rethink reconnect and double check my assumptions
-		//sess = s.Sessions.Get(sessID)
-		//
-		//if sess != nil && sess.IsConnected() {
-		//	LoggerDev.Error().Str("sessID", sessID).
-		//		Msg("ws connect: is connected: connection blocked as an active connection exists")
-		//
-		//	w.WriteHeader(http.StatusNotFound)
-		//
-		//	return
-		//}
-
-		//if sess != nil {
-		//
-		//	//sess.GetInitialContextCancel()()
-		//
-		//	//sess.muSess.Lock()
-		//
-		//	//sess.ctxInitial, sess.ctxInitialCancel = context.WithCancel(r.Context())
-		//	//sess.ctxPage, sess.ctxPageCancel = context.WithCancel(sess.ctxInitial)
-		//
-		//	//sess.muSess.Unlock()
-		//}
-	}
-
-	// LoggerDev.Debug().Str("sessID", sessID).Bool("success", sess != nil).Msg("ws connect")
-
-	if sess == nil {
-		w.WriteHeader(http.StatusNotFound)
+	} else {
+		s.serveReconnect(w, r, sessID)
 
 		return
 	}
@@ -103,7 +77,10 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	logger := sess.GetPage().logger
 	logger.Debug("ws start", "sessionID", sessID, "hash", hhash)
 
-	if sess.GetPage().cache != nil && hhash != "" && sessID == "1" {
+	// If this isn't the page we're about to render then it will need to be replaced
+	sess.GetPage().browserHash = hhash
+
+	if sess.GetPage().cache != nil && hhash != "" {
 		val, hit := sess.GetPage().cache.Get(hhash)
 
 		b, ok := val.([]byte)
@@ -118,21 +95,25 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	sess.muSess.Lock()
-
-	var err error
-	sess.wsConn, err = s.Upgrader.Upgrade(w, r, nil)
+	ws, err := s.Upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		sess.muSess.Unlock()
 		// The upgrader has sent the response
 		logger.Error("ws upgrade", "error", err)
 
 		return
 	}
 
+	conn := newSessionConn(ws)
+
+	sess.muSess.Lock()
+	sess.conn = conn
 	sess.connected = true
 	sess.lastActive = time.Now()
 
+	// Not all clients know how to do this
+	if r.URL.Query().Get("hresume") != "" {
+		sess.resumeToken = rand.Text()
+	}
 	sess.muSess.Unlock()
 
 	if !sess.start() {
@@ -141,12 +122,11 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.MaxMessageSize > 0 {
-		sess.wsConn.SetReadLimit(s.MaxMessageSize)
-	}
+	// Zero is no limit
+	ws.SetReadLimit(max(s.MaxMessageSize, 0))
 
-	go sess.writePump()
-	go sess.readPump()
+	go sess.writePump(conn)
+	go sess.readPump(conn)
 
 	page, ctx := sess.GetPage(), sess.GetContextPage()
 
@@ -165,4 +145,54 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logger.Error("ws serve", "error", err)
 	}
+}
+
+// serveReconnect continues a session using a new connection.
+//
+// The browser can't see the status of a failed request, so we always accept the connection and then say what's wrong.
+func (s *PageServer) serveReconnect(w http.ResponseWriter, r *http.Request, sessID string) {
+	ws, err := s.Upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		// The upgrader has sent the response
+		LoggerDev.Debug("ws reconnect: upgrade", "error", err)
+
+		return
+	}
+
+	// The token is in a message, and not the URL, to keep it out of the logs
+	var resume struct {
+		Token    string `json:"token"`
+		Received uint64 `json:"received"`
+	}
+
+	ws.SetReadLimit(resumeMaxMessageSize)
+
+	if err := ws.SetReadDeadline(time.Now().Add(resumeWait)); err != nil {
+		LoggerDev.Debug("ws reconnect: set read deadline", "error", err)
+	}
+
+	_, message, err := ws.ReadMessage()
+	if err == nil {
+		err = json.Unmarshal(message, &resume)
+	}
+
+	if err != nil {
+		LoggerDev.Debug("ws reconnect: read", "error", err)
+		closeWebSocket(LoggerDev, ws, websocket.CloseProtocolError, "invalid resume message")
+
+		return
+	}
+
+	conn := newSessionConn(ws)
+
+	sess := s.Sessions.Get(sessID)
+	if sess == nil || !sess.resume(conn, resume.Token, resume.Received) {
+		closeWebSocket(LoggerDev, ws, closeSessionGone, "session ended")
+
+		return
+	}
+
+	ws.SetReadLimit(max(s.MaxMessageSize, 0))
+
+	sess.readPump(conn)
 }

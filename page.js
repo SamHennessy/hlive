@@ -1,10 +1,32 @@
 let hlive = {
     debug: false,
-    reconnectLimit: 0,
+    // Number of times to try to reconnect, each time that we're disconnected
+    reconnectLimit: Infinity,
     reconnectCount: 0,
+    // How long to wait before each try, in milliseconds. The last one is repeated.
+    reconnectDelays: [0, 500, 1000, 2000, 5000],
+    // Shown to the user when we're disconnected
+    text: {
+        reconnecting: "Reconnecting…",
+        failed: "You've been disconnected.",
+        reload: "Reload the page",
+    },
     conn: null,
     initSyncDone: false,
     sessID: 1,
+
+    // Needed to resume our session on a new connection
+    resumeToken: "",
+    resuming: false,
+    // Number of messages. Both sides count them, to know what was lost when we're disconnected.
+    received: 0,
+    sentCount: 0,
+    // The last messages we sent, in case they need to be sent again
+    sent: [],
+    connectTimer: null,
+    savedFields: null,
+    reconnectTimer: null,
+    coverTimer: null,
 
     afterMessage: new Map(),
     beforeRemoveEventHandlers: new Map(),
@@ -159,12 +181,34 @@ hlive.eventHandlerHelper = (e, handlerID, isInitial) => {
 
 hlive.sendMsg = (msg) => {
     queueMicrotask(function () {
-        // https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/readyState
-        // TODO: maybe add to a retry queue?
-        if (hlive.conn.readyState === 1) {
-            hlive.conn.send(JSON.stringify(msg));
-        }
+        hlive.send(JSON.stringify(msg));
     });
+}
+
+const sentLimit = 100;
+
+// If we're disconnected then it's sent when we reconnect
+hlive.send = (data) => {
+    hlive.sentCount++;
+    hlive.sent.push(data);
+    if (hlive.sent.length > sentLimit) {
+        hlive.sent.shift();
+    }
+
+    // https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/readyState
+    if (hlive.conn && hlive.conn.readyState === 1 && !hlive.resuming) {
+        hlive.conn.send(data);
+    }
+}
+
+// Send what the server doesn't have
+hlive.sendMissed = (serverReceived) => {
+    const missed = Math.min(Math.max(hlive.sentCount - serverReceived, 0), hlive.sent.length);
+
+    hlive.sent = missed === 0 ? [] : hlive.sent.slice(-missed);
+    // If there was too much to keep then we have to carry on from what the server has
+    hlive.sentCount = serverReceived + missed;
+    hlive.sent.forEach((data) => hlive.conn.send(data));
 }
 
 hlive.log = (message) => {
@@ -172,7 +216,7 @@ hlive.log = (message) => {
         console.log(message);
     }
 
-    if (hlive.conn) {
+    if (hlive.conn && hlive.conn.readyState === 1) {
         let msg = {
             t: "l", d: {m: message},
         };
@@ -248,8 +292,103 @@ hlive.initSync = () => {
     });
 }
 
+// Fields that the user has changed, by what we'll use to find them again. Leaves out anything that shouldn't be stored.
+hlive.changedFields = () => {
+    const changed = {};
+
+    hlive.eachField((el, key) => {
+        const secret = el.type === "password" || /^(off|cc-|one-time-code|.*password)/.test(el.autocomplete);
+
+        if (!secret && !hlive.fieldAtDefault(el)) {
+            changed[key] = hlive.fieldValue(el);
+        }
+    });
+
+    return changed;
+}
+
+// Put them back, unless the user has already changed them again
+hlive.restoreFields = (changed) => {
+    hlive.eachField((el, key) => {
+        if (!(key in changed) || !hlive.fieldAtDefault(el)) {
+            return;
+        }
+
+        if (el.type === "checkbox" || el.type === "radio") {
+            el.checked = changed[key];
+        } else if (el.options) {
+            [...el.options].forEach((opt) => opt.selected = changed[key].includes(opt.value));
+        } else {
+            el.value = changed[key];
+        }
+
+        delete changed[key];
+    });
+}
+
+hlive.eachField = (fn) => {
+    const seen = {};
+
+    document.querySelectorAll("input, textarea, select").forEach((el) => {
+        if (["hidden", "file", "button", "submit", "reset", "image"].includes(el.type) || (!el.id && !el.name)) {
+            return;
+        }
+
+        const isChoice = el.type === "checkbox" || el.type === "radio";
+        const key = [el.type, el.id, el.name, isChoice ? el.value : ""].join("|");
+        seen[key] = (seen[key] || 0) + 1;
+
+        fn(el, key + "|" + seen[key]);
+    });
+}
+
+hlive.fieldValue = (el) => {
+    if (el.type === "checkbox" || el.type === "radio") {
+        return el.checked;
+    }
+
+    return el.options ? [...el.selectedOptions].map((opt) => opt.value) : el.value;
+}
+
+hlive.fieldAtDefault = (el) => {
+    if (el.type === "checkbox" || el.type === "radio") {
+        return el.checked === el.defaultChecked;
+    }
+
+    if (el.options) {
+        const options = [...el.options];
+        // The browser selects the first one if there's no default
+        const isDefault = (opt, i) => options.some((o) => o.defaultSelected) ? opt.defaultSelected : !el.multiple && i === 0;
+
+        return options.every((opt, i) => opt.selected === isDefault(opt, i));
+    }
+
+    return el.value === el.defaultValue;
+}
+
+const fieldsKey = "hlive-fields";
+
+// What was saved before we loaded the page again
+hlive.loadFields = () => {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(fieldsKey));
+        sessionStorage.removeItem(fieldsKey);
+
+        if (saved && saved.url === window.location.href) {
+            hlive.savedFields = saved.fields;
+        }
+    } catch (e) {
+        // Can be turned off by the user
+    }
+}
+
 hlive.postMessage = () => {
     hlive.setEventHandlers();
+
+    // Before the sync, so that the server gets them
+    if (hlive.savedFields && !hlive.initSyncDone) {
+        hlive.restoreFields(hlive.savedFields);
+    }
 
     if (!hlive.initSyncDone && document.querySelectorAll("[hon]").length !== 0) {
         hlive.initSyncDone = true;
@@ -280,7 +419,7 @@ hlive.postMessage = () => {
                 for (let j = 0; j < ids["upload"].length; j++) {
                     msg.i = ids["upload"][j];
 
-                    hlive.conn.send(new Blob([JSON.stringify(msg) + "\n\n", el.files[i]], {type: el.files[i].type}));
+                    hlive.send(new Blob([JSON.stringify(msg) + "\n\n", el.files[i]], {type: el.files[i].type}));
                 }
             });
         }
@@ -391,6 +530,37 @@ hlive.moveNode = (el, from, to) => {
             active.setSelectionRange(start, end);
         }
     }
+}
+
+// The server has a different page to us, use that one. Our scripts have already been run, so if those are different then we
+// have to load the page again.
+hlive.replacePage = (html) => {
+    const next = new DOMParser().parseFromString(html, "text/html");
+    const scripts = (doc) => [...doc.querySelectorAll("script")].map((el) => el.src + el.text).join();
+
+    if (scripts(document) !== scripts(next) && hlive.reload()) {
+        return;
+    }
+
+    const changed = hlive.changedFields();
+
+    ["documentElement", "head", "body"].forEach((name) => {
+        const from = next[name];
+        const to = document[name];
+
+        [...to.attributes].forEach((attr) => {
+            if (!from.hasAttribute(attr.name)) {
+                to.removeAttribute(attr.name);
+            }
+        });
+        [...from.attributes].forEach((attr) => to.setAttribute(attr.name, attr.value));
+
+        if (to !== document.documentElement) {
+            to.replaceChildren(...from.childNodes);
+        }
+    });
+
+    hlive.restoreFields(changed);
 }
 
 hlive.processMsg = (evt) => {
@@ -509,40 +679,184 @@ hlive.processMsg = (evt) => {
             }
             // Sessions
         } else if (parts[hlive.msgPart.Type] === "s") {
-            if (parts.length === 3) {
+            if (parts.length === 3 && parts[1] === "id") {
                 hlive.sessID = parts[2];
+            } else if (parts.length === 3 && parts[1] === "page") {
+                hlive.replacePage(hlive.base64Decode(parts[2]));
             }
         }
     }
 }
 
 hlive.onopen = (evt) => {
-    hlive.log("con: open");
-    hlive.reconnectCount = 0;
-}
+    if (evt.target !== hlive.conn) {
+        return;
+    }
 
-hlive.onmessage = (evt) => {
-    hlive.processMsg(evt);
-    hlive.postMessage();
-}
-
-hlive.onclose = (evt) => {
-    hlive.log("con: closed: "+ evt.reason + " ("+ evt.code+") Clean: "+ evt.wasClean);
-
-    if (hlive.reconnectCount < hlive.reconnectLimit) {
-        hlive.log("con: reconnect");
-        hlive.reconnectCount++;
-
-        hlive.connect();
+    if (hlive.resumeToken !== "") {
+        // The server will answer with what it has received, or close the connection if we need to start again
+        hlive.conn.send(JSON.stringify({token: hlive.resumeToken, received: hlive.received}));
 
         return;
     }
 
-    let cover = document.createElement("div");
-    const s = "position:fixed;top:0;left:0;background:rgba(0,0,0,0.4);z-index:1000;width:100%;height:100%;";
-    cover.setAttribute("style", s);
+    hlive.connected();
+    hlive.sendMissed(0);
+    hlive.log("con: open");
+}
 
-    document.getElementsByTagName("body")[0].appendChild(cover);
+hlive.onmessage = (evt) => {
+    if (evt.target !== hlive.conn) {
+        return;
+    }
+
+    // About the connection, not part of the session, so they aren't counted
+    if (typeof evt.data === "string" && evt.data.startsWith("r|")) {
+        const parts = evt.data.split("|");
+
+        if (parts[1] === "token") {
+            hlive.resumeToken = parts[2];
+        } else if (parts[1] === "ok") {
+            hlive.resuming = false;
+            hlive.connected();
+            hlive.sendMissed(Number(parts[2]));
+            hlive.log("con: resumed");
+        }
+
+        return;
+    }
+
+    hlive.received++;
+    hlive.processMsg(evt);
+    hlive.postMessage();
+}
+
+// WebSocket close codes
+const closeTooBig = 1009, closeServerError = 1011, closeSessionGone = 4001;
+
+hlive.onclose = (evt) => {
+    if (evt.target !== hlive.conn) {
+        return;
+    }
+
+    if (hlive.debug) {
+        console.log("con: closed: " + evt.reason + " (" + evt.code + ") Clean: " + evt.wasClean);
+    }
+
+    if (evt.code === closeSessionGone) {
+        if (!hlive.reload()) {
+            hlive.showDisconnected("failed");
+        }
+
+        return;
+    }
+
+    // It would only happen again
+    const final = evt.code === closeTooBig || evt.code === closeServerError;
+    // Start again if we never got anything, the page hasn't changed
+    const canReconnect = hlive.resumeToken !== "" || hlive.received === 0;
+
+    if (final || !canReconnect || hlive.reconnectCount >= hlive.reconnectLimit) {
+        hlive.showDisconnected("failed");
+
+        return;
+    }
+
+    const delays = hlive.reconnectDelays;
+    const delay = delays[Math.min(hlive.reconnectCount, delays.length - 1)];
+
+    hlive.resuming = hlive.resumeToken !== "";
+    hlive.reconnectCount++;
+    // Not all at the same time, after a server has been restarted
+    hlive.reconnectTimer = setTimeout(hlive.reconnect, delay * (0.5 + Math.random() / 2));
+
+    // Most of the time we'll reconnect before anyone notices
+    if (document.getElementById("hlive-disconnected")) {
+        hlive.showDisconnected("reconnecting");
+    } else if (hlive.coverTimer === null) {
+        hlive.coverTimer = setTimeout(() => hlive.showDisconnected("reconnecting"), 500);
+    }
+}
+
+hlive.reconnect = () => {
+    clearTimeout(hlive.reconnectTimer);
+    hlive.reconnectTimer = null;
+    hlive.connect();
+}
+
+// Don't wait if there's a good chance that it will work now
+const reconnectNow = () => {
+    if (hlive.reconnectTimer !== null && document.visibilityState === "visible") {
+        hlive.reconnect();
+    }
+}
+
+window.addEventListener("online", reconnectNow);
+document.addEventListener("visibilitychange", reconnectNow);
+
+hlive.connected = () => {
+    clearTimeout(hlive.connectTimer);
+    clearTimeout(hlive.coverTimer);
+    hlive.coverTimer = null;
+    hlive.reconnectCount = 0;
+
+    const cover = document.getElementById("hlive-disconnected");
+    if (cover) {
+        cover.remove();
+    }
+}
+
+// Covers the page, state is "reconnecting" or "failed". Use the ID and data-state to change how it looks.
+hlive.showDisconnected = (state) => {
+    clearTimeout(hlive.coverTimer);
+
+    let cover = document.getElementById("hlive-disconnected");
+    if (!cover) {
+        cover = document.createElement("div");
+        cover.id = "hlive-disconnected";
+        cover.setAttribute("role", "status");
+        cover.setAttribute("style", "position:fixed;top:0;left:0;z-index:1000;width:100%;height:100%;display:flex;"
+            + "align-items:center;justify-content:center;background:rgba(0,0,0,0.4)");
+        document.body.appendChild(cover);
+    }
+
+    const box = document.createElement("div");
+    box.setAttribute("style", "padding:1em 1.5em;border-radius:0.5em;background:#fff;color:#222;font:16px sans-serif");
+    box.append(hlive.text[state]);
+
+    // Give them a way out if it's taking a long time
+    if (state === "failed" || hlive.reconnectCount > 5) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("style", "margin-left:1em");
+        button.append(hlive.text.reload);
+        button.addEventListener("click", () => window.location.reload());
+        box.append(button);
+    }
+
+    cover.dataset.state = state;
+    cover.replaceChildren(box);
+}
+
+// Load the page again, keeping what the user has typed. It returns false if we've only just done this, as it isn't helping.
+hlive.reload = () => {
+    const key = "hlive-reloaded", now = Date.now();
+
+    try {
+        if (now - Number(sessionStorage.getItem(key)) < 10000) {
+            return false;
+        }
+
+        sessionStorage.setItem(key, String(now));
+        sessionStorage.setItem(fieldsKey, JSON.stringify({url: window.location.href, fields: hlive.changedFields()}));
+    } catch (e) {
+        // Can be turned off by the user, and without it we can't tell
+        return false;
+    }
+
+    window.location.reload();
+
+    return true;
 }
 
 hlive.connect = () => {
@@ -558,7 +872,8 @@ hlive.connect = () => {
     } else {
         q += "&";
     }
-    q += "hlive=" + hlive.sessID;
+    // We know how to resume
+    q += "hlive=" + (hlive.resumeToken === "" ? 1 : hlive.sessID) + "&hresume=1";
 
     const hhash = document.documentElement.getAttribute("data-hlive-hash")
     if (hhash != null) {
@@ -574,6 +889,13 @@ hlive.connect = () => {
     hlive.conn.onopen = hlive.onopen;
     hlive.conn.onmessage = hlive.onmessage;
     hlive.conn.onclose = hlive.onclose;
+
+    // It can take minutes to fail when there's no network
+    if (hlive.reconnectCount > 0) {
+        const conn = hlive.conn;
+        clearTimeout(hlive.connectTimer);
+        hlive.connectTimer = setTimeout(() => conn.close(), 10000);
+    }
 }
 
 hlive.connectWails2 = () => {
@@ -605,6 +927,8 @@ hlive.connectWails3 = () => {
 }
 
 document.addEventListener("DOMContentLoaded", function (evt) {
+    hlive.loadFields();
+
     if (window.runtime !== undefined) {
         hlive.connectWails2()
     } else if (window.wails !== undefined) {

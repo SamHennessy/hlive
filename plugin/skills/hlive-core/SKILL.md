@@ -253,6 +253,22 @@ already on its way from the browser is ignored.
 - **A panic ends the session.** A panic in a handler, or while rendering, is logged
   and disconnects that user only. A panic in a goroutine you start yourself still
   stops the whole program, as with any Go code.
+- **Dropped connections are resumed.** The browser reconnects to the same session and
+  nothing sent by either side is lost. It has `PageSessionStore.DisconnectTimeout`
+  (5 seconds by default) to do that. After that, or if the server was restarted, the
+  page is reloaded with a **new** `Page`: what the user typed into fields with an `id`
+  or `name` is kept (not passwords), but your Go state isn't. Save anything that
+  matters. After a panic the user gets a reload button instead. Style the message with
+  `#hlive-disconnected` and its `data-state` (`reconnecting` or `failed`).
+- **Render the same HTML each time.** The page is built once for the HTTP request and
+  again for the WebSocket. If the HTML is different (the current time, a random value)
+  all of it is sent again when the browser connects, and "the page has changed" is
+  logged. Set values like that in `Mount`.
+- **More than one server works without sticky sessions.** The page and its WebSocket
+  can be served by different servers. Sticky sessions only help a dropped connection to
+  resume; if it reaches a different server the page is reloaded, as above. They don't
+  help when a server is replaced, so don't rely on them to keep state. `PubSub` is in
+  memory, so it only reaches users on the same server.
 - **Messages from the browser have a size limit.** It's 32 MB by default, and a
   browser that sends more is disconnected. A file upload is one message, so set
   `MaxMessageSize` on the `PageServer` to allow larger files (or fewer). Check
