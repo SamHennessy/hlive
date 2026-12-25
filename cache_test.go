@@ -1,6 +1,10 @@
 package hlive
 
-import "testing"
+import (
+	"context"
+	"io"
+	"testing"
+)
 
 func TestTreeHash(t *testing.T) {
 	t.Parallel()
@@ -35,3 +39,24 @@ func TestTreeHash(t *testing.T) {
 		seen[h] = i
 	}
 }
+
+// Another server could have made the HTML, so this may be the first time that we've seen the page
+func TestCache_AddedWhenConnecting(t *testing.T) {
+	t.Parallel()
+
+	cache := &countCache{}
+	page := NewPage(PageOptionCache(cache))
+
+	if _, err := page.RunRenderPipeline(context.Background(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+
+	if cache.sets != 1 {
+		t.Errorf("want 1 set, got %d", cache.sets)
+	}
+}
+
+type countCache struct{ sets int }
+
+func (c *countCache) Get(any) (any, bool) { return nil, false }
+func (c *countCache) Set(any, any)        { c.sets++ }

@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -173,6 +176,63 @@ func BenchmarkPage_SmallChange(b *testing.B) {
 			}
 		})
 	}
+}
+
+// BenchmarkPage_Connect is everything that's done when a browser connects to a page with a table of 1,000 components.
+func BenchmarkPage_Connect(b *testing.B) {
+	click := func(context.Context, Event) {}
+	size, hash := 0, ""
+
+	newPage := func() *Page {
+		body := T("tbody")
+
+		for r := range 100 {
+			row := T("tr")
+			for c := range 10 {
+				row.Add(C("td", Class("cell"), "value "+strconv.Itoa(r*10+c), On("click", click)))
+			}
+
+			body.Add(row)
+		}
+
+		page := NewPage()
+		page.DOM().Body().Add(T("table", body))
+
+		return page
+	}
+
+	w := httptest.NewRecorder()
+	newPage().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	_, hash, _ = strings.Cut(w.Body.String(), PageHashAttr+`="`)
+	hash, _, _ = strings.Cut(hash, `"`)
+
+	for range b.N {
+		b.StopTimer()
+
+		page := newPage()
+		page.browserHash = hash
+		send, receive := make(chan MessageWS, 10), make(chan MessageWS)
+		// There's nothing to do after it's connected
+		close(receive)
+		b.StartTimer()
+
+		if err := page.ServeWS(b.Context(), "bench", send, receive); err != nil {
+			b.Fatal(err)
+		}
+
+		b.StopTimer()
+		close(send)
+
+		size = 0
+		for message := range send {
+			size += len(message.Message)
+		}
+
+		b.StartTimer()
+	}
+
+	b.ReportMetric(float64(size), "B/messages")
+	b.ReportMetric(float64(w.Body.Len()), "B/html")
 }
 
 func messageFor(t *testing.T, page *Page, old, tree *NodeGroup) string {
