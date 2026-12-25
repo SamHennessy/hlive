@@ -374,6 +374,9 @@ func writeWebSocket(ws *websocket.Conn, messageType int, data []byte) error {
 		return err
 	}
 
+	// Does nothing if the connection doesn't use compression
+	ws.EnableWriteCompression(len(data) >= compressMinSize)
+
 	return ws.WriteMessage(messageType, data)
 }
 

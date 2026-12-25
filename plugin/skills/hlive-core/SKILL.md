@@ -283,6 +283,19 @@ already on its way from the browser is ignored.
   changed, and each row keeps its focus and typed text. Plain tags (`l.T`) are matched
   by position: insert one at the top and every row below it is updated. Keep the
   component values between renders, as a new `l.C` gets a new ID each time.
+- **Reuse components when showing different data in the same place.** Paging a table by
+  making new `l.C` cells gives each one a new ID and event binding, and those are sent
+  as well as the text. Make the cells once, with an `l.NewLockBox` for the content, and
+  `Set` it for each page. That's about a third of the changes, and half the server time.
+  Plain `l.T` cells don't have this problem.
+- **Every event renders the whole page**, even if nothing changed. That's a few
+  milliseconds for thousands of tags. If that's a measured problem, turn off
+  `AutoRender` for the component and call `RenderComponent` on the part that changed.
+- **Turn on compression for remote users.** Set `Compress` on the `PageServer`, and pages
+  and large messages are often a sixth of the size. It's off by default. Don't use it on
+  pages that have a secret (such as a CSRF token) along with text that someone else can
+  choose, as the size can be used to guess the secret. If a proxy already compresses
+  pages, set `Upgrader.EnableCompression` instead, for just the messages.
 - **HLive is blind to the real browser DOM.** It assumes the DOM matches what it
   last set. If your own JavaScript mutates the DOM, diffing can break.
 - **Invalid HTML / browser quirks break path-finding.** Browsers silently drop

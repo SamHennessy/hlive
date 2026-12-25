@@ -310,7 +310,7 @@ func (p *Pipeline) walk(ctx context.Context, w io.Writer, node any) (any, error)
 		}
 
 		oldAttrs := v.GetAttributes()
-		var attrs []Attributer
+		attrs := make([]Attributer, 0, len(oldAttrs))
 
 		for i := 0; i < len(oldAttrs); i++ {
 			attr := oldAttrs[i]
@@ -349,7 +349,7 @@ func (p *Pipeline) walk(ctx context.Context, w io.Writer, node any) (any, error)
 
 		var (
 			list     = v.Get()
-			newGroup []any
+			newGroup = make([]any, 0, len(list))
 
 			thisNodeStr   string
 			thisNodeIsStr bool

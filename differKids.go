@@ -10,10 +10,18 @@ import (
 //
 // The browser applies the diffs one at a time, so each position has to allow for the ones before it. First we get the
 // right nodes in the right order, and then we update them.
-func (d *Differ) kids(selector, path string, oldKids, newKids []any) ([]Diff, error) {
-	var diffs []Diff
-
+func (d *Differ) kids(out *[]Diff, selector, path string, oldKids, newKids []any) error {
 	kidPath := func(i int) string { return path + ">" + strconv.Itoa(i) }
+
+	// Most tags only have text, or a single tag, that can't have been moved
+	if len(oldKids) == 1 && len(newKids) == 1 {
+		return d.trees(out, selector, kidPath(0), oldKids[0], newKids[0])
+	}
+
+	if len(oldKids) == 0 && len(newKids) == 0 {
+		return nil
+	}
+
 	oldIndexes, moved := matchKids(oldKids, newKids)
 
 	// Start at the end, so that a delete doesn't change the position of the next one
@@ -26,7 +34,7 @@ func (d *Differ) kids(selector, path string, oldKids, newKids []any) ([]Diff, er
 
 	for i := len(oldKids) - 1; i >= 0; i-- {
 		if !kept[i] {
-			diffs = append(diffs, Diff{Root: selector, Path: kidPath(i), Type: DiffDelete, Old: oldKids[i]})
+			*out = append(*out, Diff{Root: selector, Path: kidPath(i), Type: DiffDelete, Old: oldKids[i]})
 		}
 	}
 
@@ -48,7 +56,7 @@ func (d *Differ) kids(selector, path string, oldKids, newKids []any) ([]Diff, er
 		case oldIndex == noMatch:
 			last++
 			browser = slices.Insert(browser, last, noMatch)
-			diffs = append(diffs, diffCreate(selector, kidPath(last), newKids[i])...)
+			*out = append(*out, diffCreate(selector, kidPath(last), newKids[i])...)
 		case moved[i]:
 			from := slices.Index(browser, oldIndex)
 			browser = slices.Delete(browser, from, from+1)
@@ -58,7 +66,7 @@ func (d *Differ) kids(selector, path string, oldKids, newKids []any) ([]Diff, er
 			}
 
 			browser = slices.Insert(browser, last, oldIndex)
-			diffs = append(diffs, Diff{Root: selector, Path: kidPath(from), Type: DiffMove, Index: last})
+			*out = append(*out, Diff{Root: selector, Path: kidPath(from), Type: DiffMove, Index: last})
 		default:
 			// Skip any that are going to be moved
 			for last++; browser[last] != oldIndex; {
@@ -72,15 +80,12 @@ func (d *Differ) kids(selector, path string, oldKids, newKids []any) ([]Diff, er
 			continue
 		}
 
-		kidDiffs, err := d.Trees(selector, kidPath(i), oldKids[oldIndexes[i]], newKids[i])
-		if err != nil {
-			return nil, err
+		if err := d.trees(out, selector, kidPath(i), oldKids[oldIndexes[i]], newKids[i]); err != nil {
+			return err
 		}
-
-		diffs = append(diffs, kidDiffs...)
 	}
 
-	return diffs, nil
+	return nil
 }
 
 const noMatch = -1
@@ -214,6 +219,18 @@ func kidID(kid any) string {
 		return ""
 	}
 
+	// Don't make a copy of the attributes
+	if t, ok := tag.(*Tag); ok {
+		t.mu.RLock()
+		defer t.mu.RUnlock()
+
+		if attr := findAttr(t.attributes, AttrID); attr != nil {
+			return attr.GetValue()
+		}
+
+		return ""
+	}
+
 	attrs := tag.GetAttributes()
 	for i := 0; i < len(attrs); i++ {
 		if attrs[i].GetName() == AttrID {
@@ -226,7 +243,7 @@ func kidID(kid any) string {
 
 // kidIDs returns the index of each component. If one is in the list more than once then we can't use its ID.
 func kidIDs(kids []any) map[string]int {
-	ids := map[string]int{}
+	var ids map[string]int
 
 	var duplicates []string
 
@@ -234,6 +251,10 @@ func kidIDs(kids []any) map[string]int {
 		id := kidID(kids[i])
 		if id == "" {
 			continue
+		}
+
+		if ids == nil {
+			ids = make(map[string]int, len(kids))
 		}
 
 		if _, exists := ids[id]; exists {

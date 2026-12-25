@@ -74,40 +74,48 @@ func (d *Differ) SetLogger(logger *slog.Logger) {
 // After tree copy you only have Tagger (with []Attribute), HTML, and strings. Then can be grouped in a NodeGroup
 func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, error) {
 	var diffs []Diff
+	if err := d.trees(&diffs, selector, path, oldNode, newNode); err != nil {
+		return nil, err
+	}
 
+	return diffs, nil
+}
+
+// trees adds to a single list, as each level of the tree making its own means copying them again and again.
+func (d *Differ) trees(out *[]Diff, selector, path string, oldNode, newNode any) error {
 	d.logger.Log(context.Background(), LevelTrace, "diffTrees", "sel", selector, "path", path)
 
 	// More nodes in new node
 	if oldNode == nil && newNode != nil {
-		diffs = append(diffs, diffCreate(selector, path, newNode)...)
+		*out = append(*out, diffCreate(selector, path, newNode)...)
 
-		return diffs, nil
+		return nil
 	}
 
 	// Old node doesn't exist in new node
 	if oldNode != nil && newNode == nil {
-		diffs = append(diffs, Diff{
+		*out = append(*out, Diff{
 			Root: selector,
 			Path: path,
 			Type: DiffDelete,
 			Old:  oldNode,
 		})
 
-		return diffs, nil
+		return nil
 	}
 
 	// Not the same type, remove current node and replace with new
 	if !diffTreeNodeTypeMatch(oldNode, newNode) {
-		diffs = append(diffs, Diff{
+		*out = append(*out, Diff{
 			Root: selector,
 			Path: path,
 			Type: DiffDelete,
 			Old:  oldNode,
 		})
 
-		diffs = append(diffs, diffCreate(selector, path, newNode)...)
+		*out = append(*out, diffCreate(selector, path, newNode)...)
 
-		return diffs, nil
+		return nil
 	}
 
 	switch v := oldNode.(type) {
@@ -123,12 +131,9 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 				n = newList[i]
 			}
 
-			subDiffs, err := d.Trees(selector, path+strconv.Itoa(i-indexOffset), oldList[i], n)
-			if err != nil {
-				return nil, fmt.Errorf("diff NodeGroup: %w", err)
+			if err := d.trees(out, selector, path+strconv.Itoa(i-indexOffset), oldList[i], n); err != nil {
+				return fmt.Errorf("diff NodeGroup: %w", err)
 			}
-
-			diffs = append(diffs, subDiffs...)
 		}
 		// Any new elements?
 	case string:
@@ -136,7 +141,7 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 
 		// content doesn't match, update content
 		if v != newStr {
-			diffs = append(diffs, Diff{
+			*out = append(*out, Diff{
 				Root: selector,
 				Path: path,
 				Type: DiffUpdate,
@@ -149,7 +154,7 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 
 		// content doesn't match, update content
 		if *v != *newHTML {
-			diffs = append(diffs, Diff{
+			*out = append(*out, Diff{
 				Root: selector,
 				Path: path,
 				Type: DiffUpdate,
@@ -161,14 +166,14 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 
 		// Different tag?
 		if v.GetName() != newTag.GetName() || v.IsVoid() != newTag.IsVoid() {
-			diffs = append(diffs, Diff{
+			*out = append(*out, Diff{
 				Root: selector,
 				Path: path,
 				Type: DiffUpdate,
 				Tag:  newTag,
 			})
 
-			return diffs, nil
+			return nil
 		}
 
 		// Attributes
@@ -177,29 +182,17 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 		oldAttrs := v.GetAttributes()
 		newAttrs := newTag.GetAttributes()
 
-		// exists maps helps us know if we should delete or update
-		oldAttrsMap := map[string]Attributer{}
-		for i := 0; i < len(oldAttrs); i++ {
-			oldAttrsMap[oldAttrs[i].GetName()] = oldAttrs[i]
-		}
-
-		newAttrsMap := map[string]Attributer{}
-
-		for i := 0; i < len(newAttrs); i++ {
-			newAttrsMap[newAttrs[i].GetName()] = newAttrs[i]
-		}
-
 		// Update existing or create new
 		for i := 0; i < len(newAttrs); i++ {
-			oldAttr, exits := oldAttrsMap[newAttrs[i].GetName()]
+			oldAttr := findAttr(oldAttrs, newAttrs[i].GetName())
 
-			if !exits || newAttrs[i].GetValue() != oldAttr.GetValue() {
+			if oldAttr == nil || newAttrs[i].GetValue() != oldAttr.GetValue() {
 				dt := DiffUpdate
-				if !exits {
+				if oldAttr == nil {
 					dt = DiffCreate
 				}
 
-				diffs = append(diffs, Diff{
+				*out = append(*out, Diff{
 					Root:      selector,
 					Path:      path,
 					Type:      dt,
@@ -210,9 +203,8 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 
 		// Delete old attrs that have been removed
 		for i := 0; i < len(oldAttrs); i++ {
-			_, exits := newAttrsMap[oldAttrs[i].GetName()]
-			if !exits {
-				diffs = append(diffs, Diff{
+			if findAttr(newAttrs, oldAttrs[i].GetName()) == nil {
+				*out = append(*out, Diff{
 					Root:      selector,
 					Path:      path,
 					Type:      DiffDelete,
@@ -223,23 +215,40 @@ func (d *Differ) Trees(selector, path string, oldNode, newNode any) ([]Diff, err
 
 		// Is this tag a component?
 		// TODO: add tests to ensure this always works
-		if attr, exits := newAttrsMap[AttrID]; exits {
+		if attr := findAttr(newAttrs, AttrID); attr != nil {
 			selector = attr.GetValue()
 			path = ""
 		}
 
-		oldKids := v.GetNodes().Get()
-		newKids := newTag.GetNodes().Get()
-
-		kidDiffs, err := d.kids(selector, path, oldKids, newKids)
-		if err != nil {
-			return nil, fmt.Errorf("tag diff kids: %w", err)
+		if err := d.kids(out, selector, path, tagKids(v), tagKids(newTag)); err != nil {
+			return fmt.Errorf("tag diff kids: %w", err)
 		}
-
-		diffs = append(diffs, kidDiffs...)
 	}
 
-	return diffs, nil
+	return nil
+}
+
+// findAttr returns the last one with the name, there are only ever a few so this is faster than a map.
+func findAttr(attrs []Attributer, name string) Attributer {
+	for i := len(attrs) - 1; i >= 0; i-- {
+		if attrs[i].GetName() == name {
+			return attrs[i]
+		}
+	}
+
+	return nil
+}
+
+// tagKids avoids the copy made by Tag.GetNodes.
+func tagKids(tag Tagger) []any {
+	if t, ok := tag.(*Tag); ok {
+		t.mu.RLock()
+		defer t.mu.RUnlock()
+
+		return t.nodes.Get()
+	}
+
+	return tag.GetNodes().Get()
 }
 
 func diffCreate(compID, path string, el any) []Diff {

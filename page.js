@@ -46,8 +46,14 @@ hlive.diffParts = {
 // Base64 decode with unicode support
 // Ref: https://stackoverflow.com/questions/30106476/using-javascripts-atob-to-decode-base64-doesnt-properly-decode-utf-8-strings
 hlive.base64Decode = (str) => {
+    const bytes = atob(str);
+    // The rest is slow, and it's nearly always only ASCII
+    if (!/[^\x00-\x7f]/.test(bytes)) {
+        return bytes;
+    }
+
     // Going backwards: from byte stream, to percent-encoding, to original string.
-    return decodeURIComponent(atob(str).split('').map(function (c) {
+    return decodeURIComponent(bytes.split('').map(function (c) {
         return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
     }).join(''));
 }
@@ -451,12 +457,26 @@ hlive.getEventHandlerIDs = (el) => {
     return map;
 }
 
+// Components by ID, only kept while we process a message
+hlive.roots = new Map();
+
+// Searching the page is slow, and a message can have thousands of changes
+hlive.findRoot = (id) => {
+    let el = hlive.roots.get(id);
+    if (!el || !el.isConnected || el.getAttribute("hid") !== id) {
+        el = document.querySelector('[hid="' + id + '"]');
+        hlive.roots.set(id, el);
+    }
+
+    return el;
+}
+
 hlive.findDiffTarget = (diff) => {
     const parts = diff.split("|");
 
     let target = document;
     if (parts[hlive.diffParts.Root] !== "doc") {
-        target = document.querySelector('[hid="' + parts[hlive.diffParts.Root] + '"]');
+        target = hlive.findRoot(parts[hlive.diffParts.Root]);
     }
 
     if (!target) {
@@ -565,6 +585,7 @@ hlive.replacePage = (html) => {
 
 hlive.processMsg = (evt) => {
     let messages = evt.data.split('\n');
+    hlive.roots.clear();
 
     for (let i = 0; i < messages.length; i++) {
         let msg = messages[i];
@@ -658,6 +679,9 @@ hlive.processMsg = (evt) => {
                         }
                     } else {
                         target.setAttribute(attrName, attrValue);
+                        if (attrName === "hid") {
+                            hlive.roots.set(attrValue, target);
+                        }
                     }
                 } else if (parts[hlive.diffParts.DiffType] === "d") {
                     // They'll be set again if only some were removed
