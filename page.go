@@ -127,6 +127,7 @@ type websocketMessage struct {
 	ID         string            `json:"i,omitempty"`
 	Data       map[string]string `json:"d,omitempty"`
 	File       *File             `json:"file,omitempty"`
+	Mouse      *Mouse            `json:"mouse,omitempty"`
 	ValueMulti []string          `json:"vm,omitempty"`
 	Selected   bool              `json:"s,omitempty"`
 	Extra      map[string]string `json:"e,omitempty"`
@@ -483,6 +484,8 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 	shiftKey, _ := strconv.ParseBool(msg.Data["shiftKey"])
 	altKey, _ := strconv.ParseBool(msg.Data["altKey"])
 	ctrlKey, _ := strconv.ParseBool(msg.Data["ctrlKey"])
+	metaKey, _ := strconv.ParseBool(msg.Data["metaKey"])
+	repeat, _ := strconv.ParseBool(msg.Data["repeat"])
 	isInitial, _ := strconv.ParseBool(msg.Data["init"])
 
 	e := Event{
@@ -490,11 +493,15 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 		Values:    msg.ValueMulti,
 		IsInitial: isInitial,
 		Key:       msg.Data["key"],
+		Code:      msg.Data["code"],
+		Repeat:    repeat,
 		KeyCode:   keyCode,
 		CharCode:  charCode,
 		ShiftKey:  shiftKey,
 		AltKey:    altKey,
 		CtrlKey:   ctrlKey,
+		MetaKey:   metaKey,
+		Mouse:     msg.Mouse,
 		File:      msg.File,
 		Selected:  msg.Selected,
 		Extra:     msg.Extra,

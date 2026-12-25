@@ -75,10 +75,20 @@ The `l.Event` struct carries (only the fields relevant to the event type are set
 
 - `Value string` / `Values []string` — input value(s)
 - `Selected bool` — checkbox/radio checked, or select option selected
-- `Key`, `CharCode`, `KeyCode`, `ShiftKey`, `AltKey`, `CtrlKey` — keyboard events
+- `Key`, `Code`, `Repeat`, `CharCode`, `KeyCode` — keyboard events. `Key` is what was
+  typed (`"a"`), `Code` is the physical key (`"KeyA"`)
+- `ShiftKey`, `AltKey`, `CtrlKey`, `MetaKey` — keyboard and mouse events. `MetaKey` is
+  Command on a Mac
+- `Mouse *l.Mouse` — click, pointer, wheel, and drag events, `nil` for the rest. Has
+  `Button` (compare with `l.MouseButtonRight` etc.), `Buttons`, `ClientX`/`ClientY` (in the
+  window), `OffsetX`/`OffsetY` (in the element with the binding), and `PointerType`
 - `File *l.File` — file inputs/uploads
 - `IsInitial bool` — true when a browser re-sent pre-filled field data after a
   page reload (see *Initial sync* below)
+
+Every event is a message to the server, and normally a render. Avoid `pointermove`,
+`mousemove`, `wheel`, and `scroll`, they can happen many times a second. Use CSS, or your
+own JavaScript, for things like dragging.
 
 ## Reactive state with Box
 

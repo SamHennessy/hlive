@@ -141,9 +141,30 @@ hlive.eventHandlerHelper = (e, handlerID, isInitial) => {
         d.key = e.key;
         d.charCode = String(e.charCode);
         d.keyCode = String(e.keyCode);
-        d.shiftKey = String(e.shiftKey);
-        d.altKey = String(e.altKey);
-        d.ctrlKey = String(e.ctrlKey);
+        d.code = e.code;
+        if (e.repeat) {
+            d.repeat = "true";
+        }
+    }
+
+    ["shiftKey", "altKey", "ctrlKey", "metaKey"].forEach((name) => {
+        if (e[name]) {
+            d[name] = "true";
+        }
+    });
+
+    // This includes pointer, wheel, and drag events
+    if (e instanceof MouseEvent) {
+        const box = el.getBoundingClientRect();
+        msg.mouse = {
+            button: e.button,
+            buttons: e.buttons,
+            clientX: Math.round(e.clientX),
+            clientY: Math.round(e.clientY),
+            offsetX: Math.round(e.clientX - box.left),
+            offsetY: Math.round(e.clientY - box.top),
+            pointerType: e.pointerType || "",
+        };
     }
 
     if (d.length !== 0) {
