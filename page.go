@@ -79,6 +79,7 @@ func NewPage(options ...PageOption) *Page {
 	}
 
 	p.components = newPageComponents(p.sessionContext)
+	p.components.number = lastPageNumber.Add(1)
 
 	for i := 0; i < len(options); i++ {
 		options[i](p)
@@ -583,6 +584,11 @@ func (p *Page) getNodes() *NodeGroup {
 //
 // It returns the components that are no longer on the page, they need to be unmounted.
 func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) []*pageComponent {
+	// The browser would look for it using the new ID, a page render doesn't need to find it
+	if p.components.changedID(comp) {
+		return p.renderPageWS([]context.Context{ctx})
+	}
+
 	p.components.startRender()
 
 	oldTag := p.GetBrowserNodeByID(comp.GetID())

@@ -26,6 +26,11 @@ type Component struct {
 	id         string
 	bindingID  uint32
 	bindings   []*EventBinding
+	// The page that gave us our ID, zero if it's one that's safe to use on any page
+	idOwner uint64
+	// For the next call to SetID, see prepareID
+	nextOwner uint64
+	renewing  bool
 }
 
 // C is a shortcut for NewComponent.
@@ -84,11 +89,40 @@ func (c *Component) SetID(id string) {
 	defer c.Tag.mu.Unlock()
 
 	c.id = id
+	c.idOwner, c.nextOwner = c.nextOwner, 0
 	c.Tag.addAttributes(NewAttribute(AttrID, id))
+
+	if c.renewing {
+		c.renewing = false
+		// Their IDs start with ours. Use copies, as the other page is still using these.
+		bindings := make([]*EventBinding, len(c.bindings))
+		for i := 0; i < len(c.bindings); i++ {
+			binding := *c.bindings[i]
+			binding.ID = ""
+			bindings[i] = &binding
+		}
+
+		c.bindings = bindings
+	}
 
 	if value := c.bindingAttrValue(); value != "" {
 		c.Tag.addAttributes(NewAttribute(AttrOn, value))
 	}
+}
+
+// idAndOwner returns the ID, and the page that it's for.
+func (c *Component) idAndOwner() (string, uint64) {
+	c.Tag.mu.RLock()
+	defer c.Tag.mu.RUnlock()
+
+	return c.id, c.idOwner
+}
+
+// prepareID is called before SetID, to say which page the ID is for. When it's renewed the event bindings also get new IDs.
+func (c *Component) prepareID(owner uint64, renew bool) {
+	c.Tag.mu.Lock()
+	c.nextOwner, c.renewing = owner, renew
+	c.Tag.mu.Unlock()
 }
 
 func (c *Component) bindingAttrValue() string {

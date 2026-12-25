@@ -1,9 +1,12 @@
 package hlivekit_test
 
 import (
+	"context"
+	"io"
 	"sync"
 	"testing"
 
+	"github.com/SamHennessy/hlive"
 	"github.com/SamHennessy/hlive/hlivekit"
 	"github.com/go-test/deep"
 	"github.com/teris-io/shortid"
@@ -169,5 +172,60 @@ func TestPubSub_UnsubscribeMulti(t *testing.T) {
 
 	if sub.called {
 		t.Fatal("unexpected sub call")
+	}
+}
+
+type componentSubscriber struct {
+	*hlive.Component
+
+	messages int
+}
+
+func (c *componentSubscriber) OnMessage(hlivekit.QueueMessage) { c.messages++ }
+
+// Component IDs are only unique on a page
+func TestPubSub_UnsubscribeComponentWithTheSameID(t *testing.T) {
+	t.Parallel()
+
+	a, b := &componentSubscriber{Component: hlive.C("div")}, &componentSubscriber{Component: hlive.C("div")}
+	a.SetID("7")
+	b.SetID("7")
+
+	ps := hlivekit.NewPubSub()
+	ps.SubscribeWait(a, "topic")
+	ps.SubscribeWait(b, "topic")
+	ps.UnsubscribeWait(a, "topic")
+	ps.Publish("topic", nil)
+
+	if a.messages != 0 || b.messages != 1 {
+		t.Errorf("want 0 and 1 messages, got %d and %d", a.messages, b.messages)
+	}
+}
+
+func TestPubSub_ComponentOnTwoPagesMountsOncePerPage(t *testing.T) {
+	t.Parallel()
+
+	mounts := 0
+	c := hlivekit.CPS("div")
+	c.SetMountPubSub(func(context.Context, *hlivekit.PubSub) { mounts++ })
+
+	ps := hlivekit.NewPubSub()
+	pages := []*hlive.Page{hlive.NewPage(), hlive.NewPage()}
+
+	for _, page := range pages {
+		page.DOM().HTML().Add(hlivekit.InstallPubSub(ps))
+		page.DOM().Body().Add(c)
+	}
+
+	for i := 0; i < 3; i++ {
+		for _, page := range pages {
+			if _, err := page.RunDiffPipeline(context.Background(), io.Discard); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	if mounts != 2 {
+		t.Errorf("want 2 mounts, got %d", mounts)
 	}
 }
