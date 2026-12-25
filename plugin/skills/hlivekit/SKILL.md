@@ -114,6 +114,27 @@ components that subscribe on mount there's `ComponentPubSub` (`hlivekit.CPS` /
 `NewComponentPubSub` / `WrapComponentPubSub`) with `SetMountPubSub`. See
 `_example/pubsub/pubsub.go`.
 
+To show the same value to everyone, share the value and make the component for each page:
+
+```go
+var count = l.Box(0) // shared by every page
+
+func counter() *hlivekit.ComponentPubSub { // called by the page function
+    c := hlivekit.CPS("div", count)
+
+    c.SetMountPubSub(func(ctx context.Context, ps *hlivekit.PubSub) {
+        sub := ps.SubscribeFunc(func(hlivekit.QueueMessage) { l.Render(ctx) }, "count")
+        c.SetUnmount(func(context.Context) { ps.Unsubscribe(sub, "count") })
+    })
+
+    return c
+}
+
+// in an event handler, on any page
+count.Lock(func(n int) int { return n + 1 })
+pubSub.Publish("count", nil)
+```
+
 ## Other helpers
 
 - **`OnElementVisible(handler)`** / `OnElementVisibleOnce` — fire when an element

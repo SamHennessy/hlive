@@ -282,6 +282,14 @@ already on its way from the browser is ignored.
   not only at render. Do **no** I/O and make no state changes when building
   children — fetch data in event handlers or `Mount`, not while constructing the
   tree.
+- **Share data between pages, not components.** Make new components each time the page
+  function is called. A component in a package variable, or a closure outside the page
+  function, is on every user's page. It's easy to do by accident, with a header for
+  example, and logs a "component is on more than one page" warning. Everyone sees what's
+  put in it, an event only renders the page it came from, handlers for different users can
+  run at the same time, and an `l.OnOnce` fires once in total. To show the same thing to
+  everyone, put the value in a shared `l.Box`, add that to a component made for each page,
+  and use `PubSub` to tell the other pages to render (see the **hlivekit** skill).
 - **Make list rows components, and keep them.** Siblings that are components (`l.C`,
   `l.CM`) are matched by their ID, so adding, removing, or sorting rows only sends what
   changed, and each row keeps its focus and typed text. Plain tags (`l.T`) are matched

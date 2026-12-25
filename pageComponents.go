@@ -111,6 +111,10 @@ func (pc *pageComponents) setIDLocked(comp UniqueTagger) string {
 		owned.prepareID(pc.number, false)
 		comp.SetID(id)
 	case !pc.canUseID(owner):
+		// Only once for each component, as the new ID can be used on any page
+		LoggerDev.Warn("component is on more than one page: they share its state, but only the page that an event came from is"+
+			" rendered. Make a new component for each page, and share the data instead", "name", comp.GetName(), "id", id)
+
 		id = nextSharedID()
 		owned.prepareID(0, true)
 		comp.SetID(id)
