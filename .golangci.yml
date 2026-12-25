@@ -1,21 +1,48 @@
-# golangci.com configuration
-# https://github.com/golangci/golangci/wiki/Configuration
+# golangci-lint configuration, needs v2
+# https://golangci-lint.run/docs/configuration/
+
+version: "2"
 
 linters:
-  enable-all: true
+  default: all
   disable:
-    - exhaustivestruct
     - exhaustruct
+    - exhaustruct_v5
     - wsl
+    - wsl_v5
     - varnamelen
+    # Style that this code does not follow
+    - goconst
+    - godot
+    - lll
+    # Without its own config it now denies every import that isn't in the standard library
+    - depguard
     # Deprecated
-    - interfacer
-    - maligned
-    - scopelint
-    - golint
+    - gomodguard
+    # Added after v1.46, we don't want new linters unexpectedly. Remove from here to start using one.
+    - copyloopvar
+    - fatcontext
+    - funcorder
+    - godoclint
+    - inamedparam
+    - intrange
+    - modernize
+    - musttag
+    - noinlineerr
+    - perfsprint
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
 
-output:
-  sort-results: true
-
-service:
-  golangci-lint-version: 1.46.x # use the fixed version to not introduce new linters unexpectedly
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - gofumpt
+    - goimports
+  exclusions:
+    generated: lax
