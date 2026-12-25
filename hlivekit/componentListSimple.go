@@ -43,6 +43,8 @@ func (list *ComponentListSimple) Add(elements ...any) {
 		switch v := elements[i].(type) {
 		case *l.NodeGroup:
 			list.Add(v.Get()...)
+		case *l.ElementGroup:
+			list.Add(v.Get()...)
 		case l.UniqueTagger:
 			list.items = append(list.items, v)
 		default:

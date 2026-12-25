@@ -3,6 +3,7 @@ package hlive
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/vmihailenco/msgpack/v5"
@@ -37,7 +38,7 @@ func IsNonNodeElement(el any) bool {
 	switch el.(type) {
 	case []Attributer, []*Attribute, *Attribute, Attributer, Attrs, AttrsLockBox, AttrsOff,
 		ClassBool, Style, StyleLockBox, StyleOff, ClassList, ClassListOff, Class, ClassOff,
-		*EventBinding:
+		*EventBinding, *ElementGroup:
 		return true
 	default:
 		return false
@@ -135,6 +136,8 @@ func Group(nodes ...any) *NodeGroup {
 }
 
 // NodeGroup is a Group of Nodes
+//
+// You can still add nodes to it after adding it to something, they'll be there in the next render.
 type NodeGroup struct {
 	group []any
 	mu    sync.RWMutex
@@ -251,6 +254,8 @@ func Elements(elements ...any) *ElementGroup {
 }
 
 // ElementGroup is a Group of Elements
+//
+// Its elements are added when it is. Unlike a NodeGroup, anything that you add to the group after that is ignored.
 type ElementGroup struct {
 	group []any
 	mu    sync.RWMutex
@@ -277,6 +282,19 @@ func (g *ElementGroup) Add(elements ...any) {
 	}
 }
 
+// elements returns a copy of the list. Unlike Get, anything in a box is still in it so that it can be changed.
+func (g *ElementGroup) elements() []any {
+	if g == nil {
+		return nil
+	}
+
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+
+	return slices.Clone(g.group)
+}
+
+// Get returns all elements. If one is in a box then you get its current value.
 func (g *ElementGroup) Get() []any {
 	if g == nil {
 		LoggerDev.Error("nil call", "callers", CallerStackStr())

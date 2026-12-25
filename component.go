@@ -223,24 +223,9 @@ func (c *Component) Add(elements ...any) {
 			for j := range v {
 				c.Add(v[j])
 			}
-		case *NodeGroup:
-			if v == nil {
-				continue
-			}
-
-			list := v.Get()
-			for j := range list {
-				c.Add(list[j])
-			}
+		// It could have event bindings, a NodeGroup can't
 		case *ElementGroup:
-			if v == nil {
-				continue
-			}
-
-			list := v.Get()
-			for j := range list {
-				c.Add(list[j])
-			}
+			c.Add(v.elements()...)
 		case *EventBinding:
 			if v == nil {
 				continue

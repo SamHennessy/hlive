@@ -36,8 +36,8 @@ imported hhtml.
 | `l.C(name, ...elements)` | `*Component` | An **event-aware** tag — anything the user interacts with (button, input). |
 | `l.W(tag, ...elements)` | `*Component` | Wrap an existing `*Tag` as a Component to attach events. |
 | `l.CM(name, ...elements)` | `*ComponentMountable` | A Component with **lifecycle hooks** (Mount/Unmount). Use when the component needs to fetch data when it appears. |
-| `l.G(...nodes)` | `*NodeGroup` | Group sibling nodes without a wrapper element. |
-| `l.E(...elements)` | `*ElementGroup` | Group a mix of nodes + attributes + bindings. |
+| `l.G(...nodes)` | `*NodeGroup` | Group sibling nodes without a wrapper element. Nodes added to it later are rendered too. |
+| `l.E(...elements)` | `*ElementGroup` | Group a mix of nodes + attributes + bindings, or other groups. Useful to return from a helper. |
 
 With hhtml you rarely choose `T` vs `C` by hand — a builder like `Button(...)`
 becomes a Component automatically when it contains an event binding. With the raw

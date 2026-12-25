@@ -432,8 +432,9 @@ func addElementToTag(t *Tag, v any) {
 	case *NodeGroup:
 		t.nodes.Add(v)
 	case *ElementGroup:
-		for i := range v.group {
-			addElementToTag(t, v.group[i])
+		list := v.elements()
+		for i := range list {
+			addElementToTag(t, list[i])
 		}
 	// Attributes
 	case AttrsOff:

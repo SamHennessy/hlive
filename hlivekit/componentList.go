@@ -43,6 +43,8 @@ func (list *ComponentList) Add(elements ...any) {
 			for j := range g {
 				list.Add(g[j])
 			}
+		case *l.ElementGroup:
+			list.Add(v.Get()...)
 		case l.Teardowner:
 			list.AddItems(v)
 		case *l.EventBinding:
