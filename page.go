@@ -84,17 +84,14 @@ func NewPage(options ...PageOption) *Page {
 		options[i](p)
 	}
 
-	if p.eventBindings == nil {
-		p.eventBindings = &sync.Map{}
-	}
-
 	if p.renderer == nil {
 		p.renderer = NewRenderer()
 	}
 
 	if p.differ == nil {
-		p.differ = NewDiffer()
-		p.dom.head.Add(T("script", HTML(p.differ.JavaScript)))
+		// Not NewDiffer, as that has its own copy of the JavaScript
+		p.differ = &Differ{logger: slog.New(slog.DiscardHandler)}
+		p.dom.head.Add(T("script", pageScript()))
 	}
 
 	// Differ Pipeline
@@ -565,10 +562,8 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 
 		p.logger.Log(ctx, LevelTrace, "call event handler", "id", id)
 
-		value, _ := p.eventBindings.Load(id)
-
-		binding, ok := value.(*EventBinding)
-		if !ok || binding == nil {
+		binding := p.findBinding(id)
+		if binding == nil {
 			p.logger.Error("unable to find binding", "id", id)
 
 			continue
@@ -579,7 +574,7 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 		if binding.Handler == nil {
 			p.logger.Error("binding handler nil", "id", id)
 
-			p.eventBindings.Delete(id)
+			p.removeBinding(id)
 
 			break
 		}
@@ -598,7 +593,7 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 
 		// Once, do this after calling the handler so the developer can change their mind
 		if e.Binding.Once {
-			p.eventBindings.Delete(id)
+			p.removeBinding(id)
 			binding.Component.RemoveEventBinding(id)
 		}
 
@@ -607,6 +602,29 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 			Render(ctx)
 		}
 	}
+}
+
+// findBinding returns the event binding that the browser has for an ID, or nil.
+func (p *Page) findBinding(id string) *EventBinding {
+	if p.eventBindings == nil {
+		return p.components.binding(id)
+	}
+
+	value, _ := p.eventBindings.Load(id)
+	binding, _ := value.(*EventBinding)
+
+	return binding
+}
+
+// removeBinding stops an event binding being found, without waiting for the next render.
+func (p *Page) removeBinding(id string) {
+	if p.eventBindings == nil {
+		p.components.removeBinding(id)
+
+		return
+	}
+
+	p.eventBindings.Delete(id)
 }
 
 func (p *Page) renderWS(ctx context.Context) ([]Diff, error) {
