@@ -3,6 +3,7 @@ package hlive
 import (
 	"fmt"
 	"strings"
+	"sync/atomic"
 
 	"github.com/vmihailenco/msgpack/v5"
 )
@@ -82,24 +83,31 @@ type StyleOff []string
 
 // NewAttribute create a new Attribute
 func NewAttribute(name string, value string) *Attribute {
-	return &Attribute{name: strings.ToLower(name), value: NewLockBox(value)}
+	return &Attribute{name: strings.ToLower(name), value: value}
 }
 
 // NewAttributeLockBox create a new Attribute using the passed LockBox value
 func NewAttributeLockBox(name string, value *LockBox[string]) *Attribute {
-	return &Attribute{name: strings.ToLower(name), value: value}
+	a := &Attribute{name: strings.ToLower(name)}
+	a.box.Store(value)
+
+	return a
 }
 
 // Attribute represents an HTML attribute e.g. id="submitBtn"
 type Attribute struct {
 	// name must always be lowercase
-	name           string
-	value          *LockBox[string]
+	name string
+	// Never changed, and not used once there's a box. Most attributes are never changed, and a box for each one is a lot
+	// of memory.
+	value string
+	// Nil unless the value is shared, or has been changed
+	box            atomic.Pointer[LockBox[string]]
 	noEscapeString bool
 }
 
 func (a *Attribute) MarshalMsgpack() ([]byte, error) {
-	b, err := msgpack.Marshal([2]any{a.name, a.value.Get()})
+	b, err := msgpack.Marshal([2]any{a.name, a.GetValue()})
 	if err != nil {
 		return nil, fmt.Errorf("msgpack.Marshal: %w", err)
 	}
@@ -115,8 +123,8 @@ func (a *Attribute) UnmarshalMsgpack(b []byte) error {
 
 	a.name, _ = values[0].(string)
 
-	val, _ := values[1].(string)
-	a.value = NewLockBox(val)
+	a.value, _ = values[1].(string)
+	a.box.Store(nil)
 
 	return nil
 }
@@ -130,7 +138,16 @@ func (a *Attribute) GetName() string {
 }
 
 func (a *Attribute) SetValue(value string) {
-	a.value.Set(value)
+	if box := a.box.Load(); box != nil {
+		box.Set(value)
+
+		return
+	}
+
+	// Something else could have just done the same
+	if !a.box.CompareAndSwap(nil, NewLockBox(value)) {
+		a.box.Load().Set(value)
+	}
 }
 
 func (a *Attribute) GetValue() string {
@@ -138,15 +155,16 @@ func (a *Attribute) GetValue() string {
 		return ""
 	}
 
-	return a.value.Get()
+	if box := a.box.Load(); box != nil {
+		return box.Get()
+	}
+
+	return a.value
 }
 
 // Clone creates a new Attribute using the data from this Attribute
 func (a *Attribute) Clone() *Attribute {
-	newA := NewAttribute(a.name, a.value.Get())
-	newA.noEscapeString = a.noEscapeString
-
-	return newA
+	return &Attribute{name: a.name, value: a.GetValue(), noEscapeString: a.noEscapeString}
 }
 
 func (a *Attribute) IsNoEscapeString() bool {
