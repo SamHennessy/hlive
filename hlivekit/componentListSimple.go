@@ -2,6 +2,7 @@ package hlivekit
 
 import (
 	"fmt"
+	"reflect"
 	"sync"
 
 	l "github.com/SamHennessy/hlive"
@@ -70,9 +71,7 @@ func (list *ComponentListSimple) RemoveItems(items ...l.UniqueTagger) {
 		hit := false
 
 		for j := 0; j < len(items); j++ {
-			item := items[j]
-
-			if item.GetID() == list.items[i].GetID() {
+			if isSameItem(items[j], list.items[i]) {
 				hit = true
 
 				break
@@ -85,6 +84,17 @@ func (list *ComponentListSimple) RemoveItems(items ...l.UniqueTagger) {
 	}
 
 	list.items = newList
+}
+
+// isSameItem compares items by their ID. An item doesn't have one until it's been rendered, so until then it's only the same
+// if it's the same value.
+func isSameItem(a, b l.UniqueTagger) bool {
+	if a.GetID() != "" || b.GetID() != "" {
+		return a.GetID() == b.GetID()
+	}
+
+	// Comparing some types would panic, a struct that has a slice in it for example
+	return reflect.TypeOf(a) == reflect.TypeOf(b) && reflect.ValueOf(a).Comparable() && a == b
 }
 
 func (list *ComponentListSimple) RemoveAllItems() {

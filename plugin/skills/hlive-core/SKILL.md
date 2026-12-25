@@ -97,9 +97,10 @@ Button(
 )
 ```
 
-For a plain variable you can also pass it **by reference** so renders pick up the
-latest value: `P("Hello, ", &message)`. Box is preferred when more than one
-goroutine (e.g. PubSub) can touch the value.
+Use a Box for any value that changes: `P("Hello, ", message)` where `message` is
+`l.Box("")`. A plain variable is copied when you add it, so later changes to it
+aren't rendered. A pointer to one, like `&message`, isn't a valid node: it's left out
+of the page and an error is logged.
 
 ## Attributes and styling
 
