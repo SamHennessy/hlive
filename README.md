@@ -33,7 +33,7 @@ go test ./...
 ```
 
 
-## TODO (out of date)
+## TODO
 
 ### Internal improvements
 
@@ -42,17 +42,6 @@ go test ./...
 - Add log level to client side logging
 - Send config for debug, and log level down to client side
   - Set via an attribute
-
-#### Add support for Wails
-- would be a JS binding for reading incoming messages what just blocks when waiting for a message
-- another binding sending messages
-
-### Tests
-
-- Add JavaScript test for multi child delete
-    - E.g.:
-      - d|d|doc|1>1>0>0>1>2||
-      - d|d|doc|1>1>0>0>1>3||
 
 ### Security
 
