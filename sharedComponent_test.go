@@ -2,12 +2,15 @@ package hlive_test
 
 import (
 	"context"
+	"encoding/base64"
 	"io"
+	"log/slog"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	l "github.com/SamHennessy/hlive"
+	"github.com/SamHennessy/hlive/hlivekit"
 	"github.com/gorilla/websocket"
 )
 
@@ -121,4 +124,103 @@ func TestPage_SharedComponentKeepsItsID(t *testing.T) {
 	if ids[0] != "5" || ids[1] == ids[0] || ids[2] != ids[1] || ids[3] != ids[1] {
 		t.Errorf("unexpected IDs: %v", ids)
 	}
+}
+
+// Not parallel as it replaces a global. Parallel tests are paused until this has finished.
+func TestSharedComponentWarning(t *testing.T) { //nolint:paralleltest
+	logs := &syncBuffer{}
+	original := l.LoggerDev
+	l.LoggerDev = slog.New(slog.NewTextHandler(logs, nil))
+
+	defer func() { l.LoggerDev = original }()
+
+	render := func(page *l.Page) {
+		t.Helper()
+
+		// As when a page is loaded, and then the browser connects
+		if _, err := page.RunRenderPipeline(context.Background(), io.Discard); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := page.RunDiffPipeline(context.Background(), io.Discard); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	shared := l.C("nav")
+
+	for i, want := range []int{0, 1, 1} {
+		page := l.NewPage()
+		page.DOM().Body().Add(shared, l.C("div"))
+		render(page)
+		render(page)
+
+		if got := strings.Count(logs.String(), "component is on more than one page"); got != want {
+			t.Errorf("page %d: want %d warnings, got %d: %s", i+1, want, got, logs.String())
+		}
+	}
+
+	if !strings.Contains(logs.String(), "name=nav") {
+		t.Errorf("name not in logs: %s", logs.String())
+	}
+}
+
+// The example in the hlivekit skill, it's what to do instead of sharing a component
+func TestPage_SharedData(t *testing.T) {
+	t.Parallel()
+
+	count := l.Box(0)
+	pubSub := hlivekit.NewPubSub()
+
+	counter := func() *hlivekit.ComponentPubSub {
+		c := hlivekit.CPS("div", count)
+
+		c.SetMountPubSub(func(ctx context.Context, ps *hlivekit.PubSub) {
+			sub := ps.SubscribeFunc(func(hlivekit.QueueMessage) { l.Render(ctx) }, "count")
+			c.SetUnmount(func(context.Context) { ps.Unsubscribe(sub, "count") })
+		})
+
+		return c
+	}
+
+	_, server := newPageServer(t, 10, func() *l.Page {
+		page := l.NewPage()
+		page.DOM().HTML().Add(hlivekit.InstallPubSub(pubSub))
+		page.DOM().Body().Add(counter(), l.C("button", l.On("click", func(context.Context, l.Event) {
+			count.Lock(func(n int) int { return n + 1 })
+			pubSub.Publish("count", nil)
+		})))
+
+		return page
+	})
+
+	connA, _ := dialPage(t, server)
+	connB, _ := dialPage(t, server)
+
+	wantText := func(conn *websocket.Conn, text string) {
+		t.Helper()
+
+		// It fails if this takes too long
+		for !strings.Contains(readString(t, conn), "|t|"+base64.StdEncoding.EncodeToString([]byte(text))) {
+			continue
+		}
+	}
+
+	click := func(conn *websocket.Conn) {
+		t.Helper()
+
+		// html=1, head=2, title=3, body=4, div=5
+		if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"t":"e","i":"6-1"}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	click(connA)
+	wantText(connA, "1")
+	wantText(connB, "1")
+
+	// One of them leaving doesn't affect the other
+	connA.Close()
+	click(connB)
+	wantText(connB, "2")
 }
