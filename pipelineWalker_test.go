@@ -1,8 +1,7 @@
-package hlive
+package hlive //nolint:testpackage // for things that are private
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"math/rand/v2"
 	"net/http"
@@ -120,7 +119,7 @@ func TestPage_IDsInHTML(t *testing.T) {
 
 	get := func() string {
 		w := httptest.NewRecorder()
-		newPage().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		newPage().ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 
 		return w.Body.String()
 	}
@@ -132,7 +131,8 @@ func TestPage_IDsInHTML(t *testing.T) {
 
 	// html=1, head=2, title=3, body=4
 	if want := `<p id="x" hid="5" hon="5-1|click"></p>`; !strings.Contains(html, want) {
-		t.Errorf("want %s in %s", want, html[strings.Index(html, "<body"):])
+		_, body, _ := strings.Cut(html, "<body")
+		t.Errorf("want %s in %s", want, body)
 	}
 
 	if mounted != 0 {
@@ -240,7 +240,7 @@ func BenchmarkPage_SmallChange(b *testing.B) {
 // BenchmarkPage_Connect is everything that's done when a browser connects to a page with a table of 1,000 components.
 func BenchmarkPage_Connect(b *testing.B) {
 	click := func(context.Context, Event) {}
-	size, hash := 0, ""
+	size := 0
 
 	newPage := func() *Page {
 		body := T("tbody")
@@ -261,8 +261,8 @@ func BenchmarkPage_Connect(b *testing.B) {
 	}
 
 	w := httptest.NewRecorder()
-	newPage().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
-	_, hash, _ = strings.Cut(w.Body.String(), PageHashAttr+`="`)
+	newPage().ServeHTTP(w, httptest.NewRequestWithContext(b.Context(), http.MethodGet, "/", nil))
+	_, hash, _ := strings.Cut(w.Body.String(), PageHashAttr+`="`)
 	hash, _, _ = strings.Cut(hash, `"`)
 
 	for range b.N {
@@ -469,7 +469,7 @@ type customComponent struct {
 }
 
 func (c *customComponent) GetNodes() *NodeGroup {
-	return G(c.Component.GetNodes(), fmt.Sprint(len(c.r.tags)))
+	return G(c.Component.GetNodes(), strconv.Itoa(len(c.r.tags)))
 }
 
 func (c *customComponent) GetAttributes() []Attributer {

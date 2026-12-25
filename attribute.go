@@ -58,11 +58,14 @@ type AttrsOff []string
 // You don't have to use ClassBool to add a class attribute, but it's the recommended way to do it.
 type ClassBool map[string]bool
 
-// TODO: add tests and docs
 type (
-	Class        string
-	ClassOff     string
-	ClassList    []string
+	// Class adds one or more CSS classes, separated by spaces. The order is kept, and a class is only added once.
+	Class string
+	// ClassOff removes one or more CSS classes, separated by spaces. Ignored if the class doesn't exist.
+	ClassOff string
+	// ClassList adds CSS classes, like Class. Each item must be a single class.
+	ClassList []string
+	// ClassListOff removes CSS classes, like ClassOff. Each item must be a single class.
 	ClassListOff []string
 )
 
@@ -72,11 +75,9 @@ type (
 type Style map[string]string
 
 // StyleLockBox like Style but, you can update the property values indirectly
-// TODO: add test
 type StyleLockBox map[string]*LockBox[string]
 
 // StyleOff remove an existing style property, ignored if the property doesn't exist
-// TODO: add test
 type StyleOff []string
 
 // NewAttribute create a new Attribute
@@ -98,7 +99,12 @@ type Attribute struct {
 }
 
 func (a *Attribute) MarshalMsgpack() ([]byte, error) {
-	return msgpack.Marshal([2]any{a.name, a.value.Get()})
+	b, err := msgpack.Marshal([2]any{a.name, a.value.Get()})
+	if err != nil {
+		return nil, fmt.Errorf("msgpack.Marshal: %w", err)
+	}
+
+	return b, nil
 }
 
 func (a *Attribute) UnmarshalMsgpack(b []byte) error {
@@ -158,7 +164,7 @@ func (a *Attribute) SetNoEscapeString(noEscapeString bool) {
 func anyToAttributes(attrs ...any) []Attributer {
 	var newAttrs []Attributer
 
-	for i := 0; i < len(attrs); i++ {
+	for i := range attrs {
 		if attrs[i] == nil {
 			continue
 		}
@@ -173,7 +179,7 @@ func anyToAttributes(attrs ...any) []Attributer {
 		case []Attributer:
 			newAttrs = append(newAttrs, v...)
 		case []*Attribute:
-			for j := 0; j < len(v); j++ {
+			for j := range v {
 				newAttrs = append(newAttrs, v[j])
 			}
 		default:

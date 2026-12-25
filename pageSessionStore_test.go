@@ -59,12 +59,8 @@ func TestPageSessionStore_NeverOverLimit(t *testing.T) {
 	store := newStore(t, limit)
 
 	var wg sync.WaitGroup
-	for i := 0; i < 200; i++ {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+	for range 200 {
+		wg.Go(func() {
 			sess := store.New()
 
 			if n := store.GetSessionCount(); n > limit {
@@ -72,7 +68,7 @@ func TestPageSessionStore_NeverOverLimit(t *testing.T) {
 			}
 
 			store.Delete(sess.GetID())
-		}()
+		})
 	}
 
 	wg.Wait()
@@ -112,7 +108,7 @@ func TestPageServer_StopWaitingWhenRequestIsCancelled(t *testing.T) {
 	defer cancel()
 
 	rec := httptest.NewRecorder()
-	server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/?hlive=1", nil).WithContext(ctx))
+	server.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/?hlive=1", nil))
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("expected 503, got %d", rec.Code)

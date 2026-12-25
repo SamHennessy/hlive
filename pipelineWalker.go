@@ -70,7 +70,7 @@ func (wk *walker) node(node, old any) (any, error) {
 
 	switch {
 	case len(list) == 0:
-		return nil, nil
+		return nil, nil //nolint:nilnil // nothing to show
 	case len(list) == 1:
 		return list[0], nil
 	}
@@ -81,7 +81,7 @@ func (wk *walker) node(node, old any) (any, error) {
 // before returns nil if there's nothing to show.
 func (wk *walker) before(tag Tagger) (Tagger, error) {
 	if tag.IsNil() {
-		return nil, nil
+		return nil, nil //nolint:nilnil // nothing to show
 	}
 
 	return wk.p.beforeTagger(wk.ctx, wk.w, tag)
@@ -214,6 +214,12 @@ func (wk *walker) kid(kids *kidList, node any) error {
 		kids.add(newNode)
 
 		return nil
+	case *HTML:
+		if v == nil {
+			return nil
+		}
+
+		return wk.kid(kids, *v)
 	// All Taggers wil be converted to a Tag
 	case Tagger:
 		tag, err := wk.before(v)
@@ -229,6 +235,8 @@ func (wk *walker) kid(kids *kidList, node any) error {
 		kids.add(newTag)
 
 		return nil
+	case GetTagger:
+		return wk.kid(kids, v.GetTagger())
 	//
 	// Lists, the following will all eventually be sent to the above simple node or Tagger cases
 	//
@@ -250,7 +258,7 @@ func (wk *walker) kid(kids *kidList, node any) error {
 }
 
 func kidSlice[T any](wk *walker, kids *kidList, list []T) error {
-	for i := 0; i < len(list); i++ {
+	for i := range list {
 		if err := wk.kid(kids, list[i]); err != nil {
 			return err
 		}
@@ -264,7 +272,7 @@ func (wk *walker) attrs(tag Tagger) ([]Attributer, error) {
 	list := tag.GetAttributes()
 	attrs := make([]Attributer, 0, len(list))
 
-	for i := 0; i < len(list); i++ {
+	for i := range list {
 		if _, err := wk.p.beforeAttr(wk.ctx, wk.w, list[i]); err != nil {
 			return nil, err
 		}
@@ -286,7 +294,7 @@ func (wk *walker) attrs(tag Tagger) ([]Attributer, error) {
 }
 
 func (wk *walker) cloneAttrs(attrs []Attributer) error {
-	for i := 0; i < len(attrs); i++ {
+	for i := range attrs {
 		attr, err := wk.p.afterAttr(wk.ctx, wk.w, attrs[i].Clone())
 		if err != nil {
 			return err
@@ -299,7 +307,7 @@ func (wk *walker) cloneAttrs(attrs []Attributer) error {
 }
 
 // compareAttrs checks the attributes without making a list of them. It returns false for known if that's not possible.
-func (wk *walker) compareAttrs(tag Tagger, old *Tag) (same, known bool) {
+func (wk *walker) compareAttrs(tag Tagger, old *Tag) (same, known bool) { //nolint:nonamedreturns // they would be easy to mix up
 	t := plainTag(tag)
 	if t == nil || old == nil || wk.allAttrs {
 		return false, false
@@ -311,7 +319,7 @@ func (wk *walker) compareAttrs(tag Tagger, old *Tag) (same, known bool) {
 	same = true
 	count := len(t.attributes)
 
-	for i := 0; i < len(t.attributes); i++ {
+	for i := range t.attributes {
 		attr, ok := t.attributes[i].(*Attribute)
 		// It could be a plugin
 		if !ok || attr == nil {
@@ -347,7 +355,7 @@ func (t *Tag) sameClass(old Attributer) bool {
 
 	rest := old.GetValue()
 
-	for i := 0; i < len(t.cssOrder); i++ {
+	for i := range t.cssOrder {
 		var ok bool
 
 		if i != 0 {
@@ -372,7 +380,7 @@ func (t *Tag) sameStyle(old Attributer) bool {
 
 	rest := old.GetValue()
 
-	for i := 0; i < len(t.styleOrder); i++ {
+	for i := range t.styleOrder {
 		value := t.styleValues[t.styleOrder[i]]
 		if value == nil {
 			continue
@@ -399,7 +407,7 @@ func equalAttrs(a, b []Attributer) bool {
 		return false
 	}
 
-	for i := 0; i < len(a); i++ {
+	for i := range a {
 		if !equalAttr(a[i], findAttr(b, a[i].GetName())) {
 			return false
 		}
@@ -416,7 +424,7 @@ func plainTag(tag Tagger) *Tag {
 	case *Component:
 		return v.Tag
 	case *ComponentMountable:
-		return v.Component.Tag
+		return v.Tag
 	}
 
 	return nil
@@ -548,7 +556,7 @@ func (k *kidList) find(tag Tagger) *Tag {
 		}
 
 		// These could have been used
-		for i := 0; i < min(index, len(k.old)); i++ {
+		for i := range min(index, len(k.old)) {
 			delete(k.byID, kidID(k.old[i]))
 		}
 	}

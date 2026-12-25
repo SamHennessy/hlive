@@ -6,6 +6,8 @@ Features:
 
 - Focus
   - Give a node input focus
+- Reset Field
+  - Make a field show what the server has, for example to clear an input
 - On Diff Apply
   - Call a handler after a HLive diff has been applied in the browser
 - Component List

@@ -32,7 +32,6 @@ if (hlive.afterMessage.get("hElementVisible") === undefined) {
         }
 
         // add elements to observer after messages
-        // TODO: disconect/unobserver on unmount?
         let observer = new IntersectionObserver(callback, options);
         return function () {
             // add to observer

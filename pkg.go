@@ -49,8 +49,6 @@ const (
 	DiffMove DiffType = "m"
 )
 
-var newline = []byte{'\n'}
-
 const (
 	// Time allowed to write a message to the peer.
 	writeWait = 10 * time.Second
@@ -59,7 +57,7 @@ const (
 	pongWait = 60 * time.Second
 
 	// Send pings to peer with this period. Must be less than pongWait.
-	pingPeriod = (pongWait * 9) / 10
+	pingPeriod = (pongWait * 9) / 10 //nolint:mnd
 
 	// Time allowed for a browser that's reconnecting to say what it wants to resume
 	resumeWait = 10 * time.Second
@@ -70,6 +68,8 @@ const (
 	outboxMaxSize = 1024 * 1024
 	// Ask the browser what it's received after sending this much, so that we don't keep it for longer than we need to
 	outboxCheckSize = 64 * 1024
+
+	bytesPerKB = 1024
 
 	// closeSessionGone is a WebSocket close code that tells the browser that its session can't be resumed, so it needs to
 	// load the page again

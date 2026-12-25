@@ -115,7 +115,7 @@ func (l *pageLoop) fillInbox(inbox chan<- MessageWS, receive <-chan MessageWS) {
 // err is why the loop ended, nil unless it was a panic.
 func (l *pageLoop) err() error {
 	if err := context.Cause(l.ctx); errors.Is(err, ErrSessionPanic) {
-		return err
+		return err //nolint:wrapcheck // it's ours
 	}
 
 	return nil
@@ -142,7 +142,7 @@ func (l *pageLoop) recover() {
 
 	// Not the page logger as that's off by default, and it must be possible to find out about this
 	Logger.Error("panic: session ended",
-		"sess", l.page.GetSessionID(), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+		"sess", sessionLogID(l.page.GetSessionID()), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
 
 	l.cancel(fmt.Errorf("%w: %v", ErrSessionPanic, r))
 }
@@ -281,7 +281,7 @@ func (l *pageLoop) renderOnce() {
 		return
 	}
 
-	for i := 0; i < len(comps); i++ {
+	for i := range comps {
 		l.page.unmount(comps[i].ctx, l.page.renderComponentWS(comps[i].ctx, comps[i].comp))
 	}
 }
@@ -291,16 +291,15 @@ func (p *Page) processMsg(ctx context.Context, messageWS MessageWS) {
 	msg := websocketMessage{Data: map[string]string{}}
 
 	if messageWS.IsBinary {
-		msgParts := bytes.SplitN(message, []byte("\n\n"), 2)
-
-		if len(msgParts) != 2 {
+		meta, data, ok := bytes.Cut(message, []byte("\n\n"))
+		if !ok {
 			p.logger.Error("invalid binary message")
 
 			return
 		}
 
-		message = msgParts[0]
-		msg.fileData = msgParts[1]
+		message = meta
+		msg.fileData = data
 	}
 
 	p.logger.Log(ctx, LevelTrace, "ws msg recv", "msg", string(message))
@@ -314,7 +313,7 @@ func (p *Page) processMsg(ctx context.Context, messageWS MessageWS) {
 	switch msg.Typ {
 	// log
 	case "l":
-		p.logger.Info("ws log", "log", msg.Data["m"], "sess", p.GetSessionID())
+		p.logger.Info("ws log", "log", msg.Data["m"], "sess", sessionLogID(p.GetSessionID()))
 	// Event
 	case "e":
 		if len(msg.fileData) != 0 && msg.File != nil {

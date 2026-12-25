@@ -2,7 +2,6 @@ package hlive
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -42,9 +41,9 @@ type PageServer struct {
 
 func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// WebSocket?
-	sessID := r.URL.Query().Get("hlive")
+	flow := r.URL.Query().Get("hlive")
 
-	if sessID == "" {
+	if flow == "" {
 		if s.Compress {
 			var done func()
 			w, done = compressResponse(w, r)
@@ -57,63 +56,50 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var sess *PageSession
-	// New
-	if sessID == "1" {
-		var err error
-
-		sess, err = s.Sessions.NewWithContext(r.Context())
-		if err != nil {
-			// Gave up waiting for room, most likely the browser has gone
-			w.WriteHeader(http.StatusServiceUnavailable)
-
-			return
-		}
-
-		sess.muSess.Lock()
-		sess.page = s.pageFunc()
-		sess.connectedAt = time.Now()
-		sess.lastActive = sess.connectedAt
-		sess.ctxInitial, sess.ctxInitialCancel = context.WithCancel(r.Context())
-		sess.ctxPage, sess.ctxPageCancel = context.WithCancel(sess.ctxInitial)
-		sess.muSess.Unlock()
-
-		// A session can't be resumed, so once we're done with it make room for another
-		defer s.Sessions.Delete(sess.GetID())
-	} else {
-		s.serveReconnect(w, r, sessID)
+	if flow == "1" {
+		s.serveConnect(w, r)
 
 		return
 	}
 
+	s.serveReconnect(w, r)
+}
+
+// serveConnect starts a new session.
+func (s *PageServer) serveConnect(w http.ResponseWriter, r *http.Request) {
+	sess, err := s.Sessions.NewWithContext(r.Context())
+	if err != nil {
+		// Gave up waiting for room, most likely the browser has gone
+		w.WriteHeader(http.StatusServiceUnavailable)
+
+		return
+	}
+
+	// Locked while making the page, so that the session isn't removed if that's slow
+	sess.muSess.Lock()
+	page := s.pageFunc()
+	sess.page = page
+	sess.connectedAt = time.Now()
+	sess.lastActive = sess.connectedAt
+	sess.ctxInitial, sess.ctxInitialCancel = context.WithCancel(r.Context())
+	sess.ctxPage, sess.ctxPageCancel = context.WithCancel(sess.ctxInitial) //nolint:gosec // ended by ctxInitialCancel
+	sess.muSess.Unlock()
+
+	// A session can't be resumed, so once we're done with it make room for another
+	defer s.Sessions.Delete(sess.GetID())
+
 	hhash := r.URL.Query().Get("hhash")
 
-	logger := sess.GetPage().logger
-	logger.Debug("ws start", "sessionID", sessID, "hash", hhash)
+	logger := page.logger
+	logger.Debug("ws start", "sess", sessionLogID(sess.GetID()), "hash", hhash)
 
 	// If this isn't the page we're about to render then it will need to be replaced
-	sess.GetPage().browserHash = hhash
-
-	if sess.GetPage().cache != nil && hhash != "" {
-		val, hit := sess.GetPage().cache.Get(hhash)
-
-		b, ok := val.([]byte)
-		if hit && ok {
-			logger.Debug("cache get", "hit", hit, "hhash", hhash, "size", len(b)/1024)
-			newTree := G()
-			if err := msgpack.Unmarshal(b, newTree); err != nil {
-				logger.Error("ServeHTTP: msgpack.Unmarshal", "error", err)
-			} else {
-				sess.GetPage().domBrowser = newTree
-			}
-		}
-	}
+	page.browserHash = hhash
+	page.loadBrowserTree(hhash)
 
 	ws, err := s.upgrade(w, r)
 	if err != nil {
 		// The upgrader has sent the response
-		logger.Error("ws upgrade", "error", err)
-
 		return
 	}
 
@@ -123,11 +109,6 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	sess.conn = conn
 	sess.connected = true
 	sess.lastActive = time.Now()
-
-	// Not all clients know how to do this
-	if r.URL.Query().Get("hresume") != "" {
-		sess.resumeToken = rand.Text()
-	}
 	sess.muSess.Unlock()
 
 	if !sess.start() {
@@ -142,7 +123,7 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	go sess.writePump(conn)
 	go sess.readPump(conn)
 
-	page, ctx := sess.GetPage(), sess.GetContextPage()
+	ctx := sess.GetContextPage()
 
 	err = page.serveWS(ctx, sess.GetID(), sess.Send, sess.Receive, func() {
 		// Do this first as unmounting could be slow. It's too late for an HTTP status, the connection is now a WebSocket. The
@@ -154,11 +135,36 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		s.Sessions.Delete(sess.GetID())
-		sess.closePage(page, ctx)
+		sess.closePage(ctx, page)
 	})
 	if err != nil {
 		logger.Error("ws serve", "error", err)
 	}
+}
+
+// loadBrowserTree gets the tree that the browser's page was made from, if it's in the cache.
+func (p *Page) loadBrowserTree(hhash string) {
+	if p.cache == nil || hhash == "" {
+		return
+	}
+
+	val, hit := p.cache.Get(hhash)
+
+	b, ok := val.([]byte)
+	if !hit || !ok {
+		return
+	}
+
+	p.logger.Debug("cache get", "hit", hit, "hhash", hhash, "size", len(b)/bytesPerKB)
+
+	tree := G()
+	if err := msgpack.Unmarshal(b, tree); err != nil {
+		p.logger.Error("ServeHTTP: msgpack.Unmarshal", "error", err)
+
+		return
+	}
+
+	p.SetDOMBrowser(tree)
 }
 
 func (s *PageServer) upgrade(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {
@@ -166,24 +172,29 @@ func (s *PageServer) upgrade(w http.ResponseWriter, r *http.Request) (*websocket
 	upgrader := s.Upgrader
 	upgrader.EnableCompression = upgrader.EnableCompression || s.Compress
 
-	return upgrader.Upgrade(w, r, nil) //nolint:wrapcheck
+	ws, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		// All that the user sees is that the page can't connect. It's often a proxy that changes the host, or doesn't pass on
+		// WebSockets.
+		Logger.Warn("websocket refused", "error", err, "origin", r.Header.Get("Origin"), "host", r.Host)
+	}
+
+	return ws, err //nolint:wrapcheck
 }
 
 // serveReconnect continues a session using a new connection.
 //
 // The browser can't see the status of a failed request, so we always accept the connection and then say what's wrong.
-func (s *PageServer) serveReconnect(w http.ResponseWriter, r *http.Request, sessID string) {
+func (s *PageServer) serveReconnect(w http.ResponseWriter, r *http.Request) {
 	ws, err := s.upgrade(w, r)
 	if err != nil {
 		// The upgrader has sent the response
-		LoggerDev.Debug("ws reconnect: upgrade", "error", err)
-
 		return
 	}
 
-	// The token is in a message, and not the URL, to keep it out of the logs
+	// The ID is in a message, and not the URL, to keep it out of the logs
 	var resume struct {
-		Token    string `json:"token"`
+		ID       string `json:"id"`
 		Received uint64 `json:"received"`
 	}
 
@@ -207,8 +218,8 @@ func (s *PageServer) serveReconnect(w http.ResponseWriter, r *http.Request, sess
 
 	conn := newSessionConn(ws)
 
-	sess := s.Sessions.Get(sessID)
-	if sess == nil || !sess.resume(conn, resume.Token, resume.Received) {
+	sess := s.Sessions.Get(resume.ID)
+	if sess == nil || !sess.resume(conn, resume.Received) {
 		closeWebSocket(LoggerDev, ws, closeSessionGone, "session ended")
 
 		return

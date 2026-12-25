@@ -76,6 +76,22 @@ input.Add(hlivekit.Focus(), l.OnOnce("focus", func(ctx context.Context, _ l.Even
 }))
 ```
 
+## Reset a field the user has changed — `ResetField`
+
+HLive only sends what changed on the server. If an input was `""` and the user types in
+it, setting it to `""` again sends nothing and their text stays. Add `ResetField` with the
+value to make the browser show what the server has:
+
+```go
+send := l.C("button", "Send", l.On("click", func(ctx context.Context, _ l.Event) {
+    input.Add(l.Attrs{"value": ""}, hlivekit.ResetField())
+}))
+```
+
+It works for `input`, `textarea`, and `select` (which goes back to the options with
+`selected`). It happens once each time it's added, so there's nothing to remove. Add it in
+an event handler, not when building the page.
+
 ## Run server logic after a diff applies — `OnDiffApply`
 
 Fires a handler once HLive's diff has been applied in the browser. Useful for

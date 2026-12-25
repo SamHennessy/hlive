@@ -36,13 +36,15 @@ func NewComponentList(name string, elements ...any) *ComponentList {
 //
 // You can add Groups, Teardowner, EventBinding, or None Node Elements
 func (list *ComponentList) Add(elements ...any) {
-	for i := 0; i < len(elements); i++ {
+	for i := range elements {
 		switch v := elements[i].(type) {
 		case *l.NodeGroup:
 			g := v.Get()
-			for j := 0; j < len(g); j++ {
+			for j := range g {
 				list.Add(g[j])
 			}
+		case *l.ElementGroup:
+			list.Add(v.Get()...)
 		case l.Teardowner:
 			list.AddItems(v)
 		case *l.EventBinding:
@@ -62,14 +64,14 @@ func (list *ComponentList) Add(elements ...any) {
 // Add nodes are often added and removed nodes needed to be a Teardowner.
 // See NewComponentMountable, CM, WrapMountable, and WM for help with creating Teardowner values.
 func (list *ComponentList) AddItem(items ...l.Teardowner) {
-	for i := 0; i < len(items); i++ {
-		list.ComponentListSimple.AddItems(items[i])
+	for i := range items {
+		list.AddItems(items[i])
 	}
 }
 
 // RemoveItems will remove a Teardowner can call its Teardown function.
 func (list *ComponentList) RemoveItems(items ...l.Teardowner) {
-	for i := 0; i < len(items); i++ {
+	for i := range items {
 		list.ComponentListSimple.RemoveItems(items[i])
 		items[i].Teardown()
 	}
@@ -77,8 +79,9 @@ func (list *ComponentList) RemoveItems(items ...l.Teardowner) {
 
 // RemoveAllItems empties the list of items and calls Teardown on each of them.
 func (list *ComponentList) RemoveAllItems() {
-	for i := 0; i < len(list.ComponentListSimple.items); i++ {
-		if td, ok := list.ComponentListSimple.items[i].(l.Teardowner); ok {
+	// Teardown could remove the item from this list
+	for _, item := range list.items {
+		if td, ok := item.(l.Teardowner); ok {
 			td.Teardown()
 		}
 	}

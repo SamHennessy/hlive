@@ -3,9 +3,8 @@ package hlivekit
 import (
 	"fmt"
 
-	"github.com/maypok86/otter/v2"
-
 	l "github.com/SamHennessy/hlive"
+	"github.com/maypok86/otter/v2"
 )
 
 // NewCacheOtter wraps an Otter cache for use as an HLive Cache.

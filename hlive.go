@@ -3,6 +3,7 @@ package hlive
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/vmihailenco/msgpack/v5"
@@ -36,8 +37,8 @@ func IsElement(el any) bool {
 func IsNonNodeElement(el any) bool {
 	switch el.(type) {
 	case []Attributer, []*Attribute, *Attribute, Attributer, Attrs, AttrsLockBox, AttrsOff,
-		ClassBool, Style, ClassList, ClassListOff, Class, ClassOff,
-		*EventBinding:
+		ClassBool, Style, StyleLockBox, StyleOff, ClassList, ClassListOff, Class, ClassOff,
+		*EventBinding, *ElementGroup:
 		return true
 	default:
 		return false
@@ -108,8 +109,7 @@ func NewLockBox[V any](val V) *LockBox[V] {
 // valid HTML. An attribute would not be valid and doesn't make sense to cast to a string.
 func IsNode(node any) bool {
 	switch node.(type) {
-	// TODO: Need *HTML for encoding, maybe new read only Tag will help
-	case nil, string, HTML, *HTML, Tagger,
+	case nil, string, HTML, *HTML, Tagger, GetTagger,
 		[]any, *NodeGroup, []*Component, []*Tag, []Componenter, []Tagger, []UniqueTagger,
 		int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64,
 		NodeBoxer, LockBoxer:
@@ -136,6 +136,8 @@ func Group(nodes ...any) *NodeGroup {
 }
 
 // NodeGroup is a Group of Nodes
+//
+// You can still add nodes to it after adding it to something, they'll be there in the next render.
 type NodeGroup struct {
 	group []any
 	mu    sync.RWMutex
@@ -165,15 +167,28 @@ func (g *NodeGroup) Add(nodes ...any) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	for i := 0; i < len(nodes); i++ {
+	for i := range nodes {
 		if !IsNode(nodes[i]) {
 			LoggerDev.Error("invalid node", "callers", CallerStackStr(), "node", fmt.Sprintf("%#v", nodes[i]))
 
 			continue
 		}
 
+		// Only do this once, like Tag.Add, as it could return a new component each time
+		if v, ok := nodes[i].(GetTagger); ok && !isTagger(nodes[i]) {
+			g.group = append(g.group, v.GetTagger())
+
+			continue
+		}
+
 		g.group = append(g.group, nodes[i])
 	}
+}
+
+func isTagger(node any) bool {
+	_, ok := node.(Tagger)
+
+	return ok
 }
 
 // Get returns all nodes, dereferences any valid pointers
@@ -203,7 +218,7 @@ func (g *NodeGroup) appendTo(list []any) []any {
 }
 
 func (g *NodeGroup) appendLocked(list []any) []any {
-	for i := 0; i < len(g.group); i++ {
+	for i := range g.group {
 		node := g.group[i]
 		if node == nil {
 			continue
@@ -239,6 +254,8 @@ func Elements(elements ...any) *ElementGroup {
 }
 
 // ElementGroup is a Group of Elements
+//
+// Its elements are added when it is. Unlike a NodeGroup, anything that you add to the group after that is ignored.
 type ElementGroup struct {
 	group []any
 	mu    sync.RWMutex
@@ -254,7 +271,7 @@ func (g *ElementGroup) Add(elements ...any) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	for i := 0; i < len(elements); i++ {
+	for i := range elements {
 		if !IsElement(elements[i]) {
 			LoggerDev.Error("invalid element", "callers", CallerStackStr(), "element", fmt.Sprintf("%#v", elements[i]))
 
@@ -265,6 +282,19 @@ func (g *ElementGroup) Add(elements ...any) {
 	}
 }
 
+// elements returns a copy of the list. Unlike Get, anything in a box is still in it so that it can be changed.
+func (g *ElementGroup) elements() []any {
+	if g == nil {
+		return nil
+	}
+
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+
+	return slices.Clone(g.group)
+}
+
+// Get returns all elements. If one is in a box then you get its current value.
 func (g *ElementGroup) Get() []any {
 	if g == nil {
 		LoggerDev.Error("nil call", "callers", CallerStackStr())
@@ -277,7 +307,7 @@ func (g *ElementGroup) Get() []any {
 
 	var newGroup []any
 
-	for i := 0; i < len(g.group); i++ {
+	for i := range g.group {
 		node := g.group[i]
 		if node == nil {
 			continue

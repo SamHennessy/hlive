@@ -15,16 +15,19 @@ let hlive = {
     initSyncDone: false,
     // The page is up to date, and the server is ready for events
     ready: false,
+    // It's 1 until we have a session. This is all that's needed to resume it, so keep it out of URLs and logs.
     sessID: 1,
 
-    // Needed to resume our session on a new connection
-    resumeToken: "",
     resuming: false,
     // Number of messages. Both sides count them, to know what was lost when we're disconnected.
     received: 0,
     sentCount: 0,
     // The last messages we sent, in case they need to be sent again
     sent: [],
+    // Values that the server has set for fields, the user may have changed them since
+    values: new WeakMap(),
+    // There could be elements that need their event handlers set. It's slow to look for them, so we don't after every message.
+    bindingsChanged: true,
     connectTimer: null,
     savedFields: null,
     reconnectTimer: null,
@@ -75,6 +78,8 @@ hlive.eventHandler = (e) => {
 }
 
 hlive.removeEventHandlers = (el) => {
+    hlive.bindingsChanged = true;
+
     hlive.beforeRemoveEventHandlers.forEach(function (fn) {
         fn(el);
     })
@@ -139,9 +144,30 @@ hlive.eventHandlerHelper = (e, handlerID, isInitial) => {
         d.key = e.key;
         d.charCode = String(e.charCode);
         d.keyCode = String(e.keyCode);
-        d.shiftKey = String(e.shiftKey);
-        d.altKey = String(e.altKey);
-        d.ctrlKey = String(e.ctrlKey);
+        d.code = e.code;
+        if (e.repeat) {
+            d.repeat = "true";
+        }
+    }
+
+    ["shiftKey", "altKey", "ctrlKey", "metaKey"].forEach((name) => {
+        if (e[name]) {
+            d[name] = "true";
+        }
+    });
+
+    // This includes pointer, wheel, and drag events
+    if (e instanceof MouseEvent) {
+        const box = el.getBoundingClientRect();
+        msg.mouse = {
+            button: e.button,
+            buttons: e.buttons,
+            clientX: Math.round(e.clientX),
+            clientY: Math.round(e.clientY),
+            offsetX: Math.round(e.clientX - box.left),
+            offsetY: Math.round(e.clientY - box.top),
+            pointerType: e.pointerType || "",
+        };
     }
 
     if (d.length !== 0) {
@@ -149,7 +175,6 @@ hlive.eventHandlerHelper = (e, handlerID, isInitial) => {
     }
 
     // File
-    // TODO: move out to plugin
     if (el.files) {
         // No files
         msg.file = {
@@ -233,6 +258,8 @@ hlive.log = (message) => {
 }
 
 hlive.setEventHandlers = () => {
+    hlive.bindingsChanged = false;
+
     document.querySelectorAll("[hon]").forEach(function (el) {
         const pairs = el.getAttribute("hon").split(",");
         for (let i = 0; i < pairs.length; i++) {
@@ -244,7 +271,6 @@ hlive.setEventHandlers = () => {
 
 // Sync Initial Input Values
 // Looks at the current value of the input and if needed triggers events to sync that value to the backend
-// TODO: move out as plugin?
 hlive.initSync = () => {
     document.querySelectorAll("[hon]").forEach(function (el) {
         // Radio
@@ -396,7 +422,9 @@ hlive.postMessage = () => {
         return;
     }
 
-    hlive.setEventHandlers();
+    if (hlive.bindingsChanged) {
+        hlive.setEventHandlers();
+    }
 
     // Before the sync, so that the server gets them
     if (hlive.savedFields && !hlive.initSyncDone) {
@@ -571,6 +599,8 @@ hlive.replacePage = (html) => {
 
     const changed = hlive.changedFields();
 
+    hlive.bindingsChanged = true;
+
     ["documentElement", "head", "body"].forEach((name) => {
         const from = next[name];
         const to = document[name];
@@ -588,6 +618,13 @@ hlive.replacePage = (html) => {
     });
 
     hlive.restoreFields(changed);
+}
+
+// The attribute is only the default, the browser ignores it once the user has changed the field
+hlive.setChoice = (el, attrName, on) => {
+    if ((attrName === "checked" || attrName === "selected") && attrName in el) {
+        el[attrName] = on;
+    }
 }
 
 hlive.processMsg = (evt) => {
@@ -643,6 +680,10 @@ hlive.processMsg = (evt) => {
             }
 
             // Tag / HTML
+            if (parts[hlive.diffParts.ContentType] === "h") {
+                hlive.bindingsChanged = true;
+            }
+
             if (parts[hlive.diffParts.DiffType] === "c" && parts[hlive.diffParts.ContentType] === "h") {
                 // Only a single root element is allowed
                 let template = document.createElement('template');
@@ -673,12 +714,18 @@ hlive.processMsg = (evt) => {
                 const attrValue = attrData.substring(index + 2, attrData.length - 1);
 
                 if (parts[hlive.diffParts.DiffType] === "c" || parts[hlive.diffParts.DiffType] === "u") {
-                    if (attrName === "hon" && parts[hlive.diffParts.DiffType] === "u") {
-                        // They'll be set again if only some were removed
-                        hlive.removeEventHandlers(target);
+                    if (attrName === "hon") {
+                        if (parts[hlive.diffParts.DiffType] === "u") {
+                            // They'll be set again if only some were removed
+                            hlive.removeEventHandlers(target);
+                        }
+
+                        hlive.bindingsChanged = true;
                     }
 
                     if (attrName === "value") {
+                        hlive.values.set(target, attrValue);
+
                         if (target === document.activeElement && attrValue !== "") {
                             // Don't update when someone is typing
                         } else {
@@ -686,15 +733,22 @@ hlive.processMsg = (evt) => {
                         }
                     } else {
                         target.setAttribute(attrName, attrValue);
+                        hlive.setChoice(target, attrName, true);
                         if (attrName === "hid") {
                             hlive.roots.set(attrValue, target);
                         }
                     }
                 } else if (parts[hlive.diffParts.DiffType] === "d") {
-                    // They'll be set again if only some were removed
-                    hlive.removeEventHandlers(target);
+                    if (attrName === "hon") {
+                        hlive.removeEventHandlers(target);
+                    }
 
                     target.removeAttribute(attrName);
+                    hlive.setChoice(target, attrName, false);
+
+                    if (attrName === "value") {
+                        hlive.values.delete(target);
+                    }
                 }
             }
 
@@ -726,9 +780,9 @@ hlive.onopen = (evt) => {
         return;
     }
 
-    if (hlive.resumeToken !== "") {
+    if (hlive.sessID !== 1) {
         // The server will answer with what it has received, or close the connection if we need to start again
-        hlive.conn.send(JSON.stringify({token: hlive.resumeToken, received: hlive.received}));
+        hlive.conn.send(JSON.stringify({id: hlive.sessID, received: hlive.received}));
 
         return;
     }
@@ -747,9 +801,7 @@ hlive.onmessage = (evt) => {
     if (typeof evt.data === "string" && evt.data.startsWith("r|")) {
         const parts = evt.data.split("|");
 
-        if (parts[1] === "token") {
-            hlive.resumeToken = parts[2];
-        } else if (parts[1] === "ok") {
+        if (parts[1] === "ok") {
             hlive.resuming = false;
             hlive.connected();
             hlive.sendMissed(Number(parts[2]));
@@ -786,10 +838,8 @@ hlive.onclose = (evt) => {
 
     // It would only happen again
     const final = evt.code === closeTooBig || evt.code === closeServerError;
-    // Start again if we never got anything, the page hasn't changed
-    const canReconnect = hlive.resumeToken !== "" || hlive.received === 0;
 
-    if (final || !canReconnect || hlive.reconnectCount >= hlive.reconnectLimit) {
+    if (final || hlive.reconnectCount >= hlive.reconnectLimit) {
         hlive.showDisconnected("failed");
 
         return;
@@ -798,7 +848,8 @@ hlive.onclose = (evt) => {
     const delays = hlive.reconnectDelays;
     const delay = delays[Math.min(hlive.reconnectCount, delays.length - 1)];
 
-    hlive.resuming = hlive.resumeToken !== "";
+    // Start again if we never got anything, the page hasn't changed
+    hlive.resuming = hlive.sessID !== 1;
     hlive.reconnectCount++;
     // Not all at the same time, after a server has been restarted
     hlive.reconnectTimer = setTimeout(hlive.reconnect, delay * (0.5 + Math.random() / 2));
@@ -905,8 +956,7 @@ hlive.connect = () => {
     } else {
         q += "&";
     }
-    // We know how to resume
-    q += "hlive=" + (hlive.resumeToken === "" ? 1 : hlive.sessID) + "&hresume=1";
+    q += "hlive=" + (hlive.sessID === 1 ? "1" : "resume");
 
     const hhash = document.documentElement.getAttribute("data-hlive-hash")
     if (hhash != null) {
@@ -970,7 +1020,6 @@ document.addEventListener("DOMContentLoaded", function (evt) {
         hlive.log("init");
         hlive.connect();
     } else {
-        // TODO: do something better?
         alert("Your browser does not support WebSockets");
     }
 });

@@ -26,7 +26,7 @@ func TestBrowser_BackForwardCache(t *testing.T) {
 		page.DOM().Body().Add(
 			l.T("div", l.Attrs{"id": "content"}, count),
 			l.C("button", l.Attrs{"id": "btn"}, "Click Me",
-				l.On("click", func(ctx context.Context, e l.Event) {
+				l.On("click", func(_ context.Context, _ l.Event) {
 					count.Lock(func(v int) int {
 						return v + 1
 					})
@@ -40,7 +40,7 @@ func TestBrowser_BackForwardCache(t *testing.T) {
 	pwpage := newBackForwardCachePage(t)
 
 	// The restored page is replaced by a reload, so keep the evidence that it was restored outside the page
-	hlivetest.FatalOnErr(t, pwpage.AddInitScript(playwright.Script{Content: playwright.String(
+	hlivetest.FatalOnErr(t, pwpage.AddInitScript(playwright.Script{Content: new(
 		`window.addEventListener("pageshow", (e) => { if (e.persisted) sessionStorage.setItem("restored", "1"); });`,
 	)}))
 
@@ -109,7 +109,7 @@ func newBackForwardCachePage(t *testing.T) playwright.Page {
 	})
 
 	browser, err := pw.Chromium.Launch(playwright.BrowserTypeLaunchOptions{
-		Channel:           playwright.String("chrome"),
+		Channel:           new("chrome"),
 		IgnoreDefaultArgs: []string{"--disable-back-forward-cache"},
 	})
 	if err != nil {

@@ -1,4 +1,4 @@
-package hlive
+package hlive //nolint:testpackage // for things that are private
 
 import (
 	"strconv"
@@ -14,12 +14,13 @@ func TestPageOutbox(t *testing.T) {
 		t.Helper()
 
 		messages, ok := outbox.after(after)
-		got := ""
 
-		for i := 0; i < len(messages); i++ {
-			got += string(messages[i].Message)
+		var all []byte
+		for i := range messages {
+			all = append(all, messages[i].Message...)
 		}
 
+		got := string(all)
 		if !ok {
 			got = "gone"
 		}

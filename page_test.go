@@ -14,7 +14,7 @@ func TestPage_CloseHooks(t *testing.T) {
 
 	var called bool
 
-	hook := func(ctx context.Context, page *l.Page) {
+	hook := func(_ context.Context, _ *l.Page) {
 		called = true
 	}
 

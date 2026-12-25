@@ -217,7 +217,7 @@ func TestPubSub_ComponentOnTwoPagesMountsOncePerPage(t *testing.T) {
 		page.DOM().Body().Add(c)
 	}
 
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		for _, page := range pages {
 			if _, err := page.RunDiffPipeline(context.Background(), io.Discard); err != nil {
 				t.Fatal(err)

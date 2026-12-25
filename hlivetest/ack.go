@@ -18,8 +18,9 @@ const (
 	ackAttrName   = "data-hlive-test-ack"
 	ackIDAttrName = "data-hlive-test-ack-id"
 	ackExtraKey   = "test-ack-id"
-	ackCtxKey     = "browser_testing.ack"
 )
+
+type ackCtxKey struct{}
 
 func Ack() l.Attributer {
 	return &ack{
@@ -42,15 +43,15 @@ func (a *ack) InitializeSSR(_ *l.Page) {}
 // Look in the extra data for ack id and add the value to the context if found
 func ackBeforeEvent(ctx context.Context, e l.Event) (context.Context, l.Event) {
 	if e.Extra[ackExtraKey] != "" {
-		return context.WithValue(ctx, ackCtxKey, e.Extra[ackExtraKey]), e
+		return context.WithValue(ctx, ackCtxKey{}, e.Extra[ackExtraKey]), e
 	}
 
 	return ctx, e
 }
 
 // If ack id in context then send a message
-func ackAfterRender(ctx context.Context, diffs []l.Diff, send chan<- l.MessageWS) {
-	ackID, ok := ctx.Value(ackCtxKey).(string)
+func ackAfterRender(ctx context.Context, _ []l.Diff, send chan<- l.MessageWS) {
+	ackID, ok := ctx.Value(ackCtxKey{}).(string)
 	if !ok || ackID == "" {
 		return
 	}
@@ -58,13 +59,14 @@ func ackAfterRender(ctx context.Context, diffs []l.Diff, send chan<- l.MessageWS
 	send <- l.MessageWS{Message: []byte("ack|" + ackID + "\n")}
 }
 
-// TODO: detect timeout and errors
+// AckWatcher returns a channel that gets a value once the server has acknowledged an event from the selected element.
+// It's an error if that takes too long.
 func AckWatcher(t *testing.T, page playwright.Page, selector string) <-chan error {
 	t.Helper()
 
 	id := shortid.MustGenerate()
 
-	_, err := page.EvalOnSelector(selector, "node => node.setAttribute(\"data-hlive-test-ack-id\", \""+id+"\")", nil)
+	_, err := page.Locator(selector).First().Evaluate("node => node.setAttribute(\"data-hlive-test-ack-id\", \""+id+"\")", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

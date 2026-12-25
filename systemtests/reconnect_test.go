@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,7 +33,7 @@ type network struct {
 func newNetwork(t *testing.T, handler http.Handler) *network {
 	t.Helper()
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	hlivetest.FatalOnErr(t, err)
 	t.Cleanup(func() { ln.Close() })
 
@@ -56,7 +57,7 @@ func newNetwork(t *testing.T, handler http.Handler) *network {
 				continue
 			}
 
-			server, err := net.Dial("tcp", address)
+			server, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
 			if err != nil {
 				browser.Close()
 
@@ -193,17 +194,25 @@ func counterPage(started func(ctx context.Context, add func())) func() *l.Page {
 func TestReconnect_Resumes(t *testing.T) {
 	t.Parallel()
 
-	n := newNetwork(t, l.NewPageServer(counterPage(nil)))
+	var urls sync.Map
+
+	server := l.NewPageServer(counterPage(nil))
+	n := newNetwork(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		urls.Store(r.URL.String(), true)
+		server.ServeHTTP(w, r)
+	}))
 	page := openPage(t, n.URL)
 
 	hlivetest.Click(t, page, "#add")
 	waitForJS(t, page, hasText("#count", "1"))
 	eval(t, page, `window.sameLoad = true`)
 
+	id, _ := eval(t, page, `hlive.sessID`).(string)
+
 	for i := 2; i < 6; i++ {
 		n.drop()
 		hlivetest.Click(t, page, "#add")
-		waitForJS(t, page, hasText("#count", fmt.Sprint(i)))
+		waitForJS(t, page, hasText("#count", strconv.Itoa(i)))
 	}
 
 	if eval(t, page, `window.sameLoad === true`) != true {
@@ -213,6 +222,19 @@ func TestReconnect_Resumes(t *testing.T) {
 	if eval(t, page, covered+` === null`) != true {
 		t.Error("page is still covered")
 	}
+
+	if id == "" || eval(t, page, `hlive.sessID`) != id {
+		t.Error("the session has changed")
+	}
+
+	// It's a secret, and URLs are often logged
+	urls.Range(func(url, _ any) bool {
+		if s, _ := url.(string); strings.Contains(s, id) {
+			t.Error("the session ID is in the URL:", s)
+		}
+
+		return true
+	})
 }
 
 // Nothing that's sent by either side while disconnected can be lost, or be done twice
@@ -226,11 +248,7 @@ func TestReconnect_NothingLost(t *testing.T) {
 
 	var wg sync.WaitGroup
 
-	wg.Add(1)
-
-	go func() {
-		defer wg.Done()
-
+	wg.Go(func() {
 		for {
 			select {
 			case <-stop:
@@ -239,7 +257,7 @@ func TestReconnect_NothingLost(t *testing.T) {
 				n.drop()
 			}
 		}
-	}()
+	})
 
 	const clicks = 300
 
@@ -252,9 +270,9 @@ func TestReconnect_NothingLost(t *testing.T) {
 	close(stop)
 	wg.Wait()
 
-	waitForJS(t, page, hasText("#count", fmt.Sprint(clicks)))
+	waitForJS(t, page, hasText("#count", strconv.Itoa(clicks)))
 	time.Sleep(200 * time.Millisecond)
-	hlivetest.Diff(t, fmt.Sprint(clicks), hlivetest.TextContent(t, page, "#count"))
+	hlivetest.Diff(t, strconv.Itoa(clicks), hlivetest.TextContent(t, page, "#count"))
 }
 
 func TestReconnect_ServerChangesWhileDisconnected(t *testing.T) {
@@ -269,7 +287,7 @@ func TestReconnect_ServerChangesWhileDisconnected(t *testing.T) {
 
 	n.setDown(true)
 
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		add.Load().(func())()
 		time.Sleep(time.Millisecond)
 	}
@@ -277,7 +295,7 @@ func TestReconnect_ServerChangesWhileDisconnected(t *testing.T) {
 	waitForJS(t, page, covered+` && `+covered+`.dataset.state === "reconnecting"`)
 
 	// Focus isn't lost, so the user can still type
-	hlivetest.FatalOnErr(t, page.Focus("#in"))
+	hlivetest.FatalOnErr(t, page.Locator("#in").Focus())
 	hlivetest.FatalOnErr(t, page.Keyboard().Type("typed"))
 	n.setDown(false)
 
@@ -299,7 +317,7 @@ func TestReconnect_TakesOverFromOldConnection(t *testing.T) {
 
 	n.frozen.Store(true)
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		add.Load().(func())()
 		time.Sleep(5 * time.Millisecond)
 	}
@@ -322,7 +340,7 @@ func TestReconnect_ReloadsWhenServerIsRestarted(t *testing.T) {
 
 	hlivetest.Click(t, page, "#add")
 	waitForJS(t, page, hasText("#count", "1"))
-	hlivetest.FatalOnErr(t, page.Fill("#in", "typed"))
+	hlivetest.FatalOnErr(t, page.Locator("#in").Fill("typed"))
 	waitForJS(t, page, hasText("#typed", "typed"))
 
 	n.setDown(true)
@@ -418,10 +436,10 @@ func TestReconnect_DoesNotReloadForever(t *testing.T) {
 	page := openPage(t, n.URL)
 
 	// Every session is lost
-	eval(t, page, `hlive.resumeToken = "wrong"`)
+	eval(t, page, `hlive.sessID = "wrong"`)
 	n.drop()
-	waitForJS(t, page, `hlive.resumeToken !== "wrong" && hlive.received > 1`)
-	eval(t, page, `hlive.resumeToken = "wrong"`)
+	waitForJS(t, page, `hlive.sessID !== "wrong" && hlive.received > 1`)
+	eval(t, page, `hlive.sessID = "wrong"`)
 	n.drop()
 	waitForJS(t, page, covered+` && `+covered+`.dataset.state === "failed"`)
 
@@ -496,7 +514,7 @@ func TestPageHash_SamePageIsNotReplaced(t *testing.T) {
 		return page
 	}))
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		page := openPage(t, n.URL)
 		// The ID of the session, and that it's ready
 		if got := fmt.Sprint(eval(t, page, `hlive.received`)); strings.TrimSpace(got) != "2" {

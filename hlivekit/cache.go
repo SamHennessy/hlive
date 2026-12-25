@@ -3,9 +3,8 @@ package hlivekit
 import (
 	"fmt"
 
-	"github.com/dgraph-io/ristretto/v2"
-
 	l "github.com/SamHennessy/hlive"
+	"github.com/dgraph-io/ristretto/v2"
 )
 
 // NewCacheRistretto wraps a Ristretto cache for use as an HLive Cache.

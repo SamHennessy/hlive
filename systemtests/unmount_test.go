@@ -15,7 +15,7 @@ func TestUnmount_CloseTab(t *testing.T) {
 	done := make(chan bool)
 
 	c := l.CM("div")
-	c.SetUnmount(func(ctx context.Context) {
+	c.SetUnmount(func(_ context.Context) {
 		done <- true
 	})
 

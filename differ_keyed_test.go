@@ -291,7 +291,7 @@ func TestDiffer_KeyedDuplicateIDs(t *testing.T) {
 func TestDiffer_KeyedRandom(t *testing.T) {
 	t.Parallel()
 
-	for seed := uint64(0); seed < 5000; seed++ {
+	for seed := range uint64(5000) {
 		r := rand.New(rand.NewPCG(seed, 1))
 
 		tree := func() *l.Tag {

@@ -40,7 +40,7 @@ func TestTag_IsVoid(t *testing.T) {
 	}
 }
 
-// TODO: Now that this doesn't panic, update to check for log output
+// See TestTag_AddInvalid for the types that you can't add
 func TestTag_AddNodeTypes(t *testing.T) {
 	t.Parallel()
 
@@ -78,8 +78,6 @@ func TestTag_AddNodeTypes(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
-
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -104,8 +102,6 @@ func TestTag_AddElementTypes(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
-
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 

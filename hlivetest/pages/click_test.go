@@ -28,7 +28,7 @@ func TestClick_TenClick(t *testing.T) {
 
 	hlivetest.Diff(t, "0", hlivetest.TextContent(t, h.pwpage, "#count"))
 
-	for i := 0; i < 9; i++ {
+	for range 9 {
 		hlivetest.Click(t, h.pwpage, "#btn")
 	}
 

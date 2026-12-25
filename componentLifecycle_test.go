@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -63,7 +64,7 @@ func receive[T any](t *testing.T, what string, c <-chan T) T {
 }
 
 // do runs f on the session and waits for the render that follows it
-func do(t *testing.T, ctx context.Context, f func(ctx context.Context)) {
+func do(t *testing.T, ctx context.Context, f func(ctx context.Context)) { //nolint:revive // t is always first
 	t.Helper()
 
 	done := make(chan struct{})
@@ -133,7 +134,10 @@ func TestLifecycle_RemoveAndAddBack(t *testing.T) {
 			eventually(t, "event after adding it back", func() bool { return clicks.Load() == 101 })
 
 			close(s.receive)
-			<-s.done
+			if err := receive(t, "session to end", s.done); err != nil {
+				t.Error(err)
+			}
+
 			s.page.Close(context.Background())
 			s.page.Close(context.Background())
 			log.want(t, "+parent +child -child -parent +parent +child -child -parent")
@@ -228,7 +232,10 @@ func TestLifecycle_MountContext(t *testing.T) {
 	}
 
 	close(s.receive)
-	<-s.done
+	if err := receive(t, "session to end", s.done); err != nil {
+		t.Error(err)
+	}
+
 	waitFor(t, "context to be cancelled with the session", second.Done())
 }
 
@@ -298,9 +305,9 @@ func TestLifecycle_BindingsAreNotKept(t *testing.T) {
 	page.HookMountAdd(func(c context.Context, _ *l.Page) { ctx = c })
 	connect(t, page)
 
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		do(t, ctx, func(context.Context) {
-			box.Set(l.G(l.C("button", fmt.Sprint(i), l.On("click", func(context.Context, l.Event) {}))))
+			box.Set(l.G(l.C("button", strconv.Itoa(i), l.On("click", func(context.Context, l.Event) {}))))
 		})
 	}
 
@@ -353,7 +360,7 @@ func TestLifecycle_RendersWhileRemoving(t *testing.T) {
 	box := l.Box(l.G())
 	_, ctx := mountedPage(t, box)
 
-	for i := 0; i < 200; i++ {
+	for range 200 {
 		l.Do(ctx, func(ctx context.Context) {
 			tick := l.Box(0)
 			c := l.CM("div", tick)
@@ -411,18 +418,14 @@ func TestLifecycle_NeverMountedTwice(t *testing.T) {
 		var wg sync.WaitGroup
 
 		for range 4 {
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-
+			wg.Go(func() {
 				for range 100 {
 					box.Set(l.G(c))
 					l.Render(ctx)
 					box.Set(l.G())
 					l.Render(ctx)
 				}
-			}()
+			})
 		}
 
 		wg.Wait()

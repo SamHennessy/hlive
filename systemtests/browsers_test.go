@@ -25,7 +25,7 @@ func TestBrowser_StringConcat(t *testing.T) {
 				"The count is ", count, ".",
 			),
 			l.C("button", l.Attrs{"id": "btn"}, "Click Me",
-				l.On("click", func(ctx context.Context, e l.Event) {
+				l.On("click", func(_ context.Context, _ l.Event) {
 					count.Lock(func(v int) int {
 						return v + 1
 					})

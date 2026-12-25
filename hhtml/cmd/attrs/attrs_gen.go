@@ -64,7 +64,7 @@ func generateAttrs() {
 
 		// Not correct, but fine for this dataset
 		if hhtml.TagFunctions[attrName] != nil {
-			funcName = funcName + "Attr"
+			funcName += "Attr"
 		}
 
 		attrFunctionNames[attrName] = funcName

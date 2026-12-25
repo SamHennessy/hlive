@@ -26,21 +26,21 @@ func (d *Differ) kids(out *[]Diff, selector, path string, oldKids, newKids []any
 
 	// Start at the end, so that a delete doesn't change the position of the next one
 	kept := make([]bool, len(oldKids))
-	for i := 0; i < len(oldIndexes); i++ {
+	for i := range oldIndexes {
 		if oldIndexes[i] != noMatch {
 			kept[oldIndexes[i]] = true
 		}
 	}
 
-	for i := len(oldKids) - 1; i >= 0; i-- {
+	for i, oldKid := range slices.Backward(oldKids) {
 		if !kept[i] {
-			*out = append(*out, Diff{Root: selector, Path: kidPath(i), Type: DiffDelete, Old: oldKids[i]})
+			*out = append(*out, Diff{Root: selector, Path: kidPath(i), Type: DiffDelete, Old: oldKid})
 		}
 	}
 
 	// What the browser has now, as indexes of oldKids
 	browser := make([]int, 0, len(newKids))
-	for i := 0; i < len(kept); i++ {
+	for i := range kept {
 		if kept[i] {
 			browser = append(browser, i)
 		}
@@ -49,7 +49,7 @@ func (d *Differ) kids(out *[]Diff, selector, path string, oldKids, newKids []any
 	// Position in the browser of the last new kid we looked at
 	last := -1
 
-	for i := 0; i < len(newKids); i++ {
+	for i := range newKids {
 		oldIndex := oldIndexes[i]
 
 		switch {
@@ -75,7 +75,7 @@ func (d *Differ) kids(out *[]Diff, selector, path string, oldKids, newKids []any
 		}
 	}
 
-	for i := 0; i < len(newKids); i++ {
+	for i := range newKids {
 		if oldIndexes[i] == noMatch {
 			continue
 		}
@@ -99,7 +99,7 @@ func matchKids(oldKids, newKids []any) ([]int, []bool) {
 	oldIndexes := make([]int, len(newKids))
 	moved := make([]bool, len(newKids))
 
-	for i := 0; i < len(oldIndexes); i++ {
+	for i := range oldIndexes {
 		oldIndexes[i] = noMatch
 	}
 
@@ -114,7 +114,7 @@ func matchKids(oldKids, newKids []any) ([]int, []bool) {
 
 	// used stops an old kid that's been moved from being matched again
 	used := make([]bool, len(oldKids))
-	for i := 0; i < len(oldIndexes); i++ {
+	for i := range oldIndexes {
 		if oldIndexes[i] != noMatch {
 			used[oldIndexes[i]] = true
 		}
@@ -167,7 +167,7 @@ func matchBetween(
 
 	oldStart, newStart = 0, 0
 
-	for i := 0; i < len(oldPlain); i++ {
+	for i := range oldPlain {
 		oldIndexes[news[newPlain[i]]] = olds[oldPlain[i]]
 
 		matchByPosition(olds[oldStart:oldPlain[i]], news[newStart:newPlain[i]], oldIndexes)
@@ -188,7 +188,7 @@ func matchByPosition(olds, news, oldIndexes []int) {
 func plainKids(kids []any, indexes []int) []int {
 	var plain []int
 
-	for i := 0; i < len(indexes); i++ {
+	for i := range indexes {
 		if kidID(kids[indexes[i]]) == "" {
 			plain = append(plain, i)
 		}
@@ -232,7 +232,7 @@ func kidID(kid any) string {
 	}
 
 	attrs := tag.GetAttributes()
-	for i := 0; i < len(attrs); i++ {
+	for i := range attrs {
 		if attrs[i].GetName() == AttrID {
 			return attrs[i].GetValue()
 		}
@@ -247,7 +247,7 @@ func kidIDs(kids []any) map[string]int {
 
 	var duplicates []string
 
-	for i := 0; i < len(kids); i++ {
+	for i := range kids {
 		id := kidID(kids[i])
 		if id == "" {
 			continue
@@ -264,7 +264,7 @@ func kidIDs(kids []any) map[string]int {
 		ids[id] = i
 	}
 
-	for i := 0; i < len(duplicates); i++ {
+	for i := range duplicates {
 		delete(ids, duplicates[i])
 	}
 
@@ -281,7 +281,7 @@ func longestInOrder(values []int) []int {
 		previous = make([]int, len(values))
 	)
 
-	for i := 0; i < len(values); i++ {
+	for i := range values {
 		if values[i] == noMatch {
 			continue
 		}

@@ -5,6 +5,21 @@ function hlivePreDisable (e) {
     }
 
     const el = e.currentTarget;
+
+    // It's removed after an event that's only handled once
+    if (!el.hasAttribute("data-hlive-pre-disable")) {
+        return
+    }
+
+    // A disabled button can't submit its form, so let the browser do that first
+    if (el.form && (el.type === "submit" || el.type === "image")) {
+        setTimeout(function () {
+            el.setAttribute("disabled", "");
+        });
+
+        return
+    }
+
     el.setAttribute("disabled", "");
 }
 

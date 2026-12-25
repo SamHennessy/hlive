@@ -128,13 +128,13 @@ func TestPageLoop_EventsInOrderOneAtATime(t *testing.T) {
 
 	s := connect(t, page)
 
-	for i := 0; i < count; i++ {
+	for i := range count {
 		s.event(binding, fmt.Sprintf("%04d", i))
 	}
 
 	eventually(t, "all events", func() bool { return handled.Load() == count })
 
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if want := fmt.Sprintf("%04d", i); got[i] != want {
 			t.Fatalf("event %d: want %s, got %s", i, want, got[i])
 		}
@@ -318,7 +318,7 @@ func TestPageLoop_AfterRenderHookSeesEventContext(t *testing.T) {
 
 	s := connect(t, page)
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		s.event(binding, "")
 	}
 
@@ -390,12 +390,12 @@ func linkedPages(t *testing.T, count int) ([]*testSession, []*l.EventBinding) {
 	t.Helper()
 
 	var (
-		sessions []*testSession
-		bindings []*l.EventBinding
+		sessions = make([]*testSession, 0, count)
+		bindings = make([]*l.EventBinding, 0, count)
 		updates  = make([]func(), count)
 	)
 
-	for i := 0; i < count; i++ {
+	for i := range count {
 		content := l.Box(0)
 
 		c := l.CM("div", content)
@@ -429,15 +429,11 @@ func TestPageLoop_SessionsRenderingEachOther(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for i := range sessions {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
-			for j := 0; j < 400; j++ {
+		wg.Go(func() {
+			for range 400 {
 				sessions[i].event(bindings[i], "")
 			}
-		}()
+		})
 	}
 
 	wg.Wait()
@@ -451,7 +447,7 @@ func TestPageLoop_SlowBrowserDoesNotBlockOtherSessions(t *testing.T) {
 	// It could be waiting for one more message
 	time.Sleep(5 * time.Millisecond)
 
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		start := sessions[1].diffs.Load()
 		sessions[1].event(bindings[1], "")
 		eventually(t, "other session to render", func() bool { return sessions[1].diffs.Load() > start })
@@ -491,7 +487,7 @@ func TestPageServer_PanicOnlyEndsThatSession(t *testing.T) {
 		conn.SetReadDeadline(time.Now().Add(5 * time.Second)) //nolint:errcheck
 
 		// Session id, then the first render
-		for i := 0; i < 2; i++ {
+		for range 2 {
 			if _, _, err := conn.ReadMessage(); err != nil {
 				t.Fatal(err)
 			}
@@ -503,7 +499,7 @@ func TestPageServer_PanicOnlyEndsThatSession(t *testing.T) {
 	bad, good := dial(), dial()
 
 	// Keep sending after the panic, that must not stop the session from being cleaned up
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if err := bad.WriteMessage(websocket.TextMessage, []byte(panicEvent)); err != nil && i == 0 {
 			t.Fatal(err)
 		}

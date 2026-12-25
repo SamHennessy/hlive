@@ -7,13 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
-
-	"log/slog"
 )
 
 const EventBindingsCacheDefault = 10 // Default for a small page
@@ -81,7 +80,7 @@ func NewPage(options ...PageOption) *Page {
 	p.components = newPageComponents(p.sessionContext)
 	p.components.number = lastPageNumber.Add(1)
 
-	for i := 0; i < len(options); i++ {
+	for i := range options {
 		options[i](p)
 	}
 
@@ -128,6 +127,7 @@ type websocketMessage struct {
 	ID         string            `json:"i,omitempty"`
 	Data       map[string]string `json:"d,omitempty"`
 	File       *File             `json:"file,omitempty"`
+	Mouse      *Mouse            `json:"mouse,omitempty"`
 	ValueMulti []string          `json:"vm,omitempty"`
 	Selected   bool              `json:"s,omitempty"`
 	Extra      map[string]string `json:"e,omitempty"`
@@ -140,6 +140,8 @@ func (p *Page) SetLogger(logger *slog.Logger) {
 	p.differ.SetLogger(p.logger)
 }
 
+// GetSessionID returns the ID of the page's session, it's empty if the browser hasn't connected. Keep it secret, as it can be
+// used to take over the session.
 func (p *Page) GetSessionID() string {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
@@ -151,7 +153,7 @@ func (p *Page) GetSessionID() string {
 //
 // You don't need to call this when using a PageServer. It's called after the last event handler has finished.
 func (p *Page) Close(ctx context.Context) {
-	for i := 0; i < len(p.hookClose); i++ {
+	for i := 0; i < len(p.hookClose); i++ { //nolint:intrange // A hook can add another one
 		p.cleanUp("close hook", func() { p.hookClose[i](ctx, p) })
 	}
 }
@@ -162,7 +164,7 @@ func (p *Page) cleanUp(what string, f func()) {
 	defer func() {
 		if r := recover(); r != nil {
 			Logger.Error("panic: "+what,
-				"sess", p.GetSessionID(), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+				"sess", sessionLogID(p.GetSessionID()), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
 		}
 	}()
 
@@ -275,7 +277,7 @@ func (p *Page) serveWS(
 
 	ended()
 
-	for i := 0; i < len(p.hookUnmount); i++ {
+	for i := 0; i < len(p.hookUnmount); i++ { //nolint:intrange // A hook can add another one
 		p.cleanUp("unmount hook", func() { p.hookUnmount[i](loop.ctx, p) })
 	}
 
@@ -284,7 +286,8 @@ func (p *Page) serveWS(
 
 // connect gets the browser up to date with the page.
 func (p *Page) connect(ctx context.Context) {
-	p.wsSend(ctx, "s|id|"+p.GetSessionID())
+	// Not wsSend, as that logs the message
+	p.wsSendMessage("s|id|" + p.GetSessionID())
 
 	// Do an initial render
 	if p.DOMBrowser() == nil {
@@ -301,8 +304,7 @@ func (p *Page) connect(ctx context.Context) {
 		p.logger.Error("ServeWS: set IDs", "error", err)
 	}
 
-	// TODO: add tests
-	for i := 0; i < len(p.hookBeforeMount); i++ {
+	for i := 0; i < len(p.hookBeforeMount); i++ { //nolint:intrange // A hook can add another one
 		p.hookBeforeMount[i](ctx, p)
 	}
 
@@ -312,8 +314,7 @@ func (p *Page) connect(ctx context.Context) {
 	// The browser now has everything that was changed by mounting, so it's safe for it to send us events
 	p.wsSend(ctx, "s|ready")
 
-	// TODO: add tests
-	for i := 0; i < len(p.hookMount); i++ {
+	for i := 0; i < len(p.hookMount); i++ { //nolint:intrange // A hook can add another one
 		p.hookMount[i](ctx, p)
 	}
 }
@@ -390,9 +391,9 @@ func (p *Page) renderPageWS(requests []context.Context) []*pageComponent {
 		p.wsSend(ctx, p.diffsToMsg(diffs))
 	}
 
-	for i := 0; i < len(requests); i++ {
-		for j := 0; j < len(p.hookAfterRender); j++ {
-			p.hookAfterRender[j](requests[i], diffs, p.send)
+	for i := range requests {
+		for j := 0; j < len(p.hookAfterRender); j++ { //nolint:intrange // A hook can add another one
+			p.hookAfterRender[j](requests[i], diffs, p.send) //nolint:gosec // The loop checks the index
 		}
 
 		// Only the first request had anything to change
@@ -409,8 +410,11 @@ func (p *Page) renderPageWS(requests []context.Context) []*pageComponent {
 
 func (p *Page) wsSend(ctx context.Context, message string) {
 	p.logger.Log(ctx, LevelTrace, "ws send", "msg", message)
+	p.wsSendMessage(message)
+}
 
-	// Not the context we were passed. The browser needs every change, even if whatever asked for it has been cancelled.
+func (p *Page) wsSendMessage(message string) {
+	// Not the context of whatever asked for this. The browser needs every change, even if that has been cancelled.
 	select {
 	case <-p.sessionContext().Done():
 	case p.send <- MessageWS{Message: []byte(message)}:
@@ -421,12 +425,14 @@ func (p *Page) wsSend(ctx context.Context, message string) {
 func (p *Page) diffsToMsg(diffs []Diff) string {
 	var message strings.Builder
 	// Most are small, so this is close to what's needed for a large number of them
-	message.Grow(len(diffs) * 40)
+	const usualSize = 40
+
+	message.Grow(len(diffs) * usualSize)
 
 	bb := bytes.NewBuffer(nil)
 	var encoded []byte
 
-	for i := 0; i < len(diffs); i++ {
+	for i := range diffs {
 		diff := diffs[i]
 		// Diff
 		message.WriteString("d|")
@@ -441,25 +447,26 @@ func (p *Page) diffsToMsg(diffs []Diff) string {
 
 		var el any
 
-		if diff.Type == DiffDelete && diff.Attribute == nil {
+		switch {
+		case diff.Type == DiffDelete && diff.Attribute == nil:
 			message.WriteString("|")
-		} else if diff.Type == DiffMove {
+		case diff.Type == DiffMove:
 			el = strconv.Itoa(diff.Index)
 			message.WriteString("i|")
-		} else if diff.Text != nil {
+		case diff.Text != nil:
 			// We use node.textContent in the browser which doesn't require us to encode
 			el = HTML(*diff.Text)
 			message.WriteString("t|")
-		} else if diff.HTML != nil {
+		case diff.HTML != nil:
 			el = *diff.HTML
 			message.WriteString("h|")
-		} else if diff.Attribute != nil {
+		case diff.Attribute != nil:
 			message.WriteString("a|")
 
 			if err := p.renderer.Attribute([]Attributer{diff.Attribute}, bb); err != nil {
 				p.logger.Error("diffs to msg: render attribute", "error", err)
 			}
-		} else if diff.Tag != nil {
+		case diff.Tag != nil:
 			el = diff.Tag
 			message.WriteString("h|")
 		}
@@ -483,6 +490,8 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 	shiftKey, _ := strconv.ParseBool(msg.Data["shiftKey"])
 	altKey, _ := strconv.ParseBool(msg.Data["altKey"])
 	ctrlKey, _ := strconv.ParseBool(msg.Data["ctrlKey"])
+	metaKey, _ := strconv.ParseBool(msg.Data["metaKey"])
+	repeat, _ := strconv.ParseBool(msg.Data["repeat"])
 	isInitial, _ := strconv.ParseBool(msg.Data["init"])
 
 	e := Event{
@@ -490,66 +499,71 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 		Values:    msg.ValueMulti,
 		IsInitial: isInitial,
 		Key:       msg.Data["key"],
+		Code:      msg.Data["code"],
+		Repeat:    repeat,
 		KeyCode:   keyCode,
 		CharCode:  charCode,
 		ShiftKey:  shiftKey,
 		AltKey:    altKey,
 		CtrlKey:   ctrlKey,
+		MetaKey:   metaKey,
+		Mouse:     msg.Mouse,
 		File:      msg.File,
 		Selected:  msg.Selected,
 		Extra:     msg.Extra,
 	}
 
 	ids := strings.Split(msg.ID, ",")
-	for i := 0; i < len(ids); i++ {
+	for i := range ids {
 		id := ids[i]
 
 		p.logger.Log(ctx, LevelTrace, "call event handler", "id", id)
 
-		if bindingInterface, ok := p.eventBindings.Load(id); !ok || bindingInterface == nil {
+		value, _ := p.eventBindings.Load(id)
+
+		binding, ok := value.(*EventBinding)
+		if !ok || binding == nil {
 			p.logger.Error("unable to find binding", "id", id)
 
 			continue
-		} else {
-			binding := bindingInterface.(*EventBinding)
-			e.Binding = binding
+		}
 
-			if binding.Handler == nil {
-				p.logger.Error("binding handler nil", "id", id)
+		e.Binding = binding
 
-				p.eventBindings.Delete(id)
+		if binding.Handler == nil {
+			p.logger.Error("binding handler nil", "id", id)
 
-				break
-			}
+			p.eventBindings.Delete(id)
 
-			// Hook
-			for j := 0; j < len(p.hookBeforeEvent); j++ {
-				ctx, e = p.hookBeforeEvent[j](ctx, e)
-			}
+			break
+		}
 
-			warnIfSlow(e.Binding.Handler, func() { e.Binding.Handler(ctx, e) })
+		// Hook
+		for j := 0; j < len(p.hookBeforeEvent); j++ { //nolint:intrange // A hook can add another one
+			ctx, e = p.hookBeforeEvent[j](ctx, e)
+		}
 
-			// Hook
-			for j := 0; j < len(p.hookAfterEvent); j++ {
-				ctx, e = p.hookAfterEvent[j](ctx, e)
-			}
+		warnIfSlow(e.Binding.Handler, func() { e.Binding.Handler(ctx, e) })
 
-			// Once, do this after calling the handler so the developer can change their mind
-			if e.Binding.Once {
-				p.eventBindings.Delete(id)
-				binding.Component.RemoveEventBinding(id)
-			}
+		// Hook
+		for j := 0; j < len(p.hookAfterEvent); j++ { //nolint:intrange // A hook can add another one
+			ctx, e = p.hookAfterEvent[j](ctx, e)
+		}
 
-			// Auto Render?
-			if e.Binding.Component.IsAutoRender() {
-				Render(ctx)
-			}
+		// Once, do this after calling the handler so the developer can change their mind
+		if e.Binding.Once {
+			p.eventBindings.Delete(id)
+			binding.Component.RemoveEventBinding(id)
+		}
+
+		// Auto Render?
+		if e.Binding.Component.IsAutoRender() {
+			Render(ctx)
 		}
 	}
 }
 
 func (p *Page) renderWS(ctx context.Context) ([]Diff, error) {
-	// TODO: replace discard with something useful
 	old := p.DOMBrowser()
 	oldGroup, _ := old.(*NodeGroup)
 
@@ -598,7 +612,6 @@ func (p *Page) renderComponentWS(ctx context.Context, comp Componenter) []*pageC
 		return nil
 	}
 
-	// TODO: replace discard
 	newTreeNode, err := p.pipelineDiff.runNode(ctx, io.Discard, comp, oldTag)
 	if err != nil {
 		p.logger.Error("render component ws: pipeline run node", "id", comp.GetID(), "name", comp.GetName())
@@ -662,7 +675,7 @@ func (p *Page) findComponent(id string, tree any) *Tag {
 	switch v := tree.(type) {
 	case *NodeGroup:
 		g := v.Get()
-		for i := 0; i < len(g); i++ {
+		for i := range g {
 			c := p.findComponent(id, g[i])
 			if c != nil {
 				return c

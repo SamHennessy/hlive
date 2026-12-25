@@ -2,8 +2,8 @@ package hlive
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -19,6 +19,7 @@ type PageSession struct {
 	// Buffered channel of inbound messages.
 	Receive chan MessageWS
 
+	// A secret, it's all that a browser needs to resume the session. Use sessionLogID to log it.
 	id               string
 	connected        bool
 	connectedAt      time.Time
@@ -35,8 +36,6 @@ type PageSession struct {
 
 	// The current connection. There can be another one that we haven't noticed has gone.
 	conn *sessionConn
-	// The browser needs this to resume the session, the ID isn't a secret. Empty if it can't be resumed.
-	resumeToken string
 	// Number of messages received
 	received uint64
 	// Held while passing on a message, so that they stay in order when the connection changes
@@ -64,6 +63,22 @@ type sessionResume struct {
 	received uint64
 }
 
+// closed blocks forever when there isn't a connection.
+func (conn *sessionConn) closed() <-chan struct{} {
+	if conn == nil {
+		return nil
+	}
+
+	return conn.gone
+}
+
+// sessionLogID is enough of a session's ID to find it in the logs, but not to use it.
+func sessionLogID(id string) string {
+	const size = 8
+
+	return id[:min(len(id), size)]
+}
+
 func newSessionConn(ws *websocket.Conn) *sessionConn {
 	return &sessionConn{ws: ws, gone: make(chan struct{})}
 }
@@ -80,7 +95,7 @@ func (sess *PageSession) readPump(conn *sessionConn) {
 		close(conn.gone)
 
 		if err := conn.ws.Close(); err != nil {
-			sess.logger.Debug("ws conn close", "error", err, "sess", sess.id)
+			sess.logger.Debug("ws conn close", "error", err, "sess", sessionLogID(sess.id))
 		}
 	}()
 
@@ -110,7 +125,7 @@ func (sess *PageSession) readPump(conn *sessionConn) {
 		if err != nil {
 			if errors.Is(err, websocket.ErrReadLimit) {
 				// The browser has been told, and disconnected, but it isn't going to be clear why
-				Logger.Warn("browser disconnected: message is larger than PageServer.MaxMessageSize", "sess", sess.id)
+				Logger.Warn("browser disconnected: message is larger than PageServer.MaxMessageSize", "sess", sessionLogID(sess.id))
 			} else if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				sess.logger.Debug("unexpected close error", "error", err)
 			}
@@ -164,11 +179,10 @@ func (sess *PageSession) disconnected(conn *sessionConn) {
 }
 
 // resume moves the session to a new connection. It returns false if that's not possible.
-func (sess *PageSession) resume(conn *sessionConn, token string, browserReceived uint64) bool {
+func (sess *PageSession) resume(conn *sessionConn, browserReceived uint64) bool {
 	sess.muSess.Lock()
 
-	if sess.ended || !sess.started || sess.resumeToken == "" ||
-		subtle.ConstantTimeCompare([]byte(sess.resumeToken), []byte(token)) != 1 {
+	if sess.ended || !sess.started {
 		sess.muSess.Unlock()
 
 		return false
@@ -231,12 +245,12 @@ func (sess *PageSession) end() {
 
 	// There's no PageServer to do this. In a goroutine as it could be slow, and we're used by the garbage collection.
 	if !sess.started && sess.page != nil {
-		go sess.closePage(sess.page, sess.ctxPage)
+		go sess.closePage(sess.ctxPage, sess.page)
 	}
 }
 
 // closePage gives the page a context that isn't cancelled, so that it can be used to save something.
-func (sess *PageSession) closePage(page *Page, ctx context.Context) {
+func (sess *PageSession) closePage(ctx context.Context, page *Page) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -275,10 +289,6 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 	ticker := time.NewTicker(pingPeriod)
 	defer ticker.Stop()
 
-	sess.muSess.RLock()
-	token := sess.resumeToken
-	sess.muSess.RUnlock()
-
 	outbox := pageOutbox{maxSize: outboxMaxSize}
 	// Bytes sent since we last asked if the browser has them
 	unchecked := 0
@@ -290,7 +300,7 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 		}
 
 		if err := writeWebSocket(conn.ws, messageType, data); err != nil {
-			sess.logger.Debug("write pump", "error", err, "sess", sess.id)
+			sess.logger.Debug("write pump", "error", err, "sess", sessionLogID(sess.id))
 			// readPump also does this, but it could be waiting for an event handler to finish
 			sess.disconnected(conn)
 			closeWebSocket(sess.logger, conn.ws, websocket.CloseGoingAway, "write failed")
@@ -316,20 +326,11 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 		write(messageType, message.Message)
 	}
 
-	if token != "" {
-		write(websocket.TextMessage, []byte("r|token|"+token))
-	}
-
 	for {
-		var gone <-chan struct{}
-		if conn != nil {
-			gone = conn.gone
-		}
-
 		select {
 		case <-sess.GetContextInitial().Done():
 			return
-		case <-gone:
+		case <-conn.closed():
 			conn = nil
 		case <-sess.ackedChanged:
 			outbox.received(sess.acked.Load())
@@ -355,7 +356,7 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 
 			write(websocket.TextMessage, []byte("r|ok|"+strconv.FormatUint(next.received, base10)))
 
-			for i := 0; i < len(missed); i++ {
+			for i := range missed {
 				send(missed[i])
 			}
 
@@ -367,14 +368,11 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 				return
 			}
 
-			if token != "" {
-				outbox.add(message)
-			}
-
+			outbox.add(message)
 			send(message)
 
 			unchecked += len(message.Message)
-			if token != "" && unchecked > outboxCheckSize {
+			if unchecked > outboxCheckSize {
 				ping()
 			}
 		}
@@ -383,13 +381,17 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 
 func writeWebSocket(ws *websocket.Conn, messageType int, data []byte) error {
 	if err := ws.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
-		return err
+		return fmt.Errorf("set write deadline: %w", err)
 	}
 
 	// Does nothing if the connection doesn't use compression
 	ws.EnableWriteCompression(len(data) >= compressMinSize)
 
-	return ws.WriteMessage(messageType, data)
+	if err := ws.WriteMessage(messageType, data); err != nil {
+		return fmt.Errorf("write message: %w", err)
+	}
+
+	return nil
 }
 
 func (sess *PageSession) GetPage() *Page {
@@ -405,6 +407,7 @@ func (sess *PageSession) SetPage(page *Page) {
 	sess.muSess.Unlock()
 }
 
+// GetID returns the session's ID. Keep it secret, as it can be used to take over the session.
 func (sess *PageSession) GetID() string {
 	sess.muSess.RLock()
 	defer sess.muSess.RUnlock()

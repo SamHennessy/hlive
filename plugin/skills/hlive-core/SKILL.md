@@ -36,8 +36,8 @@ imported hhtml.
 | `l.C(name, ...elements)` | `*Component` | An **event-aware** tag — anything the user interacts with (button, input). |
 | `l.W(tag, ...elements)` | `*Component` | Wrap an existing `*Tag` as a Component to attach events. |
 | `l.CM(name, ...elements)` | `*ComponentMountable` | A Component with **lifecycle hooks** (Mount/Unmount). Use when the component needs to fetch data when it appears. |
-| `l.G(...nodes)` | `*NodeGroup` | Group sibling nodes without a wrapper element. |
-| `l.E(...elements)` | `*ElementGroup` | Group a mix of nodes + attributes + bindings. |
+| `l.G(...nodes)` | `*NodeGroup` | Group sibling nodes without a wrapper element. Nodes added to it later are rendered too. |
+| `l.E(...elements)` | `*ElementGroup` | Group a mix of nodes + attributes + bindings, or other groups. Useful to return from a helper. |
 
 With hhtml you rarely choose `T` vs `C` by hand — a builder like `Button(...)`
 becomes a Component automatically when it contains an event binding. With the raw
@@ -75,10 +75,35 @@ The `l.Event` struct carries (only the fields relevant to the event type are set
 
 - `Value string` / `Values []string` — input value(s)
 - `Selected bool` — checkbox/radio checked, or select option selected
-- `Key`, `CharCode`, `KeyCode`, `ShiftKey`, `AltKey`, `CtrlKey` — keyboard events
+- `Key`, `Code`, `Repeat`, `CharCode`, `KeyCode` — keyboard events. `Key` is what was
+  typed (`"a"`), `Code` is the physical key (`"KeyA"`)
+- `ShiftKey`, `AltKey`, `CtrlKey`, `MetaKey` — keyboard and mouse events. `MetaKey` is
+  Command on a Mac
+- `Mouse *l.Mouse` — click, pointer, wheel, and drag events, `nil` for the rest. Has
+  `Button` (compare with `l.MouseButtonRight` etc.), `Buttons`, `ClientX`/`ClientY` (in the
+  window), `OffsetX`/`OffsetY` (in the element with the binding), and `PointerType`
 - `File *l.File` — file inputs/uploads
 - `IsInitial bool` — true when a browser re-sent pre-filled field data after a
   page reload (see *Initial sync* below)
+
+Every event is a message to the server, and normally a render. Avoid `pointermove`,
+`mousemove`, `wheel`, and `scroll`, they can happen many times a second. Use CSS, or your
+own JavaScript, for things like dragging.
+
+**Events bubble**, as they do in any page: a click on a button is also a click on
+everything it's inside of. If a parent has a click binding too, both handlers run,
+innermost first.
+
+- `l.StopPropagation()` stops an event from reaching the parents.
+- `l.PreventDefault()` stops what the browser does by itself, like submitting a form.
+
+Put them on the component that **has the binding**, they do nothing without one. They
+apply to all of its bindings, so `PreventDefault` on an input with a `keydown` binding
+stops the user from typing.
+
+```go
+l.C("form", l.PreventDefault(), l.On("submit", save), /* fields */)
+```
 
 ## Reactive state with Box
 
@@ -109,7 +134,8 @@ l.Attrs{"type": "text", "placeholder": "name"}          // plain attributes
 l.Class("btn btn-primary")                              // ordered class list
 l.ClassBool{"active": isActive, "disabled": !ok}        // toggle classes on/off
 l.ClassList{"a", "b", "c"}                              // add a slice of classes
-l.Style{"color": "red", "display": nil}                 // nil removes a rule
+l.Style{"color": "red"}                                 // add or change rules
+l.StyleOff{"display"}                                   // remove rules
 ```
 
 Ordering note: within a single `ClassBool`/`Style` the order is **not** preserved;
@@ -144,8 +170,7 @@ func main() {
 ```
 
 `page.DOM()` is a **method** that returns the document; `.Title()`, `.Head()`,
-`.Body()`, and `.HTML()` are methods on it. (Some older README snippets show
-`page.DOM.Body` as a field — that's stale; always call `page.DOM().Body()`.)
+`.Body()`, and `.HTML()` are methods on it.
 
 ## Rendering model
 
@@ -238,8 +263,80 @@ to it, or it will be there twice. To hide something without unmounting it, use C
 Event bindings are dropped when their component leaves the page, so an event that was
 already on its way from the browser is ignored.
 
+**`Mount` runs in the middle of a render.** Changes to the component's own content, or to
+anything after it on the page, are shown. Something *before* it, like a total above a
+table, has already been rendered, so it stays out of date until the next render. Call
+`l.Render(ctx)` at the end of `Mount` if you change something like that.
+
 `Mount` is the place to load per-session data — including values stashed in
 `ctx` by middleware.
+
+**Page hooks** are for the whole page, and only called for a connected browser:
+`HookBeforeMountAdd` (connected, nothing mounted), `HookMountAdd` (first render sent),
+`HookBeforeEventAdd` (can change the context and event for every handler),
+`HookAfterRenderAdd`, `HookCloseAdd` (components have been unmounted, the context isn't
+cancelled so save things here), and `HookUnmountAdd` (last, the context is cancelled).
+
+## Plugins — using JavaScript from Go
+
+Check `hlivekit` first. To make your own, implement `l.AttributePluginer`: an attribute
+that adds its script to the page the first time it's used.
+
+```go
+type busyAttribute struct {
+    *l.Attribute
+    added bool
+}
+
+func Busy() l.Attributer { return &busyAttribute{Attribute: l.NewAttribute("data-busy", "")} }
+
+// Called when making the HTML
+func (a *busyAttribute) InitializeSSR(page *l.Page) {
+    a.added = true
+    page.DOM().Head().Add(l.T("script", l.HTML(busyJS)))
+}
+
+// Called for a connected browser, the script could already be in the HTML
+func (a *busyAttribute) Initialize(page *l.Page) {
+    if !a.added {
+        page.DOM().Head().Add(l.T("script", l.HTML(busyJS)))
+    }
+}
+```
+
+The script registers functions in HLive's hooks, which are JavaScript `Map`s:
+`hlive.beforeSendEvent.set("busy", (e, msg) => { ...; return msg })`,
+`beforeProcessMessage` (each line from the server, return it), and `afterMessage`. Set
+`msg.e` to an object of strings to get it in `Event.Extra`.
+
+**Preempt pattern:** use `beforeSendEvent` to change the browser before the event is
+sent, so the user doesn't wait for the server. HLive doesn't know about that change, so
+**make the same one in the handler**, or undoing it later sends nothing. See
+`hlivekit/preemptDisableOnClick.go`.
+
+## Debugging
+
+- **Read the server's log first.** `l.LoggerDev` (text, stderr) reports mistakes such as
+  invalid nodes, slow handlers, and shared components. `l.Logger` (JSON, stderr) has
+  panics, and WebSocket connections that were refused.
+- **A page's own log is off by default.** Use `page.SetLogger(logger)`. With a handler at
+  `l.LevelTrace` it has every message sent to the browser, so not in production.
+- **In the browser**, look at the messages of the WebSocket request (`hlive=1`).
+  `d|u|5|>0|t|Q2xp...` is: diff, update (or `c`reate, `d`elete, `m`ove), component `hid`,
+  path of child positions, text (or `h`tml, `a`ttribute), and base64 content. Read that
+  with `hlive.base64Decode("...")` in the console. `hlive.debug = true` shows HLive's own
+  messages there.
+- **"Reconnecting…" soon after the page loads** means the browser can't connect. Look for
+  "websocket refused" in the log. "request origin not allowed": the page is on a different
+  host than the `Host` header says, most likely because of a proxy. Have it pass on the
+  original `Host`, or list the real address in `PageServer.Upgrader.CheckOrigin`. Never
+  return `true` for everything, this check is what stops other sites from opening the page
+  as the user (CSRF). "'upgrade' token not found": the proxy doesn't pass on WebSockets.
+- **`sess` in the logs** is the first 8 characters of the session's ID. All of the ID is a
+  secret, it's what the browser uses to resume the session. Don't log or show
+  `page.GetSessionID()`.
+- **"child not found"** means the browser's DOM isn't what HLive expects: invalid HTML, or
+  something else changed it.
 
 ## Gotchas (read before debugging weird diffs)
 
@@ -316,9 +413,39 @@ already on its way from the browser is ignored.
   invalid HTML and "fix" some structures (e.g. injecting `<tbody>`, merging
   adjacent text nodes). HLive locates elements by path, so these surprises can
   make updates land in the wrong place. Keep markup valid and well-formed.
+- **Setting a field to the value it already has does nothing.** What the user typed or
+  picked isn't in the server's copy of the page, so there's no change to send. Use
+  `hlivekit.ResetField()` to clear or reset a field.
+- **POST data isn't there when the browser connects.** The response to a POST is replaced
+  by the page made for the WebSocket, which is a GET, so an error shown using the form
+  data disappears. Handle forms with an event handler. If you need a POST, to set a
+  cookie for example, redirect afterwards and put an error code in the URL.
+- **To use the request, make the `PageServer` in your handler.** The page function runs for
+  both requests, and the URL, headers, and cookies can be read in both. Share one
+  `PageSessionStore`, or a dropped connection can't be resumed:
+
+  ```go
+  sessions := l.NewPageSessionStore() // outside the handler
+
+  http.HandleFunc("/products/{id}", func(w http.ResponseWriter, r *http.Request) {
+      id := r.PathValue("id")
+      l.NewPageServerWithSessionStore(func() *l.Page { return product(id) }, sessions).ServeHTTP(w, r)
+  })
+  ```
+
+  Copy what you need out of the request, don't use it in event handlers. It isn't updated:
+  a resumed session keeps the values it started with.
+- **The response can only be changed on the first request.** Set cookies, headers, and the
+  status in your handler, before `ServeHTTP`. On the WebSocket request (`hlive` is in the
+  query) cookies and headers are dropped, and calling `WriteHeader` stops the browser from
+  connecting. Don't use `Compress` for a response you've called `WriteHeader` on, the
+  browser won't know it's compressed. An event handler has no response: to set a cookie,
+  redirect to a normal handler that does it.
 - **Initial sync.** Some browsers (e.g. Firefox) keep form field values across a
-  reload. HLive resends that data; an input needs an event binding to receive it,
-  and you can detect it with `e.IsInitial`.
+  reload, or the user types before the browser has connected. HLive sends that data once
+  it's connected. An input needs a binding for `input`, `change`, or a key event to
+  receive it, and you can detect it with `e.IsInitial`. A `select`, a range with no
+  value set, and a `textarea` with text are always sent, even if they haven't changed.
 
 ## Worked example (interactive counter)
 

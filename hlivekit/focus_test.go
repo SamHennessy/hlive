@@ -20,7 +20,7 @@ func TestFocus(t *testing.T) {
 
 		page.DOM().Body().Add(
 			input,
-			l.C("button", l.Attrs{"id": "btn_f"}, l.On("click", func(ctx context.Context, e l.Event) {
+			l.C("button", l.Attrs{"id": "btn_f"}, l.On("click", func(_ context.Context, _ l.Event) {
 				input.Add(hlivekit.Focus())
 			})),
 		)
@@ -31,7 +31,7 @@ func TestFocus(t *testing.T) {
 	h := setup(t, pageFn)
 	defer h.teardown()
 
-	response, err := h.pwpage.EvalOnSelector("#in_f", "(el) => el === document.activeElement", nil)
+	response, err := h.pwpage.Locator("#in_f").Evaluate("(el) => el === document.activeElement", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,13 +47,15 @@ func TestFocus(t *testing.T) {
 
 	done := hlivetest.AckWatcher(t, h.pwpage, "#btn_f")
 
-	if err := h.pwpage.Click("#btn_f"); err != nil {
+	if err := h.pwpage.Locator("#btn_f").Click(); err != nil {
 		t.Fatal(err)
 	}
 
-	<-done
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
 
-	response, err = h.pwpage.EvalOnSelector("#in_f", "(el) => el === document.activeElement", nil)
+	response, err = h.pwpage.Locator("#in_f").Evaluate("(el) => el === document.activeElement", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

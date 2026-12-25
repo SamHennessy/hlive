@@ -2,13 +2,11 @@ package hlive
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
-
-	"log/slog"
-
-	"github.com/rs/xid"
 )
 
 func NewPageSessionStore() *PageSessionStore {
@@ -58,7 +56,7 @@ func (pss *PageSessionStore) NewWithContext(ctx context.Context) (*PageSession, 
 	}
 
 	ps := &PageSession{
-		id:      xid.New().String(),
+		id:      rand.Text(),
 		logger:  slog.New(slog.DiscardHandler),
 		Send:    make(chan MessageWS),
 		Receive: make(chan MessageWS),
@@ -91,7 +89,7 @@ func (pss *PageSessionStore) reserveSlot(ctx context.Context) error {
 
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return ctx.Err() //nolint:wrapcheck // done by NewWithContext
 		case <-slotFreed:
 		}
 	}
@@ -102,10 +100,10 @@ func (pss *PageSessionStore) Get(id string) *PageSession {
 }
 
 func (pss *PageSessionStore) mapGet(id string) *PageSession {
-	if ps, ok := pss.sessions.Load(id); ok {
-		return ps.(*PageSession)
-	}
-	return nil
+	value, _ := pss.sessions.Load(id)
+	ps, _ := value.(*PageSession)
+
+	return ps
 }
 
 func (pss *PageSessionStore) mapDelete(id string) {
@@ -128,10 +126,10 @@ func (pss *PageSessionStore) GarbageCollection() {
 		default:
 			now := time.Now()
 			pss.sessions.Range(func(key, value any) bool {
-				id := key.(string)
-				sess := value.(*PageSession)
+				id, _ := key.(string)
 
-				if sess.IsConnected() {
+				sess, ok := value.(*PageSession)
+				if !ok || sess.IsConnected() {
 					return true
 				}
 
