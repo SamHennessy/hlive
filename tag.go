@@ -3,6 +3,7 @@ package hlive
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -63,7 +64,6 @@ type Tag struct {
 	void        bool
 	attributes  []Attributer
 	nodes       *NodeGroup
-	cssExists   map[string]bool
 	cssOrder    []string
 	styleValues map[string]*LockBox[string]
 	styleOrder  []string
@@ -119,18 +119,11 @@ func (t *Tag) UnmarshalMsgpack(b []byte) error {
 
 	t.nodes, _ = values[3].(*NodeGroup)
 
-	if t.cssExists == nil {
-		t.cssExists = map[string]bool{}
-	}
-
 	if t.styleValues == nil {
 		t.styleValues = map[string]*LockBox[string]{}
 	}
 
 	t.cssOrder = anyToStrings(values[4])
-	for i := range t.cssOrder {
-		t.cssExists[t.cssOrder[i]] = true
-	}
 
 	styles := anyToStrings(values[5])
 	t.styleOrder = anyToStrings(values[6])
@@ -392,13 +385,10 @@ func addNodes[T any](group *NodeGroup, nodes []T) {
 
 // addClasses turns each class in the list on or off.
 func addClasses(t *Tag, list string, enable bool) {
-	classes := strings.Split(list, " ")
-	for i := range classes {
-		if classes[i] == "" {
-			continue
+	for class := range strings.SplitSeq(list, " ") {
+		if class != "" {
+			setClass(t, class, enable)
 		}
-
-		addCSS(t, ClassBool{classes[i]: enable})
 	}
 }
 
@@ -449,11 +439,11 @@ func addElementToTag(t *Tag, v any) {
 		addClasses(t, string(v), false)
 	case ClassList:
 		for i := range v {
-			addCSS(t, ClassBool{v[i]: true})
+			setClass(t, v[i], true)
 		}
 	case ClassListOff:
 		for i := range v {
-			addCSS(t, ClassBool{v[i]: false})
+			setClass(t, v[i], false)
 		}
 	case ClassBool:
 		addCSS(t, v)
@@ -515,33 +505,21 @@ func removeStyle(t *Tag, offList StyleOff) {
 	t.styleOrder = newOrder
 }
 
-// This does allow duplicates in the same hlive.ClassBool element.
 func addCSS(t *Tag, v ClassBool) {
-	if t.cssExists == nil {
-		t.cssExists = map[string]bool{}
-	}
-
-	// Update the map
 	for class, enable := range v {
-		if enable {
-			if !t.cssExists[class] {
-				t.cssExists[class] = true
-				t.cssOrder = append(t.cssOrder, class)
-			}
-		} else {
-			delete(t.cssExists, class)
-		}
+		setClass(t, class, enable)
 	}
+}
 
-	// Update the order
-	// Loop over order and remove all that no longer exists
-	var newOrder []string
+// setClass turns a class on or off. A tag only has a few, so looking through them is faster than a map, and a map for every
+// tag with a class is a lot of memory.
+func setClass(t *Tag, class string, enable bool) {
+	i := slices.Index(t.cssOrder, class)
 
-	for i := range t.cssOrder {
-		if t.cssExists[t.cssOrder[i]] {
-			newOrder = append(newOrder, t.cssOrder[i])
-		}
+	switch {
+	case enable && i < 0:
+		t.cssOrder = append(t.cssOrder, class)
+	case !enable && i >= 0:
+		t.cssOrder = slices.Delete(t.cssOrder, i, i+1)
 	}
-
-	t.cssOrder = newOrder
 }

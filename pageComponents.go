@@ -234,6 +234,15 @@ func (pc *pageComponents) mountContext(ctx context.Context) (context.Context, co
 	}
 }
 
+// currentBindings returns what setBindings was last given, and false if that was for a different cache. The list is never
+// changed, only replaced.
+func (pc *pageComponents) currentBindings(item *pageComponent, cache *sync.Map) ([]*EventBinding, bool) {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+
+	return item.bindings, item.bindingCache == cache
+}
+
 // setBindings updates the cache that's used to find the event handlers.
 func (pc *pageComponents) setBindings(item *pageComponent, cache *sync.Map, bindings []*EventBinding) {
 	pc.mu.Lock()

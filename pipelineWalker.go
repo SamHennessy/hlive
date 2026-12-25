@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 )
 
 // walker makes a copy of a tree, for a single run of a Pipeline.
@@ -27,8 +28,24 @@ type walker struct {
 	stack []any
 }
 
+// A stack is as long as the widest parts of a page, so it's kept for the next run
+var walkerStacks = sync.Pool{New: func() any { return new([]any) }} //nolint:gochecknoglobals // a pool has to be shared
+
+// done must be called when the walker is finished with, it can't be used after that.
+func (wk *walker) done() {
+	stack := wk.stack[:0]
+	clear(stack[:cap(stack)])
+	wk.stack = nil
+
+	walkerStacks.Put(&stack)
+}
+
 func (p *Pipeline) newWalker(ctx context.Context, w io.Writer) *walker {
 	wk := &walker{p: p, ctx: ctx, w: w}
+
+	if stack, ok := walkerStacks.Get().(*[]any); ok {
+		wk.stack = *stack
+	}
 
 	for _, list := range [][]*PipelineProcessor{p.afterTaggerCache, p.afterAttrCache} {
 		for _, processor := range list {

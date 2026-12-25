@@ -265,6 +265,8 @@ func (p *Pipeline) run(ctx context.Context, w io.Writer, nodeGroup, old *NodeGro
 	}
 
 	wk := p.newWalker(ctx, w)
+	defer wk.done()
+
 	newGroup := G()
 	list := nodeGroup.Get()
 
@@ -292,5 +294,8 @@ func (p *Pipeline) run(ctx context.Context, w io.Writer, nodeGroup, old *NodeGro
 
 // Skips some steps. See walker for old, it can be nil.
 func (p *Pipeline) runNode(ctx context.Context, w io.Writer, node, old any) (any, error) {
-	return p.newWalker(ctx, w).node(node, old)
+	wk := p.newWalker(ctx, w)
+	defer wk.done()
+
+	return wk.node(node, old)
 }

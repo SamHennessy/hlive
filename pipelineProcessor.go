@@ -53,6 +53,14 @@ func pipelineProcessorEventBindingCache(cache *sync.Map, components *pageCompone
 	pp.BeforeTagger = func(_ context.Context, _ io.Writer, tag Tagger) (Tagger, error) {
 		if comp, ok := tag.(Componenter); ok && comp.GetID() != "" {
 			item, _ := components.seen(comp)
+
+			// Nearly always, and GetEventBindings makes a copy
+			if c := plainComponent(comp); c != nil {
+				if current, ok := components.currentBindings(item, cache); ok && c.sameBindings(current) {
+					return tag, nil
+				}
+			}
+
 			components.setBindings(item, cache, comp.GetEventBindings())
 		}
 

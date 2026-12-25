@@ -517,9 +517,8 @@ hlive.findRoot = (id) => {
     return el;
 }
 
-hlive.findDiffTarget = (diff) => {
-    const parts = diff.split("|");
-
+// Takes the parts of a diff message, see hlive.splitMsg
+hlive.findDiffTarget = (parts) => {
     let target = document;
     if (parts[hlive.diffParts.Root] !== "doc") {
         target = hlive.findRoot(parts[hlive.diffParts.Root]);
@@ -556,7 +555,7 @@ hlive.findDiffTarget = (diff) => {
         }
 
         if (path[j] >= target.childNodes.length) {
-            hlive.log("child not found at section : " + j + " : for: " + diff);
+            hlive.log("child not found at section : " + j + " : for: " + parts.join("|"));
 
             target = null;
             break;
@@ -666,7 +665,7 @@ hlive.processMsg = (evt) => {
                 continue;
             }
 
-            const target = hlive.findDiffTarget(messages[i]);
+            const target = hlive.findDiffTarget(parts);
 
             if (target === null) {
                 return;

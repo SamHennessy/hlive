@@ -348,20 +348,27 @@ func (p *Page) replaceBrowserPage(ctx context.Context, tree *NodeGroup) {
 
 	LoggerDev.Warn("the page has changed since the browser loaded it, sending all of it again")
 
-	bb := bytes.NewBuffer(nil)
-	if err := p.renderer.HTML(bb, tree); err != nil {
+	hw := newHTMLWriter()
+	defer hw.done()
+
+	if err := hw.node(tree); err != nil {
 		p.logger.Error("replace browser page: render", "error", err)
 
 		return
 	}
 
-	doc := bytes.Replace(bb.Bytes(), []byte(PageHashAttrTmpl), []byte(hhash), 1)
+	before, after, _ := bytes.Cut(hw.b, []byte(PageHashAttrTmpl))
 
 	var message strings.Builder
 
-	message.Grow(len(doc) + len("s|page|"))
+	message.Grow(len(hw.b) + len("s|page|"))
 	message.WriteString("s|page|")
-	writeMsgContent(&message, doc)
+	writeMsgContent(&message, before)
+
+	if len(before) != len(hw.b) {
+		message.WriteString(hhash)
+		writeMsgContent(&message, after)
+	}
 
 	p.wsSend(ctx, message.String())
 }
@@ -435,7 +442,8 @@ func (p *Page) diffsToMsg(diffs []Diff) string {
 
 	message.Grow(len(diffs) * usualSize)
 
-	bb := bytes.NewBuffer(nil)
+	hw := newHTMLWriter()
+	defer hw.done()
 
 	for i := range diffs {
 		diff := diffs[i]
@@ -448,7 +456,7 @@ func (p *Page) diffsToMsg(diffs []Diff) string {
 		message.WriteString(diff.Path)
 		message.WriteByte('|')
 
-		bb.Reset()
+		hw.b = hw.b[:0]
 
 		var el any
 
@@ -468,19 +476,17 @@ func (p *Page) diffsToMsg(diffs []Diff) string {
 		case diff.Attribute != nil:
 			message.WriteString("a|")
 
-			if err := p.renderer.Attribute([]Attributer{diff.Attribute}, bb); err != nil {
-				p.logger.Error("diffs to msg: render attribute", "error", err)
-			}
+			hw.attr(diff.Attribute)
 		case diff.Tag != nil:
 			el = diff.Tag
 			message.WriteString("h|")
 		}
 
-		if err := p.renderer.HTML(bb, el); err != nil {
+		if err := hw.node(el); err != nil {
 			p.logger.Error("diffs to msg: render children", "error", err)
 		}
 
-		writeMsgContent(&message, bb.Bytes())
+		writeMsgContent(&message, hw.b)
 
 		message.WriteString("\n")
 	}
