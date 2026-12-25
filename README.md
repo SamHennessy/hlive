@@ -35,56 +35,7 @@ go test ./...
 
 ## TODO (out of date)
 
-## v0.2.0
-
-- Race conditions in examples
-- Update docs based on API changes
-- Add SSR example
-
-### API Change
-
-- Add missing data from browser events, like:
-  - https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent
-  - https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent
-  - https://developer.mozilla.org/en-US/docs/Web/API/Touch_events
-  - https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent
-
-### Bugs
-
-- Need to reflect in the browser virtual DOM that a select option has become selected when a user selects it
-  - So that we can reset the selection (e.g. move dropdowns)
-- Can read a POST but can't pass POST data to a render (display errors)
-  - Makes Auth logins an issue
-  - Workaround it to go a redirect with an url param
-- Preempt disable on click prevents form submit in Chrome
-
 ### Internal improvements
-
-#### Groups
-
-- Add the Grouper interface
-  - func GetGroup() []interface{}
-  - Add the NoneNodeElementsGroup
-
-#### Page Pipeline
-
-- HTTP request w, r
-
-#### Performance
-
-- Use binary for websocket
-  - Skips UTF8 processing
-  - Is this worth the trouble?
-- Alternative WebSocket lib?
-  - https://github.com/nhooyr/websocket
-- Add special logic for class tags
-  - Add, remove classes
-- Add special logic for style tags
-  - Only update property value if needed
-
-- Batch message sends and receives in the javascript (https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide)
-
-- Move file upload out of Page.js
 
 #### Other
 
@@ -102,18 +53,6 @@ go test ./...
     - E.g.:
       - d|d|doc|1>1>0>0>1>2||
       - d|d|doc|1>1>0>0>1>3||
-- `Page.Close`
-
-- How well does [Alpine.JS](https://alpinejs.dev/) work with HLive
-  - https://dockyard.com/blogs/optimizing-user-experience-with-liveview
-
-#### Performance
-
-- Need a way to test performance improvement ideas
-- Why are large tables of data slow to page?
-  - It's faster to delete all the rows first
-  - Can we add a way for a component like List to inform tree copy not to bother doing a diff and just do a full HTML replacement
-  - If we check for `hid` and they are different, then do an HTML replace
 
 ### Docs
 
