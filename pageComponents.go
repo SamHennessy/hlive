@@ -47,18 +47,31 @@ func (pc *pageComponents) startRender() {
 	pc.mu.Unlock()
 }
 
-// seen records that a component is in the current render. It returns true if it wasn't on the page before.
-func (pc *pageComponents) seen(comp UniqueTagger) (*pageComponent, bool) {
-	id := comp.GetID()
-
+// setID gives a component an ID, if it doesn't have one.
+func (pc *pageComponents) setID(comp UniqueTagger) string {
 	pc.mu.Lock()
 	defer pc.mu.Unlock()
 
+	return pc.setIDLocked(comp)
+}
+
+func (pc *pageComponents) setIDLocked(comp UniqueTagger) string {
+	id := comp.GetID()
 	if id == "" {
 		pc.lastID++
 		id = strconv.FormatUint(pc.lastID, base10)
 		comp.SetID(id)
 	}
+
+	return id
+}
+
+// seen records that a component is in the current render. It returns true if it wasn't on the page before.
+func (pc *pageComponents) seen(comp UniqueTagger) (*pageComponent, bool) {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+
+	id := pc.setIDLocked(comp)
 
 	item, exists := pc.list[id]
 	if !exists {

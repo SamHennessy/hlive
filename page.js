@@ -13,6 +13,8 @@ let hlive = {
     },
     conn: null,
     initSyncDone: false,
+    // The page is up to date, and the server is ready for events
+    ready: false,
     sessID: 1,
 
     // Needed to resume our session on a new connection
@@ -389,6 +391,11 @@ hlive.loadFields = () => {
 }
 
 hlive.postMessage = () => {
+    // The HTML has event bindings in it, but values could be about to change
+    if (!hlive.ready) {
+        return;
+    }
+
     hlive.setEventHandlers();
 
     // Before the sync, so that the server gets them
@@ -707,6 +714,8 @@ hlive.processMsg = (evt) => {
                 hlive.sessID = parts[2];
             } else if (parts.length === 3 && parts[1] === "page") {
                 hlive.replacePage(hlive.base64Decode(parts[2]));
+            } else if (parts[1] === "ready") {
+                hlive.ready = true;
             }
         }
     }

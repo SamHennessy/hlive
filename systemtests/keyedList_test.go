@@ -173,7 +173,7 @@ func TestKeyedList_KeepsBrowserState(t *testing.T) {
 			})
 			defer h.teardown()
 
-			if _, err := h.pwpage.WaitForFunction(`hlive.conn && hlive.conn.readyState === 1 && !!document.querySelector("#list > [hid]")`, nil); err != nil {
+			if _, err := h.pwpage.WaitForFunction(`hlive.ready`, nil); err != nil {
 				t.Fatal(err)
 			}
 

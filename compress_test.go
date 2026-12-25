@@ -25,6 +25,15 @@ func newCompressServer(t *testing.T, compress bool) *httptest.Server {
 			page.DOM().Body().Add(l.C("p", "héllo", l.On("click", func(context.Context, l.Event) {})))
 		}
 
+		// Sent as a message when the browser connects
+		list := l.CM("div")
+		list.SetMount(func(context.Context) {
+			for range 500 {
+				list.Add(l.T("p", "héllo"))
+			}
+		})
+		page.DOM().Body().Add(list)
+
 		return page
 	})
 	ps.Compress = compress
