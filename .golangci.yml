@@ -31,17 +31,11 @@ linters:
     - depguard
     # Deprecated
     - gomodguard
-    # Added after v1.46, we don't want new linters unexpectedly. Remove from here to start using one.
-    - copyloopvar
+    # Each event hook is given the context from the one before it, that's what this finds
     - fatcontext
+    # Style that this code does not follow
     - funcorder
-    - godoclint
-    - inamedparam
-    - intrange
-    - modernize
-    - musttag
     - noinlineerr
-    - perfsprint
   exclusions:
     generated: lax
     presets:

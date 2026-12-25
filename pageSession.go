@@ -360,7 +360,7 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 
 			write(websocket.TextMessage, []byte("r|ok|"+strconv.FormatUint(next.received, base10)))
 
-			for i := 0; i < len(missed); i++ {
+			for i := range missed {
 				send(missed[i])
 			}
 

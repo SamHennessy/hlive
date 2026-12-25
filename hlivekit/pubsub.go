@@ -22,17 +22,17 @@ type QueueSubscriber interface {
 
 type PubSubMounter interface {
 	GetID() string
-	PubSubMount(context.Context, *PubSub)
+	PubSubMount(ctx context.Context, pubSub *PubSub)
 }
 
 type PubSubAfterMounter interface {
 	PubSubMounter
-	AfterPubSubMount(context.Context, *PubSub)
+	AfterPubSubMount(ctx context.Context, pubSub *PubSub)
 }
 
 type PubSubSSRMounter interface {
 	GetID() string
-	PubSubSSRMount(context.Context, *PubSub)
+	PubSubSSRMount(ctx context.Context, pubSub *PubSub)
 }
 
 type PubSub struct {
@@ -64,7 +64,7 @@ func (ps *PubSub) Subscribe(sub QueueSubscriber, topics ...string) {
 		ps.mu.Lock()
 		defer ps.mu.Unlock()
 
-		for i := 0; i < len(topics); i++ {
+		for i := range topics {
 			ps.subscribers[topics[i]] = append(ps.subscribers[topics[i]], sub)
 		}
 	}()
@@ -86,7 +86,7 @@ func (ps *PubSub) SubscribeWait(sub QueueSubscriber, topics ...string) {
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
 
-	for i := 0; i < len(topics); i++ {
+	for i := range topics {
 		ps.subscribers[topics[i]] = append(ps.subscribers[topics[i]], sub)
 	}
 }
@@ -121,10 +121,10 @@ func (ps *PubSub) UnsubscribeWait(sub QueueSubscriber, topics ...string) {
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
 
-	for i := 0; i < len(topics); i++ {
+	for i := range topics {
 		var newList []QueueSubscriber
 
-		for j := 0; j < len(ps.subscribers[topics[i]]); j++ {
+		for j := range ps.subscribers[topics[i]] {
 			if isSameSubscriber(ps.subscribers[topics[i]][j], sub) {
 				continue
 			}
@@ -151,10 +151,10 @@ func (ps *PubSub) Unsubscribe(sub QueueSubscriber, topics ...string) {
 		ps.mu.Lock()
 		defer ps.mu.Unlock()
 
-		for i := 0; i < len(topics); i++ {
+		for i := range topics {
 			var newList []QueueSubscriber
 
-			for j := 0; j < len(ps.subscribers[topics[i]]); j++ {
+			for j := range ps.subscribers[topics[i]] {
 				if isSameSubscriber(ps.subscribers[topics[i]][j], sub) {
 					continue
 				}
@@ -187,7 +187,7 @@ func (ps *PubSub) Publish(topic string, value any) {
 	defer ps.mu.RUnlock()
 
 	item := QueueMessage{topic, value}
-	for i := 0; i < len(ps.subscribers[topic]); i++ {
+	for i := range ps.subscribers[topic] {
 		ps.subscribers[topic][i].OnMessage(item)
 	}
 }
@@ -256,7 +256,7 @@ func (a *PubSubAttribute) PipelineProcessorPubSub() *hlive.PipelineProcessor {
 
 		// People will want to be able to publish and render
 		go func() {
-			for i := 0; i < len(queue); i++ {
+			for i := range queue {
 				queue[i].AfterPubSubMount(ctx, a.pubSub)
 			}
 		}()

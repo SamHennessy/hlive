@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -304,9 +305,9 @@ func TestLifecycle_BindingsAreNotKept(t *testing.T) {
 	page.HookMountAdd(func(c context.Context, _ *l.Page) { ctx = c })
 	connect(t, page)
 
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		do(t, ctx, func(context.Context) {
-			box.Set(l.G(l.C("button", fmt.Sprint(i), l.On("click", func(context.Context, l.Event) {}))))
+			box.Set(l.G(l.C("button", strconv.Itoa(i), l.On("click", func(context.Context, l.Event) {}))))
 		})
 	}
 
@@ -359,7 +360,7 @@ func TestLifecycle_RendersWhileRemoving(t *testing.T) {
 	box := l.Box(l.G())
 	_, ctx := mountedPage(t, box)
 
-	for i := 0; i < 200; i++ {
+	for range 200 {
 		l.Do(ctx, func(ctx context.Context) {
 			tick := l.Box(0)
 			c := l.CM("div", tick)
@@ -417,18 +418,14 @@ func TestLifecycle_NeverMountedTwice(t *testing.T) {
 		var wg sync.WaitGroup
 
 		for range 4 {
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-
+			wg.Go(func() {
 				for range 100 {
 					box.Set(l.G(c))
 					l.Render(ctx)
 					box.Set(l.G())
 					l.Render(ctx)
 				}
-			}()
+			})
 		}
 
 		wg.Wait()

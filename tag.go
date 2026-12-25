@@ -8,7 +8,7 @@ import (
 	"github.com/vmihailenco/msgpack/v5"
 )
 
-// TODO: add tests
+// GetTagger is for a value that isn't a Tagger but can give you one.
 type GetTagger interface {
 	GetTagger() Tagger
 }
@@ -72,7 +72,7 @@ func (t *Tag) MarshalMsgpack() ([]byte, error) {
 	defer t.mu.RUnlock()
 
 	attrs := make([]*Attribute, len(t.attributes))
-	for i := 0; i < len(t.attributes); i++ {
+	for i := range t.attributes {
 		attrs[i], _ = t.attributes[i].(*Attribute)
 	}
 
@@ -136,7 +136,7 @@ func (t *Tag) UnmarshalMsgpack(b []byte) error {
 		t.styleOrder, _ = values[7].([]string)
 
 		if len(styles) == len(t.styleOrder) {
-			for i := 0; i < len(styles); i++ {
+			for i := range styles {
 				t.styleValues[t.styleOrder[i]] = NewLockBox(styles[i])
 			}
 		}
@@ -228,18 +228,26 @@ func (t *Tag) GetAttributes() []Attributer {
 	}
 
 	if len(t.styleOrder) != 0 {
-		value := ""
+		// Enough for most, "background-color:white;" for example
+		const sizeGuess = 24
 
-		for i := 0; i < len(t.styleOrder); i++ {
+		var value strings.Builder
+
+		value.Grow(len(t.styleOrder) * sizeGuess)
+
+		for i := range t.styleOrder {
 			name := t.styleOrder[i]
 			if t.styleValues[name] == nil {
 				continue
 			}
 
-			value += name + ":" + t.styleValues[name].Get() + ";"
+			value.WriteString(name)
+			value.WriteByte(':')
+			value.WriteString(t.styleValues[name].Get())
+			value.WriteByte(';')
 		}
 
-		attrs = append(attrs, NewAttribute("style", value))
+		attrs = append(attrs, NewAttribute("style", value.String()))
 	}
 
 	return attrs
@@ -251,7 +259,7 @@ func (t *Tag) GetAttributes() []Attributer {
 // it's returned.
 func (t *Tag) GetAttribute(name string) Attributer {
 	attrs := t.GetAttributes()
-	for i := 0; i < len(attrs); i++ {
+	for i := range attrs {
 		if attrs[i].GetName() == name {
 			return attrs[i]
 		}
@@ -306,7 +314,7 @@ func (t *Tag) AddAttributes(attrs ...any) {
 
 func (t *Tag) addAttributes(attrs ...any) {
 	newAttributes := anyToAttributes(attrs...)
-	for i := 0; i < len(newAttributes); i++ {
+	for i := range newAttributes {
 		hit := false
 		// Replace existing attribute?
 		for j := 0; j < len(t.attributes); j++ {
@@ -337,11 +345,11 @@ func (t *Tag) RemoveAttributes(names ...string) {
 func (t *Tag) removeAttributes(names ...string) {
 	var newAttrs []Attributer
 
-	for j := 0; j < len(t.attributes); j++ {
+	for j := range t.attributes {
 		attr := t.attributes[j]
 		hit := false
 
-		for i := 0; i < len(names); i++ {
+		for i := range names {
 			if strings.ToLower(names[i]) == attr.GetName() {
 				hit = true
 
@@ -361,7 +369,7 @@ func addNodes[T any](group *NodeGroup, nodes []T) {
 	group.mu.Lock()
 	defer group.mu.Unlock()
 
-	for i := 0; i < len(nodes); i++ {
+	for i := range nodes {
 		group.group = append(group.group, nodes[i])
 	}
 }
@@ -369,7 +377,7 @@ func addNodes[T any](group *NodeGroup, nodes []T) {
 // addClasses turns each class in the list on or off.
 func addClasses(t *Tag, list string, enable bool) {
 	classes := strings.Split(list, " ")
-	for i := 0; i < len(classes); i++ {
+	for i := range classes {
 		if classes[i] == "" {
 			continue
 		}
@@ -391,7 +399,7 @@ func addElementToTag(t *Tag, v any) {
 		return
 	// Groups
 	case []any:
-		for i := 0; i < len(v); i++ {
+		for i := range v {
 			addElementToTag(t, v[i])
 		}
 	case []*Component:
@@ -407,7 +415,7 @@ func addElementToTag(t *Tag, v any) {
 	case *NodeGroup:
 		t.nodes.Add(v)
 	case *ElementGroup:
-		for i := 0; i < len(v.group); i++ {
+		for i := range v.group {
 			addElementToTag(t, v.group[i])
 		}
 	// Attributes
@@ -423,11 +431,11 @@ func addElementToTag(t *Tag, v any) {
 	case ClassOff:
 		addClasses(t, string(v), false)
 	case ClassList:
-		for i := 0; i < len(v); i++ {
+		for i := range v {
 			addCSS(t, ClassBool{v[i]: true})
 		}
 	case ClassListOff:
-		for i := 0; i < len(v); i++ {
+		for i := range v {
 			addCSS(t, ClassBool{v[i]: false})
 		}
 	case ClassBool:
@@ -476,12 +484,12 @@ func addStyleLockBox(t *Tag, styleMap StyleLockBox) {
 }
 
 func removeStyle(t *Tag, offList StyleOff) {
-	for i := 0; i < len(offList); i++ {
+	for i := range offList {
 		delete(t.styleValues, offList[i])
 	}
 
 	var newOrder []string
-	for i := 0; i < len(t.styleOrder); i++ {
+	for i := range t.styleOrder {
 		if _, exist := t.styleValues[t.styleOrder[i]]; exist {
 			newOrder = append(newOrder, t.styleOrder[i])
 		}
@@ -512,7 +520,7 @@ func addCSS(t *Tag, v ClassBool) {
 	// Loop over order and remove all that no longer exists
 	var newOrder []string
 
-	for i := 0; i < len(t.cssOrder); i++ {
+	for i := range t.cssOrder {
 		if t.cssExists[t.cssOrder[i]] {
 			newOrder = append(newOrder, t.cssOrder[i])
 		}

@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -203,7 +204,7 @@ func TestReconnect_Resumes(t *testing.T) {
 	for i := 2; i < 6; i++ {
 		n.drop()
 		hlivetest.Click(t, page, "#add")
-		waitForJS(t, page, hasText("#count", fmt.Sprint(i)))
+		waitForJS(t, page, hasText("#count", strconv.Itoa(i)))
 	}
 
 	if eval(t, page, `window.sameLoad === true`) != true {
@@ -226,11 +227,7 @@ func TestReconnect_NothingLost(t *testing.T) {
 
 	var wg sync.WaitGroup
 
-	wg.Add(1)
-
-	go func() {
-		defer wg.Done()
-
+	wg.Go(func() {
 		for {
 			select {
 			case <-stop:
@@ -239,7 +236,7 @@ func TestReconnect_NothingLost(t *testing.T) {
 				n.drop()
 			}
 		}
-	}()
+	})
 
 	const clicks = 300
 
@@ -252,9 +249,9 @@ func TestReconnect_NothingLost(t *testing.T) {
 	close(stop)
 	wg.Wait()
 
-	waitForJS(t, page, hasText("#count", fmt.Sprint(clicks)))
+	waitForJS(t, page, hasText("#count", strconv.Itoa(clicks)))
 	time.Sleep(200 * time.Millisecond)
-	hlivetest.Diff(t, fmt.Sprint(clicks), hlivetest.TextContent(t, page, "#count"))
+	hlivetest.Diff(t, strconv.Itoa(clicks), hlivetest.TextContent(t, page, "#count"))
 }
 
 func TestReconnect_ServerChangesWhileDisconnected(t *testing.T) {
@@ -269,7 +266,7 @@ func TestReconnect_ServerChangesWhileDisconnected(t *testing.T) {
 
 	n.setDown(true)
 
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		add.Load().(func())()
 		time.Sleep(time.Millisecond)
 	}
@@ -299,7 +296,7 @@ func TestReconnect_TakesOverFromOldConnection(t *testing.T) {
 
 	n.frozen.Store(true)
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		add.Load().(func())()
 		time.Sleep(5 * time.Millisecond)
 	}
@@ -496,7 +493,7 @@ func TestPageHash_SamePageIsNotReplaced(t *testing.T) {
 		return page
 	}))
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		page := openPage(t, n.URL)
 		// The ID of the session, and that it's ready
 		if got := fmt.Sprint(eval(t, page, `hlive.received`)); strings.TrimSpace(got) != "2" {

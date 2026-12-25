@@ -34,17 +34,17 @@ type Event struct {
 
 type File struct {
 	// File name
-	Name string
+	Name string `json:"name"`
 	// Size of the file in bytes
-	Size int
+	Size int `json:"size"`
 	// Mime type
-	Type string
+	Type string `json:"type"`
 	// The file contents
-	Data []byte
+	Data []byte `json:"data"`
 	// Which file is this in the total file count, 0 index
-	Index int
+	Index int `json:"index"`
 	// How many files are being uploaded in total
-	Total int
+	Total int `json:"total"`
 }
 
 type EventHandler func(ctx context.Context, e Event)

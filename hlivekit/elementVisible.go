@@ -15,7 +15,7 @@ func OnElementVisible(handler l.EventHandler) *l.ElementGroup {
 	return l.E(eb, attr)
 }
 
-// TODO: how we remove the attribute once done?
+// OnElementVisibleOnce is OnElementVisible, but the handler is only called once.
 func OnElementVisibleOnce(handler l.EventHandler) *l.ElementGroup {
 	eb := l.OnOnce(ElementVisibleEvent, handler)
 	attr := &ElementVisibleAttribute{

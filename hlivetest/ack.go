@@ -59,7 +59,8 @@ func ackAfterRender(ctx context.Context, _ []l.Diff, send chan<- l.MessageWS) {
 	send <- l.MessageWS{Message: []byte("ack|" + ackID + "\n")}
 }
 
-// TODO: detect timeout and errors
+// AckWatcher returns a channel that gets a value once the server has acknowledged an event from the selected element.
+// It's an error if that takes too long.
 func AckWatcher(t *testing.T, page playwright.Page, selector string) <-chan error {
 	t.Helper()
 

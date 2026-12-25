@@ -101,19 +101,15 @@ func TestDo_NeverOverlapsAndRenders(t *testing.T) {
 	start := s.diffs.Load()
 
 	var wg sync.WaitGroup
-	for i := 0; i < 4; i++ {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
-			for j := 0; j < count; j++ {
+	for range 4 {
+		wg.Go(func() {
+			for range count {
 				l.Do(ctx, func(context.Context) { add() })
 			}
-		}()
+		})
 	}
 
-	for i := 0; i < count; i++ {
+	for range count {
 		s.event(binding, "")
 	}
 
@@ -164,7 +160,7 @@ func TestDo_OneRenderForABatch(t *testing.T) {
 
 	content := l.Box(0)
 	binding := l.On("click", func(ctx context.Context, _ l.Event) {
-		for i := 0; i < 50; i++ {
+		for range 50 {
 			l.Do(ctx, func(context.Context) { content.Lock(func(v int) int { return v + 1 }) })
 		}
 	})

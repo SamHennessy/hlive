@@ -47,7 +47,7 @@ func TestPubSub_TeardownAddedOncePerMount(t *testing.T) {
 		t.Fatal("no teardown added")
 	}
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		render()
 	}
 

@@ -41,7 +41,7 @@ func NewPipeline(pps ...*PipelineProcessor) *Pipeline {
 func (p *Pipeline) Add(processors ...*PipelineProcessor) {
 	p.processors = append(p.processors, processors...)
 
-	for i := 0; i < len(processors); i++ {
+	for i := range processors {
 		if processors[i].Key != "" {
 			p.processorMap[processors[i].Key] = processors[i]
 		}
@@ -95,7 +95,7 @@ func (p *Pipeline) AddAfter(processorKey string, processors ...*PipelineProcesso
 
 	var hit bool
 
-	for i := 0; i < len(p.processors); i++ {
+	for i := range p.processors {
 		newProcessors = append(newProcessors, p.processors[i])
 
 		if p.processors[i].Key == processorKey {
@@ -118,7 +118,7 @@ func (p *Pipeline) AddBefore(processorKey string, processors ...*PipelineProcess
 
 	var hit bool
 
-	for i := 0; i < len(p.processors); i++ {
+	for i := range p.processors {
 		if p.processors[i].Key == processorKey {
 			hit = true
 			newProcessors = append(newProcessors, processors...)
@@ -268,7 +268,7 @@ func (p *Pipeline) run(ctx context.Context, w io.Writer, nodeGroup, old *NodeGro
 	newGroup := G()
 	list := nodeGroup.Get()
 
-	for i := 0; i < len(list); i++ {
+	for i := range list {
 		var oldNode any
 		if i < len(oldList) {
 			oldNode = oldList[i]

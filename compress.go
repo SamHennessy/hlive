@@ -78,7 +78,7 @@ func (cw *compressWriter) close() {
 
 func acceptsGzip(r *http.Request) bool {
 	for _, value := range r.Header.Values("Accept-Encoding") {
-		for _, encoding := range strings.Split(value, ",") {
+		for encoding := range strings.SplitSeq(value, ",") {
 			name, params, _ := strings.Cut(encoding, ";")
 			if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
 				continue

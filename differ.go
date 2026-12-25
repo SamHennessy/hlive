@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -133,7 +134,7 @@ func (d *Differ) trees(out *[]Diff, selector, path string, oldNode, newNode any)
 		newList := newNG.group
 		indexOffset := 0
 
-		for i := 0; i < len(oldList); i++ {
+		for i := range oldList {
 			var n any
 			if len(newList) > i {
 				n = newList[i]
@@ -198,7 +199,7 @@ func (d *Differ) tags(out *[]Diff, selector, path string, oldTag, newTag Tagger)
 	newAttrs := newTag.GetAttributes()
 
 	// Update existing or create new
-	for i := 0; i < len(newAttrs); i++ {
+	for i := range newAttrs {
 		oldAttr := findAttr(oldAttrs, newAttrs[i].GetName())
 
 		if oldAttr == nil || newAttrs[i].GetValue() != oldAttr.GetValue() {
@@ -217,7 +218,7 @@ func (d *Differ) tags(out *[]Diff, selector, path string, oldTag, newTag Tagger)
 	}
 
 	// Delete old attrs that have been removed
-	for i := 0; i < len(oldAttrs); i++ {
+	for i := range oldAttrs {
 		if findAttr(newAttrs, oldAttrs[i].GetName()) == nil {
 			*out = append(*out, Diff{
 				Root:      selector,
@@ -251,9 +252,9 @@ func (d *Differ) tags(out *[]Diff, selector, path string, oldTag, newTag Tagger)
 
 // findAttr returns the last one with the name, there are only ever a few so this is faster than a map.
 func findAttr(attrs []Attributer, name string) Attributer {
-	for i := len(attrs) - 1; i >= 0; i-- {
-		if attrs[i].GetName() == name {
-			return attrs[i]
+	for _, attr := range slices.Backward(attrs) {
+		if attr.GetName() == name {
+			return attr
 		}
 	}
 
@@ -276,8 +277,9 @@ func diffCreate(compID, path string, el any) []Diff {
 	switch v := el.(type) {
 	case *NodeGroup:
 		g := v.Get()
-		var diffs []Diff
-		for i := 0; i < len(g); i++ {
+		diffs := make([]Diff, 0, len(g))
+
+		for i := range g {
 			diffs = append(diffs, diffCreate(compID, path, g[i])...)
 		}
 

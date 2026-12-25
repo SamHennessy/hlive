@@ -96,7 +96,7 @@ func (c *Component) SetID(id string) {
 		c.renewing = false
 		// Their IDs start with ours. Use copies, as the other page is still using these.
 		bindings := make([]*EventBinding, len(c.bindings))
-		for i := 0; i < len(c.bindings); i++ {
+		for i := range c.bindings {
 			binding := *c.bindings[i]
 			binding.ID = ""
 			bindings[i] = &binding
@@ -126,17 +126,29 @@ func (c *Component) prepareID(owner uint64, renew bool) {
 }
 
 func (c *Component) bindingAttrValue() string {
-	var value string
-	for i := 0; i < len(c.bindings); i++ {
+	// Enough for most, "c12-1|click," for example
+	const sizeGuess = 16
+
+	var value strings.Builder
+
+	value.Grow(len(c.bindings) * sizeGuess)
+
+	for i := range c.bindings {
 		if c.bindings[i].ID == "" {
 			c.bindingID++
 			c.bindings[i].ID = c.id + "-" + strconv.FormatUint(uint64(c.bindingID), 10)
 		}
 
-		value += c.bindings[i].ID + "|" + c.bindings[i].Name + ","
+		if i != 0 {
+			value.WriteByte(',')
+		}
+
+		value.WriteString(c.bindings[i].ID)
+		value.WriteByte('|')
+		value.WriteString(c.bindings[i].Name)
 	}
 
-	return strings.TrimRight(value, ",")
+	return value.String()
 }
 
 // IsAutoRender indicates if this component should trigger "Auto Render"
@@ -153,7 +165,7 @@ func (c *Component) GetEventBinding(id string) *EventBinding {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	for i := 0; i < len(c.bindings); i++ {
+	for i := range c.bindings {
 		if c.bindings[i].ID == id {
 			return c.bindings[i]
 		}
@@ -179,7 +191,7 @@ func (c *Component) RemoveEventBinding(id string) {
 	defer c.mu.Unlock()
 
 	var newList []*EventBinding
-	for i := 0; i < len(c.bindings); i++ {
+	for i := range c.bindings {
 		if c.bindings[i].ID == id {
 			continue
 		}
@@ -204,11 +216,11 @@ func (c *Component) Add(elements ...any) {
 		return
 	}
 
-	for i := 0; i < len(elements); i++ {
+	for i := range elements {
 		switch v := elements[i].(type) {
 		// NoneNodeElements
 		case []any:
-			for j := 0; j < len(v); j++ {
+			for j := range v {
 				c.Add(v[j])
 			}
 		case *NodeGroup:
@@ -217,7 +229,7 @@ func (c *Component) Add(elements ...any) {
 			}
 
 			list := v.Get()
-			for j := 0; j < len(list); j++ {
+			for j := range list {
 				c.Add(list[j])
 			}
 		case *ElementGroup:
@@ -226,7 +238,7 @@ func (c *Component) Add(elements ...any) {
 			}
 
 			list := v.Get()
-			for j := 0; j < len(list); j++ {
+			for j := range list {
 				c.Add(list[j])
 			}
 		case *EventBinding:

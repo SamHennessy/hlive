@@ -134,7 +134,7 @@ func TestKeyedList_Random(t *testing.T) {
 			})
 			defer h.teardown()
 
-			for i := 0; i < 40; i++ {
+			for range 40 {
 				hlivetest.Click(t, h.pwpage, "#btn")
 				<-changed
 

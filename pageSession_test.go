@@ -131,7 +131,7 @@ func TestPageSession_StuckUnmountOnlyAffectsItself(t *testing.T) {
 		return page
 	})
 
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		conn, _ := dialPage(t, server)
 		conn.Close()
 	}
@@ -147,7 +147,7 @@ func TestPageSession_UnmountPanic(t *testing.T) {
 	_, server := newPageServer(t, 10, func() *l.Page {
 		page := l.NewPage()
 
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			c := l.CM("div")
 			c.SetUnmount(func(context.Context) {
 				if i == 2 {

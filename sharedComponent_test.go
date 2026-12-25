@@ -107,9 +107,11 @@ func TestPage_SharedComponentKeepsItsID(t *testing.T) {
 
 	c := l.C("div", l.On("click", func(context.Context, l.Event) {}))
 
-	var ids []string
+	const pages = 4
 
-	for i := 0; i < 4; i++ {
+	ids := make([]string, 0, pages)
+
+	for range pages {
 		page := l.NewPage()
 		page.DOM().Body().Add(c, l.C("p"))
 

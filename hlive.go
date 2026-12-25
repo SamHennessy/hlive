@@ -165,7 +165,7 @@ func (g *NodeGroup) Add(nodes ...any) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	for i := 0; i < len(nodes); i++ {
+	for i := range nodes {
 		if !IsNode(nodes[i]) {
 			LoggerDev.Error("invalid node", "callers", CallerStackStr(), "node", fmt.Sprintf("%#v", nodes[i]))
 
@@ -203,7 +203,7 @@ func (g *NodeGroup) appendTo(list []any) []any {
 }
 
 func (g *NodeGroup) appendLocked(list []any) []any {
-	for i := 0; i < len(g.group); i++ {
+	for i := range g.group {
 		node := g.group[i]
 		if node == nil {
 			continue
@@ -254,7 +254,7 @@ func (g *ElementGroup) Add(elements ...any) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	for i := 0; i < len(elements); i++ {
+	for i := range elements {
 		if !IsElement(elements[i]) {
 			LoggerDev.Error("invalid element", "callers", CallerStackStr(), "element", fmt.Sprintf("%#v", elements[i]))
 
@@ -277,7 +277,7 @@ func (g *ElementGroup) Get() []any {
 
 	var newGroup []any
 
-	for i := 0; i < len(g.group); i++ {
+	for i := range g.group {
 		node := g.group[i]
 		if node == nil {
 			continue

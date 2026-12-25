@@ -54,7 +54,7 @@ func (r *Renderer) HTML(w io.Writer, el any) error {
 		return r.HTML(w, G(v...))
 	case *NodeGroup:
 		g := v.Get()
-		for i := 0; i < len(g); i++ {
+		for i := range g {
 			if err := r.HTML(w, g[i]); err != nil {
 				return err
 			}
@@ -145,7 +145,7 @@ func pointerText[T any](v *T) (string, bool) {
 // Attribute renders an Attribute to it's HTML string representation
 // While it's possible to have HTML attributes without values it simplifies things if we always have a value
 func (r *Renderer) Attribute(attrs []Attributer, w io.Writer) error {
-	for i := 0; i < len(attrs); i++ {
+	for i := range attrs {
 		attr := attrs[i]
 		if attr.IsNoEscapeString() {
 			if _, err := fmt.Fprintf(w, ` %s="%s"`, attr.GetName(), attr.GetValue()); err != nil {

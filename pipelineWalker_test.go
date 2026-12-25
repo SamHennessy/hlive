@@ -2,7 +2,6 @@ package hlive //nolint:testpackage // for things that are private
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"math/rand/v2"
 	"net/http"
@@ -470,7 +469,7 @@ type customComponent struct {
 }
 
 func (c *customComponent) GetNodes() *NodeGroup {
-	return G(c.Component.GetNodes(), fmt.Sprint(len(c.r.tags)))
+	return G(c.Component.GetNodes(), strconv.Itoa(len(c.r.tags)))
 }
 
 func (c *customComponent) GetAttributes() []Attributer {

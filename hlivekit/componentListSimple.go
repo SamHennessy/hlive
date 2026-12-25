@@ -39,7 +39,7 @@ func (list *ComponentListSimple) GetNodes() *l.NodeGroup {
 //
 // You can add Groups, UniqueTagger, EventBinding, or None Node Elements
 func (list *ComponentListSimple) Add(elements ...any) {
-	for i := 0; i < len(elements); i++ {
+	for i := range elements {
 		switch v := elements[i].(type) {
 		case *l.NodeGroup:
 			list.Add(v.Get()...)
@@ -67,10 +67,10 @@ func (list *ComponentListSimple) RemoveItems(items ...l.UniqueTagger) {
 
 	var newList []l.UniqueTagger
 
-	for i := 0; i < len(list.items); i++ {
+	for i := range list.items {
 		hit := false
 
-		for j := 0; j < len(items); j++ {
+		for j := range items {
 			if isSameItem(items[j], list.items[i]) {
 				hit = true
 

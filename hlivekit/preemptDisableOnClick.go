@@ -14,7 +14,7 @@ const (
 //go:embed preemptDisableOnClick.js
 var PreemptDisableOnClickJavaScript []byte
 
-// TODO: Once?
+// PreemptDisableOn disables the element in the browser as soon as the event happens, without waiting for the server.
 func PreemptDisableOn(eb *l.EventBinding) *l.ElementGroup {
 	sourceAttr := &PreemptDisableAttribute{
 		Attribute: l.NewAttribute(PreemptDisableAttributeName, eb.Name),

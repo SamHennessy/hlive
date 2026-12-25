@@ -100,7 +100,7 @@ func (c *ComponentMountable) Teardown() {
 	teardowns := c.teardowns
 	c.mu.RUnlock()
 
-	for i := 0; i < len(teardowns); i++ {
+	for i := range teardowns {
 		teardowns[i]()
 	}
 }

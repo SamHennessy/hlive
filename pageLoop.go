@@ -281,7 +281,7 @@ func (l *pageLoop) renderOnce() {
 		return
 	}
 
-	for i := 0; i < len(comps); i++ {
+	for i := range comps {
 		l.page.unmount(comps[i].ctx, l.page.renderComponentWS(comps[i].ctx, comps[i].comp))
 	}
 }

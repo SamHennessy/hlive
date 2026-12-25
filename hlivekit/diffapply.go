@@ -23,7 +23,7 @@ func OnDiffApply(handler l.EventHandler) *l.ElementGroup {
 	return l.E(eb, attr)
 }
 
-// TODO: how we remove the attribute once done?
+// OnDiffApplyOnce is OnDiffApply, but the handler is only called once.
 func OnDiffApplyOnce(handler l.EventHandler) *l.ElementGroup {
 	eb := l.OnOnce(DiffApplyEvent, handler)
 	attr := &DiffApplyAttribute{

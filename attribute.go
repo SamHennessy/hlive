@@ -163,7 +163,7 @@ func (a *Attribute) SetNoEscapeString(noEscapeString bool) {
 func anyToAttributes(attrs ...any) []Attributer {
 	var newAttrs []Attributer
 
-	for i := 0; i < len(attrs); i++ {
+	for i := range attrs {
 		if attrs[i] == nil {
 			continue
 		}
@@ -178,7 +178,7 @@ func anyToAttributes(attrs ...any) []Attributer {
 		case []Attributer:
 			newAttrs = append(newAttrs, v...)
 		case []*Attribute:
-			for j := 0; j < len(v); j++ {
+			for j := range v {
 				newAttrs = append(newAttrs, v[j])
 			}
 		default:

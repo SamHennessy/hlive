@@ -80,7 +80,7 @@ func NewPage(options ...PageOption) *Page {
 	p.components = newPageComponents(p.sessionContext)
 	p.components.number = lastPageNumber.Add(1)
 
-	for i := 0; i < len(options); i++ {
+	for i := range options {
 		options[i](p)
 	}
 
@@ -150,7 +150,7 @@ func (p *Page) GetSessionID() string {
 //
 // You don't need to call this when using a PageServer. It's called after the last event handler has finished.
 func (p *Page) Close(ctx context.Context) {
-	for i := 0; i < len(p.hookClose); i++ {
+	for i := 0; i < len(p.hookClose); i++ { //nolint:intrange // A hook can add another one
 		p.cleanUp("close hook", func() { p.hookClose[i](ctx, p) })
 	}
 }
@@ -274,7 +274,7 @@ func (p *Page) serveWS(
 
 	ended()
 
-	for i := 0; i < len(p.hookUnmount); i++ {
+	for i := 0; i < len(p.hookUnmount); i++ { //nolint:intrange // A hook can add another one
 		p.cleanUp("unmount hook", func() { p.hookUnmount[i](loop.ctx, p) })
 	}
 
@@ -300,8 +300,7 @@ func (p *Page) connect(ctx context.Context) {
 		p.logger.Error("ServeWS: set IDs", "error", err)
 	}
 
-	// TODO: add tests
-	for i := 0; i < len(p.hookBeforeMount); i++ {
+	for i := 0; i < len(p.hookBeforeMount); i++ { //nolint:intrange // A hook can add another one
 		p.hookBeforeMount[i](ctx, p)
 	}
 
@@ -311,8 +310,7 @@ func (p *Page) connect(ctx context.Context) {
 	// The browser now has everything that was changed by mounting, so it's safe for it to send us events
 	p.wsSend(ctx, "s|ready")
 
-	// TODO: add tests
-	for i := 0; i < len(p.hookMount); i++ {
+	for i := 0; i < len(p.hookMount); i++ { //nolint:intrange // A hook can add another one
 		p.hookMount[i](ctx, p)
 	}
 }
@@ -389,9 +387,9 @@ func (p *Page) renderPageWS(requests []context.Context) []*pageComponent {
 		p.wsSend(ctx, p.diffsToMsg(diffs))
 	}
 
-	for i := 0; i < len(requests); i++ {
-		for j := 0; j < len(p.hookAfterRender); j++ {
-			p.hookAfterRender[j](requests[i], diffs, p.send)
+	for i := range requests {
+		for j := 0; j < len(p.hookAfterRender); j++ { //nolint:intrange // A hook can add another one
+			p.hookAfterRender[j](requests[i], diffs, p.send) //nolint:gosec // The loop checks the index
 		}
 
 		// Only the first request had anything to change
@@ -427,7 +425,7 @@ func (p *Page) diffsToMsg(diffs []Diff) string {
 	bb := bytes.NewBuffer(nil)
 	var encoded []byte
 
-	for i := 0; i < len(diffs); i++ {
+	for i := range diffs {
 		diff := diffs[i]
 		// Diff
 		message.WriteString("d|")
@@ -503,7 +501,7 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 	}
 
 	ids := strings.Split(msg.ID, ",")
-	for i := 0; i < len(ids); i++ {
+	for i := range ids {
 		id := ids[i]
 
 		p.logger.Log(ctx, LevelTrace, "call event handler", "id", id)
@@ -528,14 +526,14 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 		}
 
 		// Hook
-		for j := 0; j < len(p.hookBeforeEvent); j++ {
+		for j := 0; j < len(p.hookBeforeEvent); j++ { //nolint:intrange // A hook can add another one
 			ctx, e = p.hookBeforeEvent[j](ctx, e)
 		}
 
 		warnIfSlow(e.Binding.Handler, func() { e.Binding.Handler(ctx, e) })
 
 		// Hook
-		for j := 0; j < len(p.hookAfterEvent); j++ {
+		for j := 0; j < len(p.hookAfterEvent); j++ { //nolint:intrange // A hook can add another one
 			ctx, e = p.hookAfterEvent[j](ctx, e)
 		}
 
@@ -666,7 +664,7 @@ func (p *Page) findComponent(id string, tree any) *Tag {
 	switch v := tree.(type) {
 	case *NodeGroup:
 		g := v.Get()
-		for i := 0; i < len(g); i++ {
+		for i := range g {
 			c := p.findComponent(id, g[i])
 			if c != nil {
 				return c

@@ -96,7 +96,7 @@ func appendNode(b []byte, node any) []byte {
 	switch v := node.(type) {
 	case *NodeGroup:
 		list := v.Get()
-		for i := 0; i < len(list); i++ {
+		for i := range list {
 			b = appendNode(b, list[i])
 		}
 	case string:
@@ -109,7 +109,7 @@ func appendNode(b []byte, node any) []byte {
 		attrs := slices.Clone(v.GetAttributes())
 		slices.SortFunc(attrs, func(a, b Attributer) int { return strings.Compare(a.GetName(), b.GetName()) })
 
-		for i := 0; i < len(attrs); i++ {
+		for i := range attrs {
 			name, value := attrs[i].GetName(), attrs[i].GetValue()
 
 			switch name {

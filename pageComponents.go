@@ -243,11 +243,11 @@ func (pc *pageComponents) setBindings(item *pageComponent, cache *sync.Map, bind
 		return
 	}
 
-	for i := 0; i < len(bindings); i++ {
+	for i := range bindings {
 		cache.Store(bindings[i].ID, bindings[i])
 	}
 
-	for i := 0; i < len(item.bindings); i++ {
+	for i := range item.bindings {
 		// They're nearly always the same
 		if i < len(bindings) && item.bindings[i] == bindings[i] {
 			continue
@@ -299,7 +299,7 @@ func (pc *pageComponents) takeOut(match func(item *pageComponent) bool) []*pageC
 		}
 
 		// Do this now, so that an event that's already on its way from the browser is ignored
-		for i := 0; i < len(item.bindings); i++ {
+		for i := range item.bindings {
 			item.bindingCache.Delete(item.bindings[i].ID)
 		}
 	}
@@ -342,7 +342,7 @@ func componentIDs(tree any, ids map[string]struct{}) {
 	switch v := tree.(type) {
 	case *NodeGroup:
 		list := v.Get()
-		for i := 0; i < len(list); i++ {
+		for i := range list {
 			componentIDs(list[i], ids)
 		}
 	case *Tag:
@@ -361,7 +361,7 @@ func (p *Page) unmount(ctx context.Context, items []*pageComponent) {
 	// There may be things to save, even if what asked for the render has been cancelled
 	ctx = context.WithoutCancel(ctx)
 
-	for i := 0; i < len(items); i++ {
+	for i := range items {
 		// Stop anything that Mount started
 		p.components.mu.Lock()
 		cancel := items[i].cancel

@@ -250,7 +250,7 @@ func (wk *walker) kid(kids *kidList, node any) error {
 }
 
 func kidSlice[T any](wk *walker, kids *kidList, list []T) error {
-	for i := 0; i < len(list); i++ {
+	for i := range list {
 		if err := wk.kid(kids, list[i]); err != nil {
 			return err
 		}
@@ -264,7 +264,7 @@ func (wk *walker) attrs(tag Tagger) ([]Attributer, error) {
 	list := tag.GetAttributes()
 	attrs := make([]Attributer, 0, len(list))
 
-	for i := 0; i < len(list); i++ {
+	for i := range list {
 		if _, err := wk.p.beforeAttr(wk.ctx, wk.w, list[i]); err != nil {
 			return nil, err
 		}
@@ -286,7 +286,7 @@ func (wk *walker) attrs(tag Tagger) ([]Attributer, error) {
 }
 
 func (wk *walker) cloneAttrs(attrs []Attributer) error {
-	for i := 0; i < len(attrs); i++ {
+	for i := range attrs {
 		attr, err := wk.p.afterAttr(wk.ctx, wk.w, attrs[i].Clone())
 		if err != nil {
 			return err
@@ -311,7 +311,7 @@ func (wk *walker) compareAttrs(tag Tagger, old *Tag) (same, known bool) { //noli
 	same = true
 	count := len(t.attributes)
 
-	for i := 0; i < len(t.attributes); i++ {
+	for i := range t.attributes {
 		attr, ok := t.attributes[i].(*Attribute)
 		// It could be a plugin
 		if !ok || attr == nil {
@@ -347,7 +347,7 @@ func (t *Tag) sameClass(old Attributer) bool {
 
 	rest := old.GetValue()
 
-	for i := 0; i < len(t.cssOrder); i++ {
+	for i := range t.cssOrder {
 		var ok bool
 
 		if i != 0 {
@@ -372,7 +372,7 @@ func (t *Tag) sameStyle(old Attributer) bool {
 
 	rest := old.GetValue()
 
-	for i := 0; i < len(t.styleOrder); i++ {
+	for i := range t.styleOrder {
 		value := t.styleValues[t.styleOrder[i]]
 		if value == nil {
 			continue
@@ -399,7 +399,7 @@ func equalAttrs(a, b []Attributer) bool {
 		return false
 	}
 
-	for i := 0; i < len(a); i++ {
+	for i := range a {
 		if !equalAttr(a[i], findAttr(b, a[i].GetName())) {
 			return false
 		}
@@ -548,7 +548,7 @@ func (k *kidList) find(tag Tagger) *Tag {
 		}
 
 		// These could have been used
-		for i := 0; i < min(index, len(k.old)); i++ {
+		for i := range min(index, len(k.old)) {
 			delete(k.byID, kidID(k.old[i]))
 		}
 	}
