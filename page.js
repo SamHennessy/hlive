@@ -15,10 +15,9 @@ let hlive = {
     initSyncDone: false,
     // The page is up to date, and the server is ready for events
     ready: false,
+    // It's 1 until we have a session. This is all that's needed to resume it, so keep it out of URLs and logs.
     sessID: 1,
 
-    // Needed to resume our session on a new connection
-    resumeToken: "",
     resuming: false,
     // Number of messages. Both sides count them, to know what was lost when we're disconnected.
     received: 0,
@@ -781,9 +780,9 @@ hlive.onopen = (evt) => {
         return;
     }
 
-    if (hlive.resumeToken !== "") {
+    if (hlive.sessID !== 1) {
         // The server will answer with what it has received, or close the connection if we need to start again
-        hlive.conn.send(JSON.stringify({token: hlive.resumeToken, received: hlive.received}));
+        hlive.conn.send(JSON.stringify({id: hlive.sessID, received: hlive.received}));
 
         return;
     }
@@ -802,9 +801,7 @@ hlive.onmessage = (evt) => {
     if (typeof evt.data === "string" && evt.data.startsWith("r|")) {
         const parts = evt.data.split("|");
 
-        if (parts[1] === "token") {
-            hlive.resumeToken = parts[2];
-        } else if (parts[1] === "ok") {
+        if (parts[1] === "ok") {
             hlive.resuming = false;
             hlive.connected();
             hlive.sendMissed(Number(parts[2]));
@@ -841,10 +838,8 @@ hlive.onclose = (evt) => {
 
     // It would only happen again
     const final = evt.code === closeTooBig || evt.code === closeServerError;
-    // Start again if we never got anything, the page hasn't changed
-    const canReconnect = hlive.resumeToken !== "" || hlive.received === 0;
 
-    if (final || !canReconnect || hlive.reconnectCount >= hlive.reconnectLimit) {
+    if (final || hlive.reconnectCount >= hlive.reconnectLimit) {
         hlive.showDisconnected("failed");
 
         return;
@@ -853,7 +848,8 @@ hlive.onclose = (evt) => {
     const delays = hlive.reconnectDelays;
     const delay = delays[Math.min(hlive.reconnectCount, delays.length - 1)];
 
-    hlive.resuming = hlive.resumeToken !== "";
+    // Start again if we never got anything, the page hasn't changed
+    hlive.resuming = hlive.sessID !== 1;
     hlive.reconnectCount++;
     // Not all at the same time, after a server has been restarted
     hlive.reconnectTimer = setTimeout(hlive.reconnect, delay * (0.5 + Math.random() / 2));
@@ -960,8 +956,7 @@ hlive.connect = () => {
     } else {
         q += "&";
     }
-    // We know how to resume
-    q += "hlive=" + (hlive.resumeToken === "" ? 1 : hlive.sessID) + "&hresume=1";
+    q += "hlive=" + (hlive.sessID === 1 ? "1" : "resume");
 
     const hhash = document.documentElement.getAttribute("data-hlive-hash")
     if (hhash != null) {

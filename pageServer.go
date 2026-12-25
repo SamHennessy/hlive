@@ -2,7 +2,6 @@ package hlive
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -42,9 +41,9 @@ type PageServer struct {
 
 func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// WebSocket?
-	sessID := r.URL.Query().Get("hlive")
+	flow := r.URL.Query().Get("hlive")
 
-	if sessID == "" {
+	if flow == "" {
 		if s.Compress {
 			var done func()
 			w, done = compressResponse(w, r)
@@ -57,13 +56,13 @@ func (s *PageServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if sessID == "1" {
+	if flow == "1" {
 		s.serveConnect(w, r)
 
 		return
 	}
 
-	s.serveReconnect(w, r, sessID)
+	s.serveReconnect(w, r)
 }
 
 // serveConnect starts a new session.
@@ -92,7 +91,7 @@ func (s *PageServer) serveConnect(w http.ResponseWriter, r *http.Request) {
 	hhash := r.URL.Query().Get("hhash")
 
 	logger := page.logger
-	logger.Debug("ws start", "sessionID", sess.GetID(), "hash", hhash)
+	logger.Debug("ws start", "sess", sessionLogID(sess.GetID()), "hash", hhash)
 
 	// If this isn't the page we're about to render then it will need to be replaced
 	page.browserHash = hhash
@@ -110,11 +109,6 @@ func (s *PageServer) serveConnect(w http.ResponseWriter, r *http.Request) {
 	sess.conn = conn
 	sess.connected = true
 	sess.lastActive = time.Now()
-
-	// Not all clients know how to do this
-	if r.URL.Query().Get("hresume") != "" {
-		sess.resumeToken = rand.Text()
-	}
 	sess.muSess.Unlock()
 
 	if !sess.start() {
@@ -191,16 +185,16 @@ func (s *PageServer) upgrade(w http.ResponseWriter, r *http.Request) (*websocket
 // serveReconnect continues a session using a new connection.
 //
 // The browser can't see the status of a failed request, so we always accept the connection and then say what's wrong.
-func (s *PageServer) serveReconnect(w http.ResponseWriter, r *http.Request, sessID string) {
+func (s *PageServer) serveReconnect(w http.ResponseWriter, r *http.Request) {
 	ws, err := s.upgrade(w, r)
 	if err != nil {
 		// The upgrader has sent the response
 		return
 	}
 
-	// The token is in a message, and not the URL, to keep it out of the logs
+	// The ID is in a message, and not the URL, to keep it out of the logs
 	var resume struct {
-		Token    string `json:"token"`
+		ID       string `json:"id"`
 		Received uint64 `json:"received"`
 	}
 
@@ -224,8 +218,8 @@ func (s *PageServer) serveReconnect(w http.ResponseWriter, r *http.Request, sess
 
 	conn := newSessionConn(ws)
 
-	sess := s.Sessions.Get(sessID)
-	if sess == nil || !sess.resume(conn, resume.Token, resume.Received) {
+	sess := s.Sessions.Get(resume.ID)
+	if sess == nil || !sess.resume(conn, resume.Received) {
 		closeWebSocket(LoggerDev, ws, closeSessionGone, "session ended")
 
 		return

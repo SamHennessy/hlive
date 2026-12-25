@@ -332,6 +332,9 @@ sent, so the user doesn't wait for the server. HLive doesn't know about that cha
   original `Host`, or list the real address in `PageServer.Upgrader.CheckOrigin`. Never
   return `true` for everything, this check is what stops other sites from opening the page
   as the user (CSRF). "'upgrade' token not found": the proxy doesn't pass on WebSockets.
+- **`sess` in the logs** is the first 8 characters of the session's ID. All of the ID is a
+  secret, it's what the browser uses to resume the session. Don't log or show
+  `page.GetSessionID()`.
 - **"child not found"** means the browser's DOM isn't what HLive expects: invalid HTML, or
   something else changed it.
 

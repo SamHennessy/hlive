@@ -142,7 +142,7 @@ func (l *pageLoop) recover() {
 
 	// Not the page logger as that's off by default, and it must be possible to find out about this
 	Logger.Error("panic: session ended",
-		"sess", l.page.GetSessionID(), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+		"sess", sessionLogID(l.page.GetSessionID()), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
 
 	l.cancel(fmt.Errorf("%w: %v", ErrSessionPanic, r))
 }
@@ -313,7 +313,7 @@ func (p *Page) processMsg(ctx context.Context, messageWS MessageWS) {
 	switch msg.Typ {
 	// log
 	case "l":
-		p.logger.Info("ws log", "log", msg.Data["m"], "sess", p.GetSessionID())
+		p.logger.Info("ws log", "log", msg.Data["m"], "sess", sessionLogID(p.GetSessionID()))
 	// Event
 	case "e":
 		if len(msg.fileData) != 0 && msg.File != nil {

@@ -49,7 +49,7 @@ func TestPageSession_ResumeOutOfOrder(t *testing.T) {
 	t.Cleanup(cancel)
 
 	sess := &PageSession{
-		logger: slog.New(slog.DiscardHandler), ctxInitial: ctx, conn: newer, connected: true, resumeToken: "token",
+		logger: slog.New(slog.DiscardHandler), ctxInitial: ctx, conn: newer, connected: true,
 		Send: make(chan MessageWS), resumes: make(chan sessionResume), ackedChanged: make(chan struct{}, 1),
 	}
 

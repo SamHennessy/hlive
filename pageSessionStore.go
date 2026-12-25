@@ -2,12 +2,11 @@ package hlive
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"log/slog"
 	"sync"
 	"time"
-
-	"github.com/rs/xid"
 )
 
 func NewPageSessionStore() *PageSessionStore {
@@ -57,7 +56,7 @@ func (pss *PageSessionStore) NewWithContext(ctx context.Context) (*PageSession, 
 	}
 
 	ps := &PageSession{
-		id:      xid.New().String(),
+		id:      rand.Text(),
 		logger:  slog.New(slog.DiscardHandler),
 		Send:    make(chan MessageWS),
 		Receive: make(chan MessageWS),

@@ -3,6 +3,7 @@ package hlive_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -326,10 +327,10 @@ func TestPageSession_EndsWhenWritesFail(t *testing.T) {
 	eventually(t, "session to be removed", func() bool { return store.GetSessionCount() == 0 })
 }
 
-func dialReconnect(t *testing.T, server *httptest.Server, id, token string, received int) *websocket.Conn {
+func dialReconnect(t *testing.T, server *httptest.Server, id string, received int) *websocket.Conn {
 	t.Helper()
 
-	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/?hlive="+id, nil)
+	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/?hlive=resume", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +339,7 @@ func dialReconnect(t *testing.T, server *httptest.Server, id, token string, rece
 	t.Cleanup(func() { conn.Close() })
 	conn.SetReadDeadline(time.Now().Add(5 * time.Second)) //nolint:errcheck
 
-	if err := conn.WriteJSON(map[string]any{"token": token, "received": received}); err != nil {
+	if err := conn.WriteJSON(map[string]any{"id": id, "received": received}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -369,26 +370,25 @@ func TestPageSession_Resume(t *testing.T) {
 	})
 	ps.Sessions.DisconnectTimeout = 2 * time.Second
 
-	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/?hlive=1&hresume=1", nil)
+	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/?hlive=1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	resp.Body.Close()
 
-	token := strings.TrimPrefix(readString(t, conn), "r|token|")
 	id := strings.TrimPrefix(readString(t, conn), "s|id|")
 	render := readString(t, conn)
 
-	if len(token) < 20 || strings.Contains(token, id) {
-		t.Errorf("unexpected token: %q", token)
+	// 128 bits needs 26 characters, anything shorter could be guessed
+	if len(id) < 26 {
+		t.Errorf("unexpected ID: %q", id)
 	}
 
-	// The ID isn't a secret, so it must not be enough
 	for name, bad := range map[string]*websocket.Conn{
-		"no token":      dialReconnect(t, server, id, "", 2),
-		"wrong token":   dialReconnect(t, server, id, token+"x", 2),
-		"wrong session": dialReconnect(t, server, "x", token, 2),
+		"no ID":      dialReconnect(t, server, "", 2),
+		"wrong ID":   dialReconnect(t, server, id+"x", 2),
+		"ID in logs": dialReconnect(t, server, id[:8], 2),
 	} {
 		if _, _, err := bad.ReadMessage(); !websocket.IsCloseError(err, 4001) {
 			t.Errorf("%s: unexpected error: %v", name, err)
@@ -402,7 +402,7 @@ func TestPageSession_Resume(t *testing.T) {
 
 	time.Sleep(50 * time.Millisecond)
 
-	next := dialReconnect(t, server, id, token, 1)
+	next := dialReconnect(t, server, id, 1)
 	if got := readString(t, next); got != "r|ok|1" {
 		t.Errorf("unexpected message: %q", got)
 	}
@@ -423,6 +423,52 @@ func TestPageSession_Resume(t *testing.T) {
 
 	next.Close()
 	waitFor(t, "session to end", unmounted)
+}
+
+// A session's ID is all that's needed to take it over, so it can't be in the logs
+//
+// Not parallel as it replaces a global. Parallel tests are paused until this has finished.
+func TestPageSession_IDNotLogged(t *testing.T) { //nolint:paralleltest
+	logs := &syncBuffer{}
+	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: l.LevelTrace}))
+
+	original := l.Logger
+	l.Logger = logger
+
+	defer func() { l.Logger = original }()
+
+	closed := make(chan struct{})
+
+	ps, server := newPageServer(t, 1, func() *l.Page {
+		page := l.NewPage()
+		page.SetLogger(logger)
+		page.HookCloseAdd(func(context.Context, *l.Page) { panic("test") })
+		page.HookUnmountAdd(func(context.Context, *l.Page) { close(closed) })
+
+		return page
+	})
+	ps.MaxMessageSize = 100
+
+	conn, id := dialPage(t, server)
+
+	for _, message := range []string{`{"t":"l","d":{"m":"hello"}}`, strings.Repeat("x", 200)} {
+		if err := conn.WriteMessage(websocket.TextMessage, []byte(message)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	waitFor(t, "session to end", closed)
+
+	got := logs.String()
+	for _, want := range []string{"ws start", "ws send", "ws log", "larger than", "panic: close hook", "sess=" + id[:8]} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q isn't in the log", want)
+		}
+	}
+
+	if strings.Contains(got, id) {
+		t.Error("the ID is in the log:", got)
+	}
 }
 
 // The time to reconnect starts when the browser disconnects, it doesn't matter how long it's been since the last event

@@ -140,6 +140,8 @@ func (p *Page) SetLogger(logger *slog.Logger) {
 	p.differ.SetLogger(p.logger)
 }
 
+// GetSessionID returns the ID of the page's session, it's empty if the browser hasn't connected. Keep it secret, as it can be
+// used to take over the session.
 func (p *Page) GetSessionID() string {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
@@ -162,7 +164,7 @@ func (p *Page) cleanUp(what string, f func()) {
 	defer func() {
 		if r := recover(); r != nil {
 			Logger.Error("panic: "+what,
-				"sess", p.GetSessionID(), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+				"sess", sessionLogID(p.GetSessionID()), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
 		}
 	}()
 
@@ -284,7 +286,8 @@ func (p *Page) serveWS(
 
 // connect gets the browser up to date with the page.
 func (p *Page) connect(ctx context.Context) {
-	p.wsSend(ctx, "s|id|"+p.GetSessionID())
+	// Not wsSend, as that logs the message
+	p.wsSendMessage("s|id|" + p.GetSessionID())
 
 	// Do an initial render
 	if p.DOMBrowser() == nil {
@@ -407,8 +410,11 @@ func (p *Page) renderPageWS(requests []context.Context) []*pageComponent {
 
 func (p *Page) wsSend(ctx context.Context, message string) {
 	p.logger.Log(ctx, LevelTrace, "ws send", "msg", message)
+	p.wsSendMessage(message)
+}
 
-	// Not the context we were passed. The browser needs every change, even if whatever asked for it has been cancelled.
+func (p *Page) wsSendMessage(message string) {
+	// Not the context of whatever asked for this. The browser needs every change, even if that has been cancelled.
 	select {
 	case <-p.sessionContext().Done():
 	case p.send <- MessageWS{Message: []byte(message)}:

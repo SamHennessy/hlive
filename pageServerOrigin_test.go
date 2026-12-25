@@ -40,7 +40,7 @@ func TestPageServer_Origin(t *testing.T) { //nolint:paralleltest
 
 	for _, tt := range tests { //nolint:paralleltest
 		// A new session, and continuing one
-		for _, query := range []string{"/?hlive=1", "/?hlive=abc"} {
+		for _, query := range []string{"/?hlive=1", "/?hlive=resume"} {
 			t.Run(tt.name+" "+query, func(t *testing.T) {
 				var mounted atomic.Bool
 

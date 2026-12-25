@@ -9,7 +9,6 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/maypok86/otter/v2 v2.3.0
 	github.com/playwright-community/playwright-go v0.5700.1
-	github.com/rs/xid v1.6.0
 	github.com/tdewolff/minify/v2 v2.24.12
 	github.com/teris-io/shortid v0.0.0-20220617161101-71ec9f2aa569
 	github.com/vmihailenco/msgpack/v5 v5.4.1

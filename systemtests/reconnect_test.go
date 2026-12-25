@@ -194,12 +194,20 @@ func counterPage(started func(ctx context.Context, add func())) func() *l.Page {
 func TestReconnect_Resumes(t *testing.T) {
 	t.Parallel()
 
-	n := newNetwork(t, l.NewPageServer(counterPage(nil)))
+	var urls sync.Map
+
+	server := l.NewPageServer(counterPage(nil))
+	n := newNetwork(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		urls.Store(r.URL.String(), true)
+		server.ServeHTTP(w, r)
+	}))
 	page := openPage(t, n.URL)
 
 	hlivetest.Click(t, page, "#add")
 	waitForJS(t, page, hasText("#count", "1"))
 	eval(t, page, `window.sameLoad = true`)
+
+	id, _ := eval(t, page, `hlive.sessID`).(string)
 
 	for i := 2; i < 6; i++ {
 		n.drop()
@@ -214,6 +222,19 @@ func TestReconnect_Resumes(t *testing.T) {
 	if eval(t, page, covered+` === null`) != true {
 		t.Error("page is still covered")
 	}
+
+	if id == "" || eval(t, page, `hlive.sessID`) != id {
+		t.Error("the session has changed")
+	}
+
+	// It's a secret, and URLs are often logged
+	urls.Range(func(url, _ any) bool {
+		if s, _ := url.(string); strings.Contains(s, id) {
+			t.Error("the session ID is in the URL:", s)
+		}
+
+		return true
+	})
 }
 
 // Nothing that's sent by either side while disconnected can be lost, or be done twice
@@ -415,10 +436,10 @@ func TestReconnect_DoesNotReloadForever(t *testing.T) {
 	page := openPage(t, n.URL)
 
 	// Every session is lost
-	eval(t, page, `hlive.resumeToken = "wrong"`)
+	eval(t, page, `hlive.sessID = "wrong"`)
 	n.drop()
-	waitForJS(t, page, `hlive.resumeToken !== "wrong" && hlive.received > 1`)
-	eval(t, page, `hlive.resumeToken = "wrong"`)
+	waitForJS(t, page, `hlive.sessID !== "wrong" && hlive.received > 1`)
+	eval(t, page, `hlive.sessID = "wrong"`)
 	n.drop()
 	waitForJS(t, page, covered+` && `+covered+`.dataset.state === "failed"`)
 
