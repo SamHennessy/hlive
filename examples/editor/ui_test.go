@@ -193,12 +193,13 @@ func uiOpen(t *testing.T, path string) {
 
 	// The text can be the same as the last file's, so the text alone doesn't say it's been opened
 	var before string
-	uiEval(t, `return `+uiInput+`.getAttribute("data-hlive-reset-field") || ""`, &before)
+	uiEval(t, `return `+uiInput+`.getAttribute("hid")`, &before)
 
 	uiEditor.Reload()
-	uiWait(t, uiInput+`.getAttribute("data-hlive-reset-field") !== `+js(before))
+	uiWait(t, uiInput+`.getAttribute("hid") !== `+js(before))
 	uiWaitText(t, uiDoc.Text())
-	uiEval(t, uiInput+`.focus({preventScroll: true})`, nil)
+	// The new textarea is where typing goes, without a click
+	uiWait(t, `document.activeElement === `+uiInput)
 }
 
 // uiEnd puts the cursor after the last character, without scrolling.
@@ -473,6 +474,32 @@ func TestUIUndoAndRedo(t *testing.T) {
 	uiWait(t, `document.queryCommandEnabled("redo")`)
 	uiKey(t, "z", wailstest.Command, wailstest.Shift)
 	uiWaitText(t, "package main\nx")
+}
+
+// A file that's just been opened has nothing to undo, least of all what was done to the last file.
+func TestUIUndoAfterOpeningAFile(t *testing.T) {
+	uiLoad(t, "first.go", "package first\n")
+
+	uiType(t, "xyz")
+	uiWaitText(t, "package first\nxyz")
+	uiWait(t, `document.queryCommandEnabled("undo")`)
+
+	uiLoad(t, "second.go", "package second\n\nvar b = 1\n")
+
+	uiKey(t, "z", wailstest.Command)
+	time.Sleep(200 * time.Millisecond)
+	uiWaitText(t, "package second\n\nvar b = 1\n")
+
+	if uiDoc.Modified() {
+		t.Error("undo changed the new file")
+	}
+
+	// And its own changes can be
+	uiType(t, "x")
+	uiWaitText(t, "package second\n\nvar b = 1\nx")
+	uiWait(t, `document.queryCommandEnabled("undo")`)
+	uiKey(t, "z", wailstest.Command)
+	uiWaitText(t, "package second\n\nvar b = 1\n")
 }
 
 func TestUIClickingPutsTheCursorThere(t *testing.T) {

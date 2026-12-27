@@ -30,7 +30,6 @@ func NewEditor(doc *Document) *Editor {
 func (e *Editor) Page(_ context.Context) *l.Page {
 	v := &view{
 		editor: e,
-		text:   l.NewLockBox(e.doc.Text()),
 		shown:  newShown(),
 	}
 
@@ -38,14 +37,7 @@ func (e *Editor) Page(_ context.Context) *l.Page {
 	v.setText(e.doc.Text())
 	v.colour(e.highlighter.Lines(e.doc.Name(), e.doc.Text(), func() bool { return false }))
 
-	v.input = l.C("textarea", l.Class("input"), l.Attrs{
-		"spellcheck": "false", "autocapitalize": "off", "autocomplete": "off", "autocorrect": "off", "autofocus": "",
-	}, v.text)
-
-	v.input.Add(l.On("input", func(ctx context.Context, evt l.Event) {
-		e.doc.SetText(evt.Value)
-		v.update(ctx)
-	}))
+	v.input = l.Box(l.G(v.newInput()))
 
 	v.root = l.CM("div", l.Class("editor"),
 		l.T("div", l.Class("editor-body"),
@@ -85,9 +77,8 @@ func (e *Editor) Reload() {
 	}
 
 	l.Do(v.ctx, func(ctx context.Context) {
-		v.text.Set(e.doc.Text())
-		// A browser ignores changes to the text of a textarea that's been typed in, without this
-		v.input.Add(hlivekit.ResetField())
+		// A new textarea, as the old one's undo would put back the text of the last file
+		v.input.Set(l.G(v.newInput()))
 		v.root.Add(hlivekit.ScrollTop(0))
 		v.update(ctx)
 
@@ -106,11 +97,10 @@ func newShown() *l.NodeBox[*l.NodeGroup] {
 type view struct {
 	editor *Editor
 	// The page's session
-	ctx   context.Context
-	root  *l.ComponentMountable
-	input *l.Component
-	// What the textarea starts with
-	text *l.LockBox[string]
+	ctx  context.Context
+	root *l.ComponentMountable
+	// The textarea, there's a new one for each file that's opened
+	input *l.NodeBox[*l.NodeGroup]
 	// The coloured copy of the text
 	shown *l.NodeBox[*l.NodeGroup]
 	lines []line
@@ -127,6 +117,23 @@ type line struct {
 	// What the element was made from
 	segments []segment
 	el       *l.Tag
+}
+
+// newInput is a textarea that starts with the document's text. After that the browser has the text, and tells us when
+// it changes.
+func (v *view) newInput() *l.Component {
+	input := l.C("textarea", l.Class("input"), l.Attrs{
+		"spellcheck": "false", "autocapitalize": "off", "autocomplete": "off", "autocorrect": "off", "autofocus": "",
+		// Without this HLive would change the old textarea to match, and that keeps its undo
+		l.AttrOwnElement: "",
+	}, v.editor.doc.Text())
+
+	input.Add(l.On("input", func(ctx context.Context, evt l.Event) {
+		v.editor.doc.SetText(evt.Value)
+		v.update(ctx)
+	}))
+
+	return input
 }
 
 // update shows the document's text. The lines that changed aren't coloured until the parser has caught up, so that

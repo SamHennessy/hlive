@@ -50,23 +50,19 @@ document.addEventListener("keydown", (evt) => {
     });
 });
 
-// A file that's just been opened starts with the cursor at its top. Left to itself a browser leaves the cursor where it
-// was in the old text, or at the end, which can be far below what's shown.
+// Opening a file gives the page a new textarea, which is where the typing should go. A browser only does autofocus for
+// the page it loads.
 hlive.afterMessage.set("editorOpened", function () {
-    const done = new WeakMap();
-    const fields = hlive.track("textarea.input[data-hlive-reset-field]");
+    const inputs = hlive.track("textarea.input");
+    let last = document.querySelector("textarea.input");
 
     return function () {
-        fields().forEach((el) => {
-            const id = el.getAttribute("data-hlive-reset-field");
+        const el = inputs().at(-1);
 
-            if (done.get(el) === id) {
-                return;
-            }
-
-            done.set(el, id);
-            // Once HLive has put the new text in
-            queueMicrotask(() => el.setSelectionRange(0, 0));
-        });
+        if (el && el !== last) {
+            last = el;
+            // The server scrolls the page
+            el.focus({preventScroll: true});
+        }
     };
 }());
