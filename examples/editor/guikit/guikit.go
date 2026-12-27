@@ -1,14 +1,18 @@
+// Package guikit runs HLive pages in Wails v3 windows.
+//
+// HLive's own browser code is used unchanged. The pages are served by the Wails asset server, and HLive's WebSocket is
+// swapped for a Wails stream, so no network port is opened.
 package guikit
 
 import (
 	"context"
 	_ "embed"
-	"fmt"
+	"encoding/json"
+	"io/fs"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/SamHennessy/hlive"
 	"github.com/SamHennessy/hlive/hlivekit"
@@ -20,6 +24,14 @@ var tailwindjs hlive.HTML
 
 //go:embed assets/daisyui.5.css
 var daisyui hlive.HTML
+
+//go:embed socket.js
+var socketJS []byte
+
+const (
+	socketPath = "/guikit/socket.js"
+	streamName = "hlive"
+)
 
 type Renderer interface {
 	RenderPage(page *hlive.Page)
@@ -36,113 +48,167 @@ func (r *RendererBase) RenderPage(page *hlive.Page) {
 
 type winData struct {
 	page      *hlive.Page
-	fromWails chan hlive.MessageWS
-	toWails   chan hlive.MessageWS
 	ctx       context.Context
 	ctxCancel context.CancelFunc
+	connected bool
 }
 
 type GUI struct {
-	app         *application.App
 	routesMap   map[string]func(ctxWails context.Context) *hlive.Page
-	windows     map[uint]winData // key is window id
+	windows     map[uint]*winData // key is window id
 	windowsLock sync.Mutex
 
 	Renderer Renderer
 }
 
-func (gui *GUI) AssetsHandler() http.Handler {
+// NewApp makes a Wails app that can serve HLive pages. Files under /assets/ are served from assets.
+func NewApp(appOptions application.Options, assets fs.FS) (*application.App, *GUI) {
+	gui := &GUI{
+		routesMap: make(map[string]func(ctxWails context.Context) *hlive.Page),
+		windows:   make(map[uint]*winData),
+		Renderer:  &RendererBase{},
+	}
+
+	var files http.Handler
+	if assets != nil {
+		files = http.FileServer(http.FS(assets))
+	}
+
+	appOptions.Assets.Handler = gui.handler(files)
+
+	app := application.New(appOptions)
+	app.HandleStream(streamName, gui.serveStream)
+
+	return app, gui
+}
+
+func (gui *GUI) handler(files http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// find window from the app
-		windowIDStr := r.Header.Get("x-wails-window-id")
-		windowID, err := strconv.Atoi(windowIDStr)
-		if err != nil {
-			hlive.LoggerDev.Err(err).Msg("AssetHandler: get window id")
-
-			return
-		}
-		// find page template for incoming URL
-		pageFunc, pageFuncExist := gui.routesMap[r.URL.Path]
-		if !pageFuncExist {
-			w.WriteHeader(http.StatusNotFound)
+		if r.URL.Path == socketPath {
+			w.Header().Set("Content-Type", "application/javascript")
+			_, _ = w.Write(socketJS)
 
 			return
 		}
 
-		win := gui.app.GetWindowForID(uint(windowID))
-		// close exisitng page
-		gui.windowsLock.Lock()
-		winData, winDataExist := gui.windows[uint(windowID)]
-		if winDataExist {
-			winData.page.Close(context.Background())
-			winData.ctxCancel()
-		}
-		// new page
-		winData.ctx, winData.ctxCancel = context.WithCancel(context.Background())
-		winData.page = pageFunc(context.Background())
-		winData.fromWails = make(chan hlive.MessageWS)
-		winData.toWails = make(chan hlive.MessageWS)
-		gui.windows[uint(windowID)] = winData
-		gui.windowsLock.Unlock()
-
-		// render static HTML
-		hlive.LoggerDev.Debug().Msg("RunRenderPipeline: Start")
-		t := time.Now()
-		if _, err := winData.page.RunRenderPipeline(r.Context(), w); err != nil {
-			// TODO fix log
-			hlive.LoggerDev.Err(err).Msg("AssetHandler: pageFunc.RunRenderPipeline")
+		if files != nil && strings.HasPrefix(r.URL.Path, "/assets/") {
+			files.ServeHTTP(w, r)
 
 			return
 		}
-		hlive.LoggerDev.Debug().Dur("dur", time.Since(t)).Msg("RunRenderPipeline: Done")
 
-		// listen for events for the browser
-		go func() {
-			// outCount := 0
-			for {
-				select {
-				case <-winData.ctx.Done():
+		gui.servePage(w, r)
+	})
+}
+
+func (gui *GUI) servePage(w http.ResponseWriter, r *http.Request) {
+	pageFunc, found := gui.routesMap[r.URL.Path]
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+
+		return
+	}
+
+	// Wails adds this header to every request from a window
+	windowID, ok := windowID(r)
+	if !ok {
+		w.WriteHeader(http.StatusBadRequest)
+
+		return
+	}
+
+	data := &winData{}
+	data.ctx, data.ctxCancel = context.WithCancel(context.Background())
+	data.page = pageFunc(data.ctx)
+
+	gui.windowsLock.Lock()
+	if old, exists := gui.windows[windowID]; exists {
+		old.ctxCancel()
+	}
+	gui.windows[windowID] = data
+	gui.windowsLock.Unlock()
+
+	if _, err := data.page.RunRenderPipeline(r.Context(), w); err != nil {
+		hlive.Logger.Error("guikit: render page", "error", err)
+	}
+}
+
+// serveStream is the life of one connection from a window.
+func (gui *GUI) serveStream(conn *application.StreamConn) {
+	window := conn.Window()
+	if window == nil {
+		return
+	}
+
+	gui.windowsLock.Lock()
+	data, found := gui.windows[window.ID()]
+	reconnect := found && data.connected
+	if found {
+		data.connected = true
+	}
+	gui.windowsLock.Unlock()
+
+	// A page can't be resumed, so load a new one
+	if !found || reconnect {
+		window.Reload()
+
+		return
+	}
+
+	ctx, cancel := context.WithCancel(data.ctx)
+	defer cancel()
+
+	toWindow := make(chan hlive.MessageWS)
+	fromWindow := make(chan hlive.MessageWS)
+
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case msg := <-toWindow:
+				if err := conn.Send(msg.Message); err != nil {
+					hlive.Logger.Error("guikit: send to window", "error", err)
+					cancel()
+
 					return
-				case msg := <-winData.toWails:
-
-					// mesages := strings.Split(string(msg.Message), "\n")
-
-					// hlive.LoggerDev.Debug().Str("msg", string(msg.Message)).Msg("to Wails")
-
-					// for i := 0; i < len(mesages); i++ {
-					// 	if mesages[i] == "" {
-					// 		continue
-					// 	}
-
-					// 	outCount++
-					// 	hlive.LoggerDev.Debug().Str("msg", string(mesages[i])).Int("count", outCount).Msg("to Wails")
-					// 	jsonMsg := strings.ReplaceAll(string(mesages[i]), "\n", "\\n")
-					// 	win.ExecJS("", fmt.Sprintf("hlive.processMsg({\"data\":\"%s\"});hlive.postMessage();", jsonMsg))
-
-					// }
-
-					jsonMsg := strings.ReplaceAll(string(msg.Message), "\n", "\\n")
-					win.ExecJS("", fmt.Sprintf("hlive.processMsg({\"data\":\"%s\"});hlive.postMessage();", jsonMsg))
 				}
 			}
-		}()
+		}
+	}()
 
-		// listen to events from the browser
-		// TODO: need to wait for the page to load, maybe use the connect event?
-		time.Sleep(100 * time.Millisecond)
-		go winData.page.ServeWS(winData.ctx, windowIDStr, winData.toWails, winData.fromWails)
-	})
+	// One reader, so messages stay in order
+	go func() {
+		defer cancel()
+
+		for {
+			message, err := conn.Receive()
+			if err != nil {
+				return
+			}
+
+			// Streams are all binary. HLive's text messages are JSON, its file uploads aren't.
+			select {
+			case fromWindow <- hlive.MessageWS{Message: message, IsBinary: !json.Valid(message)}:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	if err := data.page.ServeWS(ctx, conn.Name(), toWindow, fromWindow); err != nil && ctx.Err() == nil {
+		hlive.Logger.Error("guikit: serve page", "error", err)
+	}
 }
 
 func (gui *GUI) AddPage(route string, pageFunc func(ctx context.Context) *hlive.Page) {
 	gui.routesMap[route] = func(ctxWails context.Context) *hlive.Page {
 		page := pageFunc(ctxWails)
-		pubSub := hlivekit.NewPubSub()
 
 		page.DOM().Head().Add(
-			hlivekit.InstallPubSub(pubSub),
-			hlive.T("script", hlive.Attrs{"src": "/wails/ipc.js"}),
-			hlive.T("script", hlive.Attrs{"src": "/wails/runtime.js"}),
+			hlivekit.InstallPubSub(hlivekit.NewPubSub()),
+			// A module, so it runs before HLive connects on DOMContentLoaded
+			hlive.T("script", hlive.Attrs{"type": "module", "src": socketPath}),
 		)
 
 		if gui.Renderer != nil {
@@ -151,4 +217,10 @@ func (gui *GUI) AddPage(route string, pageFunc func(ctx context.Context) *hlive.
 
 		return page
 	}
+}
+
+func windowID(r *http.Request) (uint, bool) {
+	id, err := strconv.ParseUint(r.Header.Get("x-wails-window-id"), 10, 32)
+
+	return uint(id), err == nil
 }

@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"runtime/pprof"
 
-	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/SamHennessy/hlivedocs/examples/editor/guikit"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 var cpuprofile = flag.String("cpuprofile", "", "write cpu profile to `file`")
@@ -40,38 +40,31 @@ func main() {
 		},
 	}
 
-	options.Assets.FS = assets
+	options.OnShutdown = func() {
+		if *memprofile == "" {
+			return
+		}
 
-	app, ah := guikit.NewApp(options)
+		f, err := os.Create(*memprofile)
+		if err != nil {
+			log.Fatal("could not create memory profile: ", err)
+		}
+		defer f.Close() // error handling omitted for example
+		runtime.GC()    // get up-to-date statistics
+		if err := pprof.WriteHeapProfile(f); err != nil {
+			log.Fatal("could not write memory profile: ", err)
+		}
+	}
 
-	app.NewWebviewWindowWithOptions(
-		application.WebviewWindowOptions{
-			Name:  "home",
-			Title: "Wails GUIKit: Editor",
-			URL:   "/home",
-			ShouldClose: func(window *application.WebviewWindow) bool {
-				if *memprofile != "" {
-					f, err := os.Create(*memprofile)
-					if err != nil {
-						log.Fatal("could not create memory profile: ", err)
-					}
-					defer f.Close() // error handling omitted for example
-					runtime.GC()    // get up-to-date statistics
-					if err := pprof.WriteHeapProfile(f); err != nil {
-						log.Fatal("could not write memory profile: ", err)
-					}
-				}
+	app, ah := guikit.NewApp(options, assets)
 
-				if *cpuprofile != "" {
-					pprof.StopCPUProfile()
-				}
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:  "home",
+		Title: "Wails GUIKit: Editor",
+		URL:   "/home",
+	})
 
-				return true
-			},
-		},
-	)
-
-	menu := app.NewMenu()
+	menu := app.Menu.New()
 	if runtime.GOOS == "darwin" {
 		menu.AddRole(application.AppMenu)
 	}
@@ -81,7 +74,7 @@ func main() {
 	// Let's make a "Demo" menu
 	openMenu := menu.AddSubmenu("File")
 	openMenu.Add("Open").OnClick(func(ctx *application.Context) {
-		result, _ := application.OpenFileDialog().
+		result, _ := app.Dialog.OpenFile().
 			CanChooseFiles(true).
 			PromptForSingleSelection()
 		if result != "" {
@@ -89,7 +82,7 @@ func main() {
 		}
 	})
 
-	app.SetMenu(menu)
+	app.Menu.SetApplicationMenu(menu)
 
 	ah.AddPage("/home", homeHandler)
 

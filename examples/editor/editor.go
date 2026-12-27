@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -13,14 +14,12 @@ import (
 
 	"github.com/SamHennessy/hlive"
 	"github.com/SamHennessy/hlive/hlivekit"
-	"github.com/rs/zerolog"
 	sitter "github.com/smacker/go-tree-sitter"
 	"github.com/smacker/go-tree-sitter/golang"
 )
 
 func home() (func(context.Context) *hlive.Page, func(path string)) {
-	logger := zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr, NoColor: true, TimeFormat: "15:04:05"})
-	logger = logger.With().Timestamp().Logger().Level(zerolog.DebugLevel)
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
 
 	editor := newEditorComp()
 	return func(_ context.Context) *hlive.Page {

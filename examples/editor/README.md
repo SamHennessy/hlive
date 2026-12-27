@@ -1,12 +1,21 @@
 # HLive + Wails editor (prototype)
 
-A code editor built with HLive, Wails v3 and tree-sitter. It doesn't work well yet: typing and cursor movement aren't finished.
+A code editor built with HLive, Wails v3.2.0 and tree-sitter. It isn't usable yet: typing and cursor movement aren't finished.
 
-Copied from the uncommitted `v3/pkg/guikit` work on the `v3/guikit_sam` branch of a local Wails checkout.
+## Run
 
-It needs these checkouts next to this repo:
+It needs an `hlive` checkout next to this repo.
 
-- `../hlive`
-- `../../leaanthony/wails`, on `v3/guikit_sam` with its local changes
+```bash
+go run .
+```
 
-Not yet built from its new location.
+On macOS the linker may warn about newer 'macOS' versions, the build still works.
+
+## How it connects
+
+`guikit` serves HLive pages from the Wails asset server, and swaps HLive's WebSocket for a Wails stream
+(`guikit/socket.js`). No network port is opened, and HLive itself isn't changed.
+
+Checked on macOS: the page loads, and mouse and key events reach Go. Not checked: file uploads, reloading a window,
+more than one window, Windows and Linux.
