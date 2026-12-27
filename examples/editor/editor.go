@@ -12,7 +12,8 @@ import (
 )
 
 // Editor is the page. The browser does the editing, in a textarea with invisible text. Behind it is the same text with
-// syntax colours, which we update each time the textarea changes.
+// syntax colours, which we update each time the textarea changes. The textarea does the scrolling, and app.css keeps
+// the coloured text in step with it.
 type Editor struct {
 	doc         *Document
 	highlighter *Highlighter
@@ -42,16 +43,16 @@ func (e *Editor) Page(_ context.Context) *l.Page {
 	}, v.text)
 
 	v.input.Add(l.On("input", func(ctx context.Context, evt l.Event) {
-		hlivekit.ScrollTopRemove(v.root)
+		hlivekit.ScrollTopRemove(v.input)
 		e.doc.SetText(evt.Value)
 		v.update(ctx)
 	}))
 
 	v.root = l.CM("div", l.Class("editor"),
-		l.T("div", l.Class("editor-body"),
-			l.T("div", l.Class("highlight"), l.Attrs{"aria-hidden": "true"}, v.shown),
-			v.input,
+		l.T("div", l.Class("highlight-x"), l.Attrs{"aria-hidden": "true"},
+			l.T("div", l.Class("highlight"), v.shown),
 		),
+		v.input,
 	)
 
 	v.root.SetMount(func(ctx context.Context) {
@@ -89,7 +90,7 @@ func (e *Editor) Reload() {
 		// A browser ignores changes to the text of a textarea that's been typed in, without this
 		v.input.Add(hlivekit.ResetField())
 		// Removed when they start typing, or it would keep scrolling
-		v.root.Add(hlivekit.ScrollTop(0))
+		v.input.Add(hlivekit.ScrollTop(0))
 		v.update(ctx)
 	})
 }
