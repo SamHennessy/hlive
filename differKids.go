@@ -14,7 +14,7 @@ func (d *Differ) kids(out *[]Diff, selector, path string, oldKids, newKids []any
 	kidPath := func(i int) string { return path + ">" + strconv.Itoa(i) }
 
 	// Most tags only have text, or a single tag, that can't have been moved
-	if len(oldKids) == 1 && len(newKids) == 1 {
+	if len(oldKids) == 1 && len(newKids) == 1 && !ownElement(oldKids[0], newKids[0]) {
 		return d.trees(out, selector, kidPath(0), oldKids[0], newKids[0])
 	}
 
@@ -138,7 +138,8 @@ func matchKids(oldKids, newKids []any) ([]int, []bool) {
 // matchBetween matches the kids that haven't been matched by ID, in part of the lists.
 //
 // A new component can be matched with an old one that has a different ID. They're often the same thing, made again for each
-// render. Keeping the element in the browser means that the user doesn't lose focus, or what they've typed.
+// render. Keeping the element in the browser means that the user doesn't lose focus, or what they've typed. A component
+// with AttrOwnElement is the exception.
 func matchBetween(
 	oldKids, newKids []any, oldStart, oldEnd, newStart, newEnd int, used []bool, oldIndexes []int,
 ) {
@@ -160,7 +161,7 @@ func matchBetween(
 	// any less strict, as creating an element again isn't always harmless. A script would run twice.
 	oldPlain, newPlain := plainKids(oldKids, olds), plainKids(newKids, news)
 	if !slices.EqualFunc(oldPlain, newPlain, func(i, j int) bool { return sameKind(oldKids[olds[i]], newKids[news[j]]) }) {
-		matchByPosition(olds, news, oldIndexes)
+		matchByPosition(newKids, olds, news, oldIndexes)
 
 		return
 	}
@@ -170,18 +171,32 @@ func matchBetween(
 	for i := range oldPlain {
 		oldIndexes[news[newPlain[i]]] = olds[oldPlain[i]]
 
-		matchByPosition(olds[oldStart:oldPlain[i]], news[newStart:newPlain[i]], oldIndexes)
+		matchByPosition(newKids, olds[oldStart:oldPlain[i]], news[newStart:newPlain[i]], oldIndexes)
 
 		oldStart, newStart = oldPlain[i]+1, newPlain[i]+1
 	}
 
-	matchByPosition(olds[oldStart:], news[newStart:], oldIndexes)
+	matchByPosition(newKids, olds[oldStart:], news[newStart:], oldIndexes)
 }
 
-func matchByPosition(olds, news, oldIndexes []int) {
+func matchByPosition(newKids []any, olds, news, oldIndexes []int) {
 	for i := 0; i < len(olds) && i < len(news); i++ {
+		// It takes the old kid's place, but not its element. We're only here if their IDs are different.
+		if _, own := kidAttr(newKids[news[i]], AttrOwnElement); own {
+			continue
+		}
+
 		oldIndexes[news[i]] = olds[i]
 	}
+}
+
+// ownElement is true if the new kid is a different component that won't take the old kid's element.
+func ownElement(oldKid, newKid any) bool {
+	if _, own := kidAttr(newKid, AttrOwnElement); !own {
+		return false
+	}
+
+	return kidID(oldKid) != kidID(newKid)
 }
 
 // plainKids returns the positions, in indexes, of the kids that aren't components.
@@ -214,9 +229,16 @@ func sameKind(oldKid, newKid any) bool {
 }
 
 func kidID(kid any) string {
+	id, _ := kidAttr(kid, AttrID)
+
+	return id
+}
+
+// kidAttr returns the value of an attribute of a tag, and if it has it.
+func kidAttr(kid any, name string) (string, bool) {
 	tag, ok := kid.(Tagger)
 	if !ok {
-		return ""
+		return "", false
 	}
 
 	// Don't make a copy of the attributes
@@ -224,21 +246,21 @@ func kidID(kid any) string {
 		t.mu.RLock()
 		defer t.mu.RUnlock()
 
-		if attr := findAttr(t.attributes, AttrID); attr != nil {
-			return attr.GetValue()
+		if attr := findAttr(t.attributes, name); attr != nil {
+			return attr.GetValue(), true
 		}
 
-		return ""
+		return "", false
 	}
 
 	attrs := tag.GetAttributes()
 	for i := range attrs {
-		if attrs[i].GetName() == AttrID {
-			return attrs[i].GetValue()
+		if attrs[i].GetName() == name {
+			return attrs[i].GetValue(), true
 		}
 	}
 
-	return ""
+	return "", false
 }
 
 // kidIDs returns the index of each component. If one is in the list more than once then we can't use its ID.
