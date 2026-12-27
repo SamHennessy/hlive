@@ -1,0 +1,115 @@
+/* The latency demo, uses the colors from content.css */
+.lat-panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.lat-panel {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+.lat-panel h3 {
+    margin: 0;
+}
+
+.lat-about,
+.lat-count {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    margin: 0.25rem 0 0.75rem;
+}
+
+.lat-count {
+    margin: 0.75rem 0 0;
+}
+
+.lat-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.lat-bar button {
+    font: inherit;
+    color: var(--text-primary);
+    background: var(--primary-dark);
+    border: 1px solid var(--primary-dark);
+    border-radius: 6px;
+    padding: 0.35rem 0.7rem;
+    cursor: pointer;
+}
+
+.lat-bar button:hover {
+    border-color: var(--text-primary);
+}
+
+.lat-bar label {
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.lat :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.lat-panel table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.lat-panel th,
+.lat-panel td {
+    text-align: right;
+    padding: 0.3rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.lat-panel thead th {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.lat-panel tbody th {
+    text-align: left;
+    font-weight: 500;
+}
+
+/* The same width for every digit, so the numbers don't jump about */
+.lat-panel td {
+    font-variant-numeric: tabular-nums;
+}
+
+.lat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(1.5rem, 1fr));
+    gap: 1px;
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+}
+
+/* The groups are only there for the server */
+.lat-grid div {
+    display: contents;
+}
+
+.lat-grid span {
+    text-align: center;
+    color: var(--text-secondary);
+    background: var(--bg-secondary);
+    border-radius: 2px;
+}
+
+.lat-grid .lat-marked {
+    color: var(--bg-primary);
+    background: var(--accent);
+}

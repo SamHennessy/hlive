@@ -32,6 +32,7 @@ func main() {
 	http.Handle("/demos/data-table", demo.DataTable())
 	http.Handle("/demos/data-table/source", l.NewPageServer(demo.DataTableSource))
 	http.Handle("/demos/clickers", demo.Clickers())
+	http.Handle("/demos/latency", demo.Latency())
 
 	http.Handle("/hlivekit", l.NewPageServer(page.HLiveKitOverview))
 	http.Handle("/hlivekit/component-list", l.NewPageServer(page.HLiveKitComponentList))
