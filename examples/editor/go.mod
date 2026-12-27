@@ -4,7 +4,7 @@ go 1.26.2
 
 require (
 	github.com/SamHennessy/hlive v0.8.0
-	github.com/smacker/go-tree-sitter v0.0.0-20240827094217-dd81d9e9be82
+	github.com/odvcencio/gotreesitter v0.20.8
 	github.com/wailsapp/wails/v3 v3.2.0
 )
 

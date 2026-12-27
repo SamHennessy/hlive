@@ -1,43 +1,71 @@
-:root {
-    --base03:    #002b36;
-    --base02:    #073642;
-    --base01:    #586e75;
-    --base00:    #657b83;
-    --base0:     #839496;
-    --base1:     #93a1a1;
-    --base2:     #eee8d5;
-    --base3:     #fdf6e3;
-    --yellow:    #b58900;
-    --orange:    #cb4b16;
-    --red:       #dc322f;
-    --magenta:   #d33682;
-    --violet:    #6c71c4;
-    --blue:      #268bd2;
-    --cyan:      #2aa198;
-    --green:     #859900;
-  }
-
-.editor, .ts_source_file {
-  background-color: var(--base03);
-  color: var(--base0);
+html, body {
+    height: 100%;
+    margin: 0;
+    background: #282a36;
 }
 
-.ts_comment, .ts_import_spec, .ts_interpreted_string_literal {
-    color: var(--cyan);
+.editor {
+    height: 100%;
+    overflow: auto;
+    color: #f8f8f2;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    tab-size: 4;
 }
 
-.ts_package, .ts_import, .ts_func {
-  color: var(--green);
+/* As big as the code, so the textarea on top of it is too */
+.editor-body {
+    position: relative;
+    min-width: max-content;
+    min-height: 100%;
 }
 
-.ts_identifier, .ts_field_identifier {
-  color: var(--blue);
+/* These two have to lay out their text in exactly the same way */
+.highlight, .input {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 8px 16px 8px 7ch;
+    font: inherit;
+    tab-size: inherit;
+    white-space: pre;
 }
 
-.ts_selector_expression .ts_identifier {
-  color: var(--base0);
+.highlight {
+    counter-reset: line;
+    pointer-events: none;
 }
 
-.ts_bracket {
-  color: var(--base3);
+.line {
+    position: relative;
+    min-height: 1.5em;
+}
+
+/* Line numbers */
+.line::before {
+    counter-increment: line;
+    content: counter(line);
+    position: absolute;
+    left: -7ch;
+    width: 5ch;
+    text-align: right;
+    color: #6272a4;
+}
+
+.input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    outline: 0;
+    resize: none;
+    overflow: hidden;
+    background: transparent;
+    color: transparent;
+    caret-color: #f8f8f2;
+}
+
+.input::selection {
+    background: rgba(98, 114, 164, 0.5);
+    color: transparent;
 }

@@ -2,93 +2,112 @@ package main
 
 import (
 	"embed"
-	"flag"
 	"log"
 	"os"
 	"runtime"
-	"runtime/pprof"
 
-	"github.com/SamHennessy/hlivedocs/examples/editor/guikit"
+	"github.com/SamHennessy/hlivedocs/examples/editor/hlivewails"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
-
-var cpuprofile = flag.String("cpuprofile", "", "write cpu profile to `file`")
-var memprofile = flag.String("memprofile", "", "write memory profile to `file`")
 
 //go:embed assets/*
 var assets embed.FS
 
 func main() {
+	doc := NewDocument()
 
-	flag.Parse()
-	if *cpuprofile != "" {
-		f, err := os.Create(*cpuprofile)
-		if err != nil {
-			log.Fatal("could not create CPU profile: ", err)
+	// Open a file from the command line
+	if len(os.Args) > 1 {
+		if err := doc.Open(os.Args[1]); err != nil {
+			log.Fatal(err)
 		}
-		defer f.Close() // error handling omitted for example
-		if err := pprof.StartCPUProfile(f); err != nil {
-			log.Fatal("could not start CPU profile: ", err)
-		}
-		defer pprof.StopCPUProfile()
 	}
 
-	options := application.Options{
-		Name: "Wails GUIKit: Editor",
+	editor := NewEditor(doc)
+
+	app, bridge := hlivewails.New(application.Options{
+		Name: "HLive Editor",
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
+	}, assets)
+
+	bridge.AddPage("/", editor.Page)
+
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:   "editor",
+		Title:  title(doc),
+		URL:    "/",
+		Width:  1000,
+		Height: 750,
+	})
+
+	doc.onChange = func() { window.SetTitle(title(doc)) }
+
+	showError := func(err error) {
+		app.Dialog.Error().SetTitle("HLive Editor").SetMessage(err.Error()).Show()
 	}
 
-	options.OnShutdown = func() {
-		if *memprofile == "" {
+	saveAs := func() {
+		path, err := app.Dialog.SaveFile().SetFilename(doc.Name()).PromptForSingleSelection()
+		if err != nil || path == "" {
 			return
 		}
 
-		f, err := os.Create(*memprofile)
-		if err != nil {
-			log.Fatal("could not create memory profile: ", err)
-		}
-		defer f.Close() // error handling omitted for example
-		runtime.GC()    // get up-to-date statistics
-		if err := pprof.WriteHeapProfile(f); err != nil {
-			log.Fatal("could not write memory profile: ", err)
+		if err := doc.Save(path); err != nil {
+			showError(err)
 		}
 	}
-
-	app, ah := guikit.NewApp(options, assets)
-
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:  "home",
-		Title: "Wails GUIKit: Editor",
-		URL:   "/home",
-	})
 
 	menu := app.Menu.New()
 	if runtime.GOOS == "darwin" {
 		menu.AddRole(application.AppMenu)
 	}
 
-	homeHandler, onFileOpen := home()
+	file := menu.AddSubmenu("File")
+	file.Add("Open…").SetAccelerator("CmdOrCtrl+O").OnClick(func(*application.Context) {
+		path, err := app.Dialog.OpenFile().CanChooseFiles(true).PromptForSingleSelection()
+		if err != nil || path == "" {
+			return
+		}
 
-	// Let's make a "Demo" menu
-	openMenu := menu.AddSubmenu("File")
-	openMenu.Add("Open").OnClick(func(ctx *application.Context) {
-		result, _ := app.Dialog.OpenFile().
-			CanChooseFiles(true).
-			PromptForSingleSelection()
-		if result != "" {
-			onFileOpen(result)
+		if err := doc.Open(path); err != nil {
+			showError(err)
+
+			return
+		}
+
+		editor.Reload()
+	})
+	file.Add("Save").SetAccelerator("CmdOrCtrl+S").OnClick(func(*application.Context) {
+		if doc.Path() == "" {
+			saveAs()
+
+			return
+		}
+
+		if err := doc.Save(doc.Path()); err != nil {
+			showError(err)
 		}
 	})
+	file.Add("Save As…").SetAccelerator("CmdOrCtrl+Shift+S").OnClick(func(*application.Context) { saveAs() })
+
+	// Copy, paste, and undo need this on a Mac
+	menu.AddRole(application.EditMenu)
+	menu.AddRole(application.WindowMenu)
 
 	app.Menu.SetApplicationMenu(menu)
 
-	ah.AddPage("/home", homeHandler)
-
-	err := app.Run()
-
-	if err != nil {
+	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func title(doc *Document) string {
+	name := doc.Name()
+	if doc.Modified() {
+		name += " — Edited"
+	}
+
+	return name
 }
