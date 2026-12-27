@@ -1,0 +1,43 @@
+:root {
+    --base03:    #002b36;
+    --base02:    #073642;
+    --base01:    #586e75;
+    --base00:    #657b83;
+    --base0:     #839496;
+    --base1:     #93a1a1;
+    --base2:     #eee8d5;
+    --base3:     #fdf6e3;
+    --yellow:    #b58900;
+    --orange:    #cb4b16;
+    --red:       #dc322f;
+    --magenta:   #d33682;
+    --violet:    #6c71c4;
+    --blue:      #268bd2;
+    --cyan:      #2aa198;
+    --green:     #859900;
+  }
+
+.editor, .ts_source_file {
+  background-color: var(--base03);
+  color: var(--base0);
+}
+
+.ts_comment, .ts_import_spec, .ts_interpreted_string_literal {
+    color: var(--cyan);
+}
+
+.ts_package, .ts_import, .ts_func {
+  color: var(--green);
+}
+
+.ts_identifier, .ts_field_identifier {
+  color: var(--blue);
+}
+
+.ts_selector_expression .ts_identifier {
+  color: var(--base0);
+}
+
+.ts_bracket {
+  color: var(--base3);
+}
