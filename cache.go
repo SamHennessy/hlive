@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"hash"
 	"io"
 	"log/slog"
 	"slices"
@@ -41,7 +43,7 @@ type Cache interface {
 
 // PipelineProcessorRenderHashAndCache adds a hash of the tree to the page. When the browser connects, it's used to check that
 // we know what the browser has. If there's a cache then the tree is added to it, so that it doesn't have to be made again.
-func PipelineProcessorRenderHashAndCache(logger *slog.Logger, renderer *Renderer, cache Cache) *PipelineProcessor {
+func PipelineProcessorRenderHashAndCache(logger *slog.Logger, _ *Renderer, cache Cache) *PipelineProcessor {
 	pp := NewPipelineProcessor(PipelineProcessorKeyRenderer)
 
 	pp.AfterWalk = func(_ context.Context, w io.Writer, node *NodeGroup) (*NodeGroup, error) {
@@ -66,17 +68,25 @@ func PipelineProcessorRenderHashAndCache(logger *slog.Logger, renderer *Renderer
 			return node, nil
 		}
 
-		byteBuf := bytes.NewBuffer(nil)
+		hw := newHTMLWriter()
+		defer hw.done()
 
-		if err := renderer.HTML(byteBuf, node); err != nil {
+		if err := hw.node(node); err != nil {
 			return node, fmt.Errorf("renderer.HTML: %w", err)
 		}
 
-		// Add hhash to the output
-		doc := bytes.Replace(byteBuf.Bytes(), []byte(PageHashAttrTmpl), []byte(hhash), 1)
+		// Add hhash to the output, without making another copy of it
+		before, after, found := bytes.Cut(hw.b, []byte(PageHashAttrTmpl))
 
-		if _, err := w.Write(doc); err != nil {
-			return node, fmt.Errorf("write doc: %w", err)
+		parts := [][]byte{before}
+		if found {
+			parts = [][]byte{before, []byte(hhash), after}
+		}
+
+		for i := range parts {
+			if _, err := w.Write(parts[i]); err != nil {
+				return node, fmt.Errorf("write doc: %w", err)
+			}
 		}
 
 		return node, nil
@@ -88,29 +98,52 @@ func PipelineProcessorRenderHashAndCache(logger *slog.Logger, renderer *Renderer
 // treeHash returns the same value for trees that the browser would show the same way. Attributes, styles, and classes can be
 // in any order, as they often come from a map.
 func treeHash(tree any) string {
-	return fmt.Sprintf("%x", sha256.Sum256(appendNode(nil, tree)))
+	// Enough for most tags, so the hash is given a lot at once
+	const bufferSize = 4096
+
+	th := &treeHasher{h: sha256.New(), b: make([]byte, 0, bufferSize)}
+	th.node(tree)
+	th.flush()
+
+	return hex.EncodeToString(th.h.Sum(nil))
 }
 
-// appendNode adds everything about a node that matters to b.
-func appendNode(b []byte, node any) []byte {
+// treeHasher gives the hash everything about a tree that matters, a part at a time. A copy of all of it would be as big as
+// the page.
+type treeHasher struct {
+	h hash.Hash
+	b []byte
+	// The nodes that we're in the middle of, to avoid making a new list for each tag
+	stack []any
+	// The attributes of the current tag, they have to be sorted
+	attrs []Attributer
+}
+
+func (th *treeHasher) flush() {
+	th.h.Write(th.b)
+	th.b = th.b[:0]
+}
+
+func (th *treeHasher) node(node any) {
+	if len(th.b) >= cap(th.b)/2 {
+		th.flush()
+	}
+
 	switch v := node.(type) {
 	case *NodeGroup:
-		list := v.Get()
-		for i := range list {
-			b = appendNode(b, list[i])
-		}
+		th.group(v)
 	case string:
-		b = appendString(append(b, 't'), v)
+		th.b = appendString(append(th.b, 't'), v)
 	case *HTML:
-		b = appendString(append(b, 'h'), string(*v))
+		th.b = appendString(append(th.b, 'h'), string(*v))
 	case Tagger:
-		b = appendString(append(b, '<'), v.GetName())
+		th.b = appendString(append(th.b, '<'), v.GetName())
 
-		attrs := slices.Clone(v.GetAttributes())
-		slices.SortFunc(attrs, func(a, b Attributer) int { return strings.Compare(a.GetName(), b.GetName()) })
+		kids := th.tagAttrs(v)
+		slices.SortFunc(th.attrs, func(a, b Attributer) int { return strings.Compare(a.GetName(), b.GetName()) })
 
-		for i := range attrs {
-			name, value := attrs[i].GetName(), attrs[i].GetValue()
+		for i := range th.attrs {
+			name, value := th.attrs[i].GetName(), th.attrs[i].GetValue()
 
 			switch name {
 			case "style":
@@ -119,14 +152,55 @@ func appendNode(b []byte, node any) []byte {
 				value = sortedParts(value, " ")
 			}
 
-			b = appendString(append(b, 'a'), name)
-			b = appendString(b, value)
+			th.b = appendString(append(th.b, 'a'), name)
+			th.b = appendString(th.b, value)
 		}
 
-		b = append(appendNode(b, v.GetNodes()), '>')
+		clear(th.attrs)
+		th.group(kids)
+		th.b = append(th.b, '>')
+	}
+}
+
+// tagAttrs sets attrs to a copy of the tag's attributes, and returns its children.
+func (th *treeHasher) tagAttrs(tag Tagger) *NodeGroup {
+	// A tag in a tree made by walker has all of its attributes in the list
+	if t, ok := tag.(*Tag); ok && t != nil {
+		t.mu.RLock()
+		plain := len(t.cssOrder) == 0 && len(t.styleOrder) == 0
+
+		if plain {
+			th.attrs = append(th.attrs[:0], t.attributes...)
+		}
+
+		kids := t.nodes
+		t.mu.RUnlock()
+
+		if plain {
+			return kids
+		}
 	}
 
-	return b
+	th.attrs = append(th.attrs[:0], tag.GetAttributes()...)
+
+	return tag.GetNodes()
+}
+
+func (th *treeHasher) group(group *NodeGroup) {
+	if group == nil {
+		return
+	}
+
+	start := len(th.stack)
+	th.stack = group.appendTo(th.stack)
+	end := len(th.stack)
+
+	for i := start; i < end; i++ {
+		th.node(th.stack[i])
+	}
+
+	clear(th.stack[start:end])
+	th.stack = th.stack[:start]
 }
 
 // appendString includes the length, so that text can't be mistaken for something else.
@@ -138,6 +212,11 @@ func appendString(b []byte, s string) []byte {
 }
 
 func sortedParts(value, separator string) string {
+	// Nearly always, a single class
+	if !strings.Contains(value, separator) {
+		return value
+	}
+
 	parts := strings.Split(value, separator)
 	slices.Sort(parts)
 

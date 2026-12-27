@@ -1,6 +1,7 @@
 package hlive
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -180,6 +181,27 @@ func (c *Component) GetEventBindings() []*EventBinding {
 	defer c.mu.RUnlock()
 
 	return append([]*EventBinding{}, c.bindings...)
+}
+
+// sameBindings checks the bindings without the copy that GetEventBindings makes.
+func (c *Component) sameBindings(list []*EventBinding) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	return slices.Equal(c.bindings, list)
+}
+
+// plainComponent returns the component if it's one of our own types. Anything else could have its own version of
+// GetEventBindings.
+func plainComponent(comp Componenter) *Component {
+	switch v := comp.(type) {
+	case *Component:
+		return v
+	case *ComponentMountable:
+		return v.Component
+	}
+
+	return nil
 }
 
 // RemoveEventBinding removes an EventBinding that matches the passed ID.

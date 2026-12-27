@@ -33,9 +33,11 @@ if (hlive.afterMessage.get("hElementVisible") === undefined) {
 
         // add elements to observer after messages
         let observer = new IntersectionObserver(callback, options);
+        const watched = hlive.track("[hon*=helementvisible]");
+
         return function () {
             // add to observer
-            document.querySelectorAll("[hon*=helementvisible]").forEach(function (el) {
+            watched().forEach(function (el) {
                 observer.observe(el);
             })
         }

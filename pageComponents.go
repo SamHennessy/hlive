@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -234,12 +235,28 @@ func (pc *pageComponents) mountContext(ctx context.Context) (context.Context, co
 	}
 }
 
+// currentBindings returns what setBindings was last given, and false if that was for a different cache. The list is never
+// changed, only replaced.
+func (pc *pageComponents) currentBindings(item *pageComponent, cache *sync.Map) ([]*EventBinding, bool) {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+
+	return item.bindings, item.bindingCache == cache
+}
+
 // setBindings updates the cache that's used to find the event handlers.
 func (pc *pageComponents) setBindings(item *pageComponent, cache *sync.Map, bindings []*EventBinding) {
 	pc.mu.Lock()
 	defer pc.mu.Unlock()
 
 	if item.bindingCache == cache && slices.Equal(item.bindings, bindings) {
+		return
+	}
+
+	// A page finds them using its components, see binding
+	if cache == nil {
+		item.bindings = bindings
+
 		return
 	}
 
@@ -264,6 +281,54 @@ func (pc *pageComponents) setBindings(item *pageComponent, cache *sync.Map, bind
 	}
 
 	item.bindingCache, item.bindings = cache, bindings
+}
+
+// binding returns the event binding with an ID, if it belongs to a component that's on the page. This is instead of a map of
+// every binding, which is a lot of memory for a page with many components.
+func (pc *pageComponents) binding(id string) *EventBinding {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+
+	item, i := pc.findBinding(id)
+	if item == nil {
+		return nil
+	}
+
+	return item.bindings[i]
+}
+
+// removeBinding stops binding from finding one, until its component gives it to setBindings again.
+func (pc *pageComponents) removeBinding(id string) {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+
+	if item, i := pc.findBinding(id); item != nil {
+		// A new list, as the old one can be in use
+		item.bindings = slices.Delete(slices.Clone(item.bindings), i, i+1)
+	}
+}
+
+// findBinding must be called with mu locked. It returns the component, and the position of the binding in its list.
+func (pc *pageComponents) findBinding(id string) (*pageComponent, int) {
+	match := func(binding *EventBinding) bool { return binding.ID == id }
+
+	// The ID of a binding starts with the ID of its component, see Component.bindingAttrValue
+	if end := strings.LastIndexByte(id, '-'); end > 0 {
+		if item := pc.list[id[:end]]; item != nil {
+			if i := slices.IndexFunc(item.bindings, match); i >= 0 {
+				return item, i
+			}
+		}
+	}
+
+	// Unless it was given one by something else
+	for _, item := range pc.list {
+		if i := slices.IndexFunc(item.bindings, match); i >= 0 {
+			return item, i
+		}
+	}
+
+	return nil, -1
 }
 
 // removed takes out, and returns, the components that weren't in the current render of the page.
@@ -299,7 +364,7 @@ func (pc *pageComponents) takeOut(match func(item *pageComponent) bool) []*pageC
 		}
 
 		// Do this now, so that an event that's already on its way from the browser is ignored
-		for i := range item.bindings {
+		for i := 0; i < len(item.bindings) && item.bindingCache != nil; i++ {
 			item.bindingCache.Delete(item.bindings[i].ID)
 		}
 	}

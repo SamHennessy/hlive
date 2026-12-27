@@ -50,6 +50,9 @@ var pageJavaScriptMin = sync.OnceValue(func() []byte {
 	return jsMin
 })
 
+// pageScript is the JavaScript as a node. Every page has it, so they all use the same one.
+var pageScript = sync.OnceValue(func() HTML { return HTML(pageJavaScriptMin()) })
+
 func NewDiffer() *Differ {
 	return &Differ{
 		logger: slog.New(slog.DiscardHandler),

@@ -1,7 +1,9 @@
 package hlive_test
 
 import (
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	l "github.com/SamHennessy/hlive"
@@ -344,5 +346,40 @@ func TestAttribute_Clone(t *testing.T) {
 
 	if a == b {
 		t.Error("attributes are the same")
+	}
+}
+
+// The value is only put in a box when it's changed, which other goroutines can be reading at the same time
+func TestAttribute_SetValueWhileReading(t *testing.T) {
+	t.Parallel()
+
+	attr := l.NewAttribute("title", "start")
+
+	var wg sync.WaitGroup
+
+	for i := range 4 {
+		wg.Go(func() {
+			for range 1000 {
+				attr.SetValue("value " + strconv.Itoa(i))
+
+				if got := attr.GetValue(); !strings.HasPrefix(got, "value ") {
+					t.Errorf("got %q", got)
+				}
+			}
+		})
+	}
+
+	wg.Wait()
+
+	if got := attr.Clone().GetValue(); !strings.HasPrefix(got, "value ") {
+		t.Errorf("clone: got %q", got)
+	}
+
+	box := l.NewLockBox("shared")
+	shared := l.NewAttributeLockBox("title", box)
+	shared.SetValue("changed")
+
+	if box.Get() != "changed" {
+		t.Errorf("a shared box wasn't changed: %q", box.Get())
 	}
 }

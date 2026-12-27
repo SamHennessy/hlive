@@ -26,8 +26,16 @@ let hlive = {
     sent: [],
     // Values that the server has set for fields, the user may have changed them since
     values: new WeakMap(),
-    // There could be elements that need their event handlers set. It's slow to look for them, so we don't after every message.
+    // Every element needs its event handlers set. It's slow to look for them all, so that's only done for a whole page.
     bindingsChanged: true,
+    // The elements that are new, or have new event bindings. Only these, and what's inside them, are looked at.
+    newBindings: [],
+    // What's been changed since afterMessage was last called, for hlive.track. The elements that were added, and those that
+    // had an attribute changed.
+    addedElements: [],
+    changedElements: [],
+    // Everything could have changed
+    changedAll: true,
     connectTimer: null,
     savedFields: null,
     reconnectTimer: null,
@@ -89,8 +97,6 @@ hlive.eventHandler = (e) => {
 }
 
 hlive.removeEventHandlers = (el) => {
-    hlive.bindingsChanged = true;
-
     hlive.beforeRemoveEventHandlers.forEach(function (fn) {
         fn(el);
     })
@@ -269,15 +275,103 @@ hlive.log = (message) => {
 }
 
 hlive.setEventHandlers = () => {
-    hlive.bindingsChanged = false;
-
-    document.querySelectorAll("[hon]").forEach(function (el) {
+    // Adding the same handler again does nothing
+    const set = (el) => {
         const pairs = el.getAttribute("hon").split(",");
         for (let i = 0; i < pairs.length; i++) {
             const parts = pairs[i].split("|");
             el.addEventListener(parts[1].toLowerCase(), hlive.eventHandler);
         }
+    };
+
+    const changed = hlive.newBindings;
+    hlive.newBindings = [];
+
+    if (hlive.bindingsChanged) {
+        hlive.bindingsChanged = false;
+        document.querySelectorAll("[hon]").forEach(set);
+
+        return;
+    }
+
+    changed.forEach((el) => {
+        if (!el.isConnected) {
+            return;
+        }
+
+        if (el.hasAttribute("hon")) {
+            set(el);
+        }
+
+        el.querySelectorAll("[hon]").forEach(set);
     });
+}
+
+// Keeps a list of the elements that match a selector, without looking through the whole document after every message.
+// It returns a function that gives the current list, in document order. Call that once from an afterMessage function.
+//
+// The selector can only be about the element's own attributes, like "[data-example]", as that's all that's checked when an
+// element changes.
+hlive.track = (selector) => {
+    let found = new Set();
+    let first = true;
+
+    return () => {
+        if (first || hlive.changedAll) {
+            first = false;
+            found = new Set(document.querySelectorAll(selector));
+
+            return [...found];
+        }
+
+        const before = found.size;
+
+        hlive.addedElements.forEach((el) => {
+            if (el.matches(selector)) {
+                found.add(el);
+            }
+
+            el.querySelectorAll(selector).forEach((kid) => found.add(kid));
+        });
+
+        hlive.changedElements.forEach((el) => {
+            if (el.matches(selector)) {
+                found.add(el);
+            }
+        });
+
+        // Removed from the page, or no longer matches
+        found.forEach((el) => {
+            if (!el.isConnected || !el.matches(selector)) {
+                found.delete(el);
+            }
+        });
+
+        const list = [...found];
+
+        // New ones are at the end, wherever they are in the document
+        if (found.size > 1 && found.size !== before) {
+            list.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+            found = new Set(list);
+        }
+
+        return list;
+    };
+}
+
+// An element that was added
+hlive.elementAdded = (node) => {
+    if (node && node.nodeType === Node.ELEMENT_NODE) {
+        hlive.addedElements.push(node);
+        hlive.newBindings.push(node);
+    }
+}
+
+// An element that has new event bindings
+hlive.bindingsFor = (node) => {
+    if (node && node.nodeType === Node.ELEMENT_NODE) {
+        hlive.newBindings.push(node);
+    }
 }
 
 // Sync Initial Input Values
@@ -427,13 +521,15 @@ hlive.loadFields = () => {
     }
 }
 
+hlive.uploads = hlive.track("[data-hlive-upload]");
+
 hlive.postMessage = () => {
     // The HTML has event bindings in it, but values could be about to change
     if (!hlive.ready) {
         return;
     }
 
-    if (hlive.bindingsChanged) {
+    if (hlive.bindingsChanged || hlive.newBindings.length !== 0) {
         hlive.setEventHandlers();
     }
 
@@ -448,7 +544,7 @@ hlive.postMessage = () => {
     }
 
     // Start file upload
-    document.querySelectorAll("[data-hlive-upload]").forEach(function (el) {
+    hlive.uploads().forEach(function (el) {
         const ids = hlive.getEventHandlerIDs(el);
 
         if (!ids["upload"]) {
@@ -480,6 +576,10 @@ hlive.postMessage = () => {
     hlive.afterMessage.forEach(function (fn) {
         fn();
     })
+
+    hlive.addedElements = [];
+    hlive.changedElements = [];
+    hlive.changedAll = false;
 }
 
 hlive.getEventHandlerIDs = (el) => {
@@ -517,9 +617,8 @@ hlive.findRoot = (id) => {
     return el;
 }
 
-hlive.findDiffTarget = (diff) => {
-    const parts = diff.split("|");
-
+// Takes the parts of a diff message, see hlive.splitMsg
+hlive.findDiffTarget = (parts) => {
     let target = document;
     if (parts[hlive.diffParts.Root] !== "doc") {
         target = hlive.findRoot(parts[hlive.diffParts.Root]);
@@ -556,7 +655,7 @@ hlive.findDiffTarget = (diff) => {
         }
 
         if (path[j] >= target.childNodes.length) {
-            hlive.log("child not found at section : " + j + " : for: " + diff);
+            hlive.log("child not found at section : " + j + " : for: " + parts.join("|"));
 
             target = null;
             break;
@@ -611,6 +710,7 @@ hlive.replacePage = (html) => {
     const changed = hlive.changedFields();
 
     hlive.bindingsChanged = true;
+    hlive.changedAll = true;
 
     ["documentElement", "head", "body"].forEach((name) => {
         const from = next[name];
@@ -666,7 +766,7 @@ hlive.processMsg = (evt) => {
                 continue;
             }
 
-            const target = hlive.findDiffTarget(messages[i]);
+            const target = hlive.findDiffTarget(parts);
 
             if (target === null) {
                 return;
@@ -691,10 +791,6 @@ hlive.processMsg = (evt) => {
             }
 
             // Tag / HTML
-            if (parts[hlive.diffParts.ContentType] === "h") {
-                hlive.bindingsChanged = true;
-            }
-
             if (parts[hlive.diffParts.DiffType] === "c" && parts[hlive.diffParts.ContentType] === "h") {
                 // Only a single root element is allowed
                 let template = document.createElement('template');
@@ -702,17 +798,22 @@ hlive.processMsg = (evt) => {
 
                 exJS(template.content);
 
+                const node = template.content.firstChild;
                 const index = path[path.length - 1];
                 if (index < target.childNodes.length) {
-                    target.insertBefore(template.content.firstChild, target.childNodes[index]);
+                    target.insertBefore(node, target.childNodes[index]);
                 } else {
-                    target.appendChild(template.content.firstChild);
+                    target.appendChild(node);
                 }
+
+                hlive.elementAdded(node);
             } else if (parts[hlive.diffParts.DiffType] === "u" && parts[hlive.diffParts.ContentType] === "h") {
                 let template = document.createElement('template');
                 template.innerHTML = hlive.msgContent(parts[hlive.diffParts.Content]);
                 // Keep a node when the new HTML is empty, so the position of its siblings doesn't change
-                target.replaceWith(template.content.firstChild || document.createTextNode(""));
+                const node = template.content.firstChild || document.createTextNode("");
+                target.replaceWith(node);
+                hlive.elementAdded(node);
             }
 
             // Attributes
@@ -724,6 +825,8 @@ hlive.processMsg = (evt) => {
                 const attrName = attrData.substring(0, index).trim();
                 const attrValue = attrData.substring(index + 2, attrData.length - 1);
 
+                hlive.changedElements.push(target);
+
                 if (parts[hlive.diffParts.DiffType] === "c" || parts[hlive.diffParts.DiffType] === "u") {
                     if (attrName === "hon") {
                         if (parts[hlive.diffParts.DiffType] === "u") {
@@ -731,7 +834,7 @@ hlive.processMsg = (evt) => {
                             hlive.removeEventHandlers(target);
                         }
 
-                        hlive.bindingsChanged = true;
+                        hlive.bindingsFor(target);
                     }
 
                     if (attrName === "value") {
