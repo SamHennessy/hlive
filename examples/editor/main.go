@@ -23,6 +23,15 @@ func main() {
 		}
 	}
 
+	app, _, _ := newApp(doc)
+
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// newApp makes the app, with its window and menus.
+func newApp(doc *Document) (*application.App, *application.WebviewWindow, *Editor) {
 	editor := NewEditor(doc)
 
 	app, bridge := hlivewails.New(application.Options{
@@ -98,9 +107,7 @@ func main() {
 
 	app.Menu.SetApplicationMenu(menu)
 
-	if err := app.Run(); err != nil {
-		log.Fatal(err)
-	}
+	return app, window, editor
 }
 
 func title(doc *Document) string {

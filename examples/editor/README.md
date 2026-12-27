@@ -24,6 +24,24 @@ Then open http://localhost:3210. That's for trying it with a browser's developer
 tool that can control a browser, such as an AI agent. There are no menus, so a file can't be opened or saved, and the
 browser may not be the same kind as the desktop app's web view.
 
+## Tests
+
+```bash
+go test .
+```
+
+There are also tests that use the real window. They open it on your screen and bring it to the front, so they're only
+run when asked for, and they're macOS only:
+
+```bash
+UITEST_SNAPSHOTS=/tmp/editor-shots go test -tags uitest -run UI -v .
+```
+
+They use `hlivewails/wailstest`, which gives the app's own window the same key and mouse events that macOS does, runs
+JavaScript in the page, and saves pictures of what the web view is showing. Nothing is typed into other apps and no
+permissions are needed. A picture is drawn by the web view on request, so it may not show a problem that's only in
+how the window is put on screen.
+
 ## How it works
 
 - The browser does the editing, in a `<textarea>` with invisible text. That gives us the cursor, selection, undo,

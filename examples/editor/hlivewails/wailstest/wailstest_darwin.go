@@ -1,0 +1,361 @@
+package wailstest
+
+/*
+#cgo CFLAGS: -x objective-c -fblocks
+#cgo LDFLAGS: -framework Cocoa -framework WebKit
+
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+
+static WKWebView *wtFindWebView(NSView *view) {
+	if ([view isKindOfClass:[WKWebView class]]) {
+		return (WKWebView *)view;
+	}
+
+	for (NSView *sub in [view subviews]) {
+		WKWebView *found = wtFindWebView(sub);
+		if (found != nil) {
+			return found;
+		}
+	}
+
+	return nil;
+}
+
+// Returns the window's web view, or NULL if it doesn't have one yet.
+static void *wtWebView(void *nsWindow) {
+	__block WKWebView *found = nil;
+
+	dispatch_sync(dispatch_get_main_queue(), ^{
+		found = wtFindWebView([(NSWindow *)nsWindow contentView]);
+	});
+
+	return found;
+}
+
+// A web view only takes key events when it's the one being typed in, in the active window.
+static void wtFocus(void *nsWindow, void *webView) {
+	dispatch_sync(dispatch_get_main_queue(), ^{
+		NSWindow *window = (NSWindow *)nsWindow;
+
+		[NSApp activateIgnoringOtherApps:YES];
+		[window makeKeyAndOrderFront:nil];
+		[window makeFirstResponder:(WKWebView *)webView];
+	});
+}
+
+// Runs JavaScript and waits for the answer, which is copied into a new C string. Call it from any thread but the main one.
+static char *wtEval(void *webView, const char *js, int timeoutMS, int *failed) {
+	NSString *source = [NSString stringWithUTF8String:js];
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	__block char *answer = NULL;
+	__block int bad = 0;
+
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[(WKWebView *)webView callAsyncJavaScript:source arguments:nil inFrame:nil inContentWorld:[WKContentWorld pageWorld]
+			completionHandler:^(id result, NSError *error) {
+				if (error != nil) {
+					bad = 1;
+					answer = strdup([[error description] UTF8String]);
+				} else if ([result isKindOfClass:[NSString class]]) {
+					answer = strdup([(NSString *)result UTF8String]);
+				} else {
+					answer = strdup("");
+				}
+
+				dispatch_semaphore_signal(done);
+			}];
+	});
+
+	if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, (int64_t)timeoutMS * NSEC_PER_MSEC)) != 0) {
+		*failed = 1;
+
+		return strdup("timed out");
+	}
+
+	*failed = bad;
+
+	return answer;
+}
+
+// Sends a key press, down then up. Menu shortcuts are tried first, as macOS does.
+static void wtKey(void *nsWindow, void *webView, unsigned short keyCode, const char *chars, const char *plainChars,
+	unsigned long flags) {
+	NSString *characters = [NSString stringWithUTF8String:chars];
+	NSString *plain = [NSString stringWithUTF8String:plainChars];
+
+	dispatch_sync(dispatch_get_main_queue(), ^{
+		NSWindow *window = (NSWindow *)nsWindow;
+		WKWebView *view = (WKWebView *)webView;
+
+		NSEvent *down = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags
+			timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:[window windowNumber] context:nil
+			characters:characters charactersIgnoringModifiers:plain isARepeat:NO keyCode:keyCode];
+		NSEvent *up = [NSEvent keyEventWithType:NSEventTypeKeyUp location:NSZeroPoint modifierFlags:flags
+			timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:[window windowNumber] context:nil
+			characters:characters charactersIgnoringModifiers:plain isARepeat:NO keyCode:keyCode];
+
+		if ((flags & NSEventModifierFlagCommand) && [[NSApp mainMenu] performKeyEquivalent:down]) {
+			return;
+		}
+
+		[view keyDown:down];
+		[view keyUp:up];
+	});
+}
+
+// Clicks a point in the web view, measured from its top left like the page does.
+static void wtClick(void *nsWindow, void *webView, double x, double y) {
+	dispatch_sync(dispatch_get_main_queue(), ^{
+		NSWindow *window = (NSWindow *)nsWindow;
+		WKWebView *view = (WKWebView *)webView;
+		NSPoint inView = NSMakePoint(x, [view isFlipped] ? y : [view bounds].size.height - y);
+		NSPoint inWindow = [view convertPoint:inView toView:nil];
+
+		NSEvent *down = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:inWindow modifierFlags:0
+			timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:[window windowNumber] context:nil
+			eventNumber:0 clickCount:1 pressure:1];
+		NSEvent *up = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:inWindow modifierFlags:0
+			timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:[window windowNumber] context:nil
+			eventNumber:0 clickCount:1 pressure:0];
+
+		[view mouseDown:down];
+		[view mouseUp:up];
+	});
+}
+
+// Saves what the web view is showing as a PNG. Returns 0 if it worked.
+static int wtSnapshot(void *webView, const char *path, int timeoutMS) {
+	NSString *file = [NSString stringWithUTF8String:path];
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	__block int failed = 1;
+
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[(WKWebView *)webView takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *image, NSError *error) {
+			if (image != nil) {
+				NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithData:[image TIFFRepresentation]];
+				NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+
+				failed = [png writeToFile:file atomically:YES] ? 0 : 1;
+			}
+
+			dispatch_semaphore_signal(done);
+		}];
+	});
+
+	if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, (int64_t)timeoutMS * NSEC_PER_MSEC)) != 0) {
+		return 1;
+	}
+
+	return failed;
+}
+*/
+import "C"
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+	"unsafe"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+// Timeout is how long to wait for the window, a script, or a condition.
+var Timeout = 10 * time.Second
+
+// Modifier is a key that's held down while another is pressed.
+type Modifier uint
+
+// From NSEventModifierFlags
+const (
+	Shift   Modifier = 1 << 17
+	Control Modifier = 1 << 18
+	Option  Modifier = 1 << 19
+	Command Modifier = 1 << 20
+)
+
+const (
+	flagNumericPad = 1 << 21
+	flagFunction   = 1 << 23
+)
+
+type key struct {
+	code  uint16
+	chars string
+	flags uint
+}
+
+// The names are the ones a browser uses for KeyboardEvent.key
+var keys = map[string]key{
+	"Enter":      {code: 36, chars: "\r"},
+	"Tab":        {code: 48, chars: "\t"},
+	"Backspace":  {code: 51, chars: "\x7f"},
+	"Escape":     {code: 53, chars: "\x1b"},
+	"Delete":     {code: 117, chars: "\uf728", flags: flagFunction},
+	"Home":       {code: 115, chars: "\uf729", flags: flagFunction},
+	"End":        {code: 119, chars: "\uf72b", flags: flagFunction},
+	"PageUp":     {code: 116, chars: "\uf72c", flags: flagFunction},
+	"PageDown":   {code: 121, chars: "\uf72d", flags: flagFunction},
+	"ArrowLeft":  {code: 123, chars: "\uf702", flags: flagFunction | flagNumericPad},
+	"ArrowRight": {code: 124, chars: "\uf703", flags: flagFunction | flagNumericPad},
+	"ArrowDown":  {code: 125, chars: "\uf701", flags: flagFunction | flagNumericPad},
+	"ArrowUp":    {code: 126, chars: "\uf700", flags: flagFunction | flagNumericPad},
+}
+
+// Where the letters and digits are on a US keyboard. Other characters are sent as if from the first key, the page
+// still gets the right text.
+var keyCodes = map[rune]uint16{
+	'a': 0, 's': 1, 'd': 2, 'f': 3, 'h': 4, 'g': 5, 'z': 6, 'x': 7, 'c': 8, 'v': 9, 'b': 11, 'q': 12, 'w': 13, 'e': 14,
+	'r': 15, 'y': 16, 't': 17, '1': 18, '2': 19, '3': 20, '4': 21, '6': 22, '5': 23, '9': 25, '7': 26, '8': 28, '0': 29,
+	'o': 31, 'u': 32, 'i': 34, 'p': 35, 'l': 37, 'j': 38, 'k': 40, 'n': 45, 'm': 46, ' ': 49,
+}
+
+// Window is the window of a Wails app that's running.
+type Window struct {
+	nsWindow unsafe.Pointer
+	webView  unsafe.Pointer
+}
+
+// Attach waits for the window to be on screen with a web view. Don't call it, or anything else here, from the main
+// thread, that's the one running the app.
+func Attach(window *application.WebviewWindow) (*Window, error) {
+	deadline := time.Now().Add(Timeout)
+
+	for time.Now().Before(deadline) {
+		if ns := window.NativeWindow(); ns != nil {
+			if wv := C.wtWebView(ns); wv != nil {
+				w := &Window{nsWindow: ns, webView: wv}
+				w.Focus()
+
+				return w, nil
+			}
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	return nil, errors.New("wailstest: the window has no web view")
+}
+
+// Focus brings the window to the front, and has its web view take the keyboard.
+func (w *Window) Focus() {
+	C.wtFocus(w.nsWindow, w.webView)
+}
+
+// Eval runs JavaScript in the page, as the body of an async function, and decodes what it returns into result, which
+// can be nil. For example:
+//
+//	var top float64
+//	err := w.Eval(`return document.scrollingElement.scrollTop`, &top)
+func (w *Window) Eval(js string, result any) error {
+	source := C.CString("return JSON.stringify(await (async () => {" + js + "\n})() ?? null)")
+	defer C.free(unsafe.Pointer(source))
+
+	var failed C.int
+
+	answer := C.wtEval(w.webView, source, C.int(Timeout.Milliseconds()), &failed)
+	defer C.free(unsafe.Pointer(answer))
+
+	if failed != 0 {
+		return fmt.Errorf("wailstest: eval: %s", C.GoString(answer))
+	}
+
+	if result == nil {
+		return nil
+	}
+
+	if err := json.Unmarshal([]byte(C.GoString(answer)), result); err != nil {
+		return fmt.Errorf("wailstest: eval result: %w", err)
+	}
+
+	return nil
+}
+
+// WaitFor runs JavaScript, an expression this time, until it's true.
+func (w *Window) WaitFor(expression string) error {
+	deadline := time.Now().Add(Timeout)
+
+	for {
+		var ok bool
+
+		err := w.Eval("return !!("+expression+")", &ok)
+		if err == nil && ok {
+			return nil
+		}
+
+		if time.Now().After(deadline) {
+			if err != nil {
+				return fmt.Errorf("wailstest: gave up waiting for: %s: %w", expression, err)
+			}
+
+			return fmt.Errorf("wailstest: gave up waiting for: %s", expression)
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// Frame waits for the page to have drawn what it has now.
+func (w *Window) Frame() error {
+	return w.Eval(`await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))`, nil)
+}
+
+// Key presses a key. The name is the one a browser gives it, "Enter" or "ArrowDown", or a single character.
+func (w *Window) Key(name string, modifiers ...Modifier) error {
+	k, found := keys[name]
+	if !found {
+		runes := []rune(name)
+		if len(runes) != 1 {
+			return fmt.Errorf("wailstest: unknown key %q", name)
+		}
+
+		k = key{code: keyCodes[runes[0]], chars: name}
+	}
+
+	flags := k.flags
+	for _, modifier := range modifiers {
+		flags |= uint(modifier)
+	}
+
+	chars := C.CString(k.chars)
+	defer C.free(unsafe.Pointer(chars))
+
+	C.wtKey(w.nsWindow, w.webView, C.ushort(k.code), chars, chars, C.ulong(flags))
+
+	return nil
+}
+
+// Type presses the key for each character, a line break is the Enter key.
+func (w *Window) Type(text string) error {
+	for _, r := range text {
+		name := string(r)
+		if r == '\n' {
+			name = "Enter"
+		}
+
+		if err := w.Key(name); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// Click presses the mouse button at a point in the page, in CSS pixels from its top left.
+func (w *Window) Click(x, y float64) {
+	C.wtClick(w.nsWindow, w.webView, C.double(x), C.double(y))
+}
+
+// Snapshot saves a PNG of what the web view is showing.
+func (w *Window) Snapshot(path string) error {
+	file := C.CString(path)
+	defer C.free(unsafe.Pointer(file))
+
+	if C.wtSnapshot(w.webView, file, C.int(Timeout.Milliseconds())) != 0 {
+		return fmt.Errorf("wailstest: snapshot to %s failed", path)
+	}
+
+	return nil
+}
