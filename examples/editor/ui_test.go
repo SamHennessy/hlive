@@ -303,6 +303,59 @@ func TestUITypingAtTheEndStaysInView(t *testing.T) {
 	uiSnapshot(t, "typed-at-the-end")
 }
 
+// The cursor is at the end of the comment that the last test typed.
+func TestUITypingKeepsItsColours(t *testing.T) {
+	// Counts each time the line is shown with text that has no colour
+	err := ui.Eval(`
+		const line = document.querySelector(".highlight").lastElementChild;
+		const plain = () => [...line.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
+
+		window.uiPlain = plain() ? 1 : 0;
+		window.uiChanges = 0;
+
+		new MutationObserver(() => {
+			window.uiChanges++;
+
+			if (plain()) {
+				window.uiPlain++;
+			}
+		}).observe(line, {subtree: true, childList: true, characterData: true});`, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ui.Type(", and some more"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ui.WaitFor(`document.querySelector(".highlight").lastElementChild.textContent
+		=== "// typed at the end, and some more"`); err != nil {
+		t.Fatal(err)
+	}
+
+	// Long enough for the parser to have had its say
+	time.Sleep(300 * time.Millisecond)
+
+	var counts struct {
+		Plain   int `json:"plain"`
+		Changes int `json:"changes"`
+	}
+
+	if err := ui.Eval(`return {plain: window.uiPlain, changes: window.uiChanges}`, &counts); err != nil {
+		t.Fatal(err)
+	}
+
+	if counts.Changes == 0 {
+		t.Fatal("the line never changed")
+	}
+
+	if counts.Plain != 0 {
+		t.Errorf("the comment lost its colour %d times while it was typed, in %d changes", counts.Plain, counts.Changes)
+	}
+
+	uiSnapshot(t, "kept-its-colours")
+}
+
 func TestUIArrowKeysScrollALineAtATime(t *testing.T) {
 	// To the start of the file, then the last line that's showing
 	if err := ui.Key("ArrowUp", wailstest.Command); err != nil {
@@ -348,4 +401,31 @@ func TestUIArrowKeysScrollALineAtATime(t *testing.T) {
 	}
 
 	uiSnapshot(t, "arrowed-down")
+}
+
+// The last test left it scrolled down.
+func TestUIOpeningAFileScrollsToTheTop(t *testing.T) {
+	var before float64
+	if err := ui.Eval(`return document.querySelector(".editor").scrollTop`, &before); err != nil {
+		t.Fatal(err)
+	}
+
+	if before == 0 {
+		t.Fatal("it should be scrolled down to start with")
+	}
+
+	if err := uiDoc.Open(uiPath); err != nil {
+		t.Fatal(err)
+	}
+
+	uiEditor.Reload()
+
+	// At the top, and it won't be sent back there when the page next changes
+	if err := ui.WaitFor(`document.querySelector(".editor").scrollTop === 0
+		&& !document.querySelector(".editor").hasAttribute("data-scrollTop")
+		&& !document.querySelector("textarea.input").value.includes("typed at the end")`); err != nil {
+		t.Fatal(err)
+	}
+
+	uiSnapshot(t, "opened-again")
 }

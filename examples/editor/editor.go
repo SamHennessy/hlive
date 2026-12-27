@@ -43,7 +43,6 @@ func (e *Editor) Page(_ context.Context) *l.Page {
 	}, v.text)
 
 	v.input.Add(l.On("input", func(ctx context.Context, evt l.Event) {
-		hlivekit.ScrollTopRemove(v.root)
 		e.doc.SetText(evt.Value)
 		v.update(ctx)
 	}))
@@ -89,9 +88,13 @@ func (e *Editor) Reload() {
 		v.text.Set(e.doc.Text())
 		// A browser ignores changes to the text of a textarea that's been typed in, without this
 		v.input.Add(hlivekit.ResetField())
-		// Removed when they start typing, or it would keep scrolling
 		v.root.Add(hlivekit.ScrollTop(0))
 		v.update(ctx)
+
+		// It scrolls each time the page changes, so it's taken off once it's been sent
+		l.Do(ctx, func(context.Context) {
+			hlivekit.ScrollTopRemove(v.root)
+		})
 	})
 }
 
@@ -170,14 +173,17 @@ func (v *view) setText(text string) {
 
 	for i := start; i < len(texts)-end; i++ {
 		ln := line{text: texts[i]}
-		if ln.text != "" {
-			ln.segments = []segment{{text: ln.text}}
-		}
 
-		// A changed line keeps its ID, so that it's updated and not replaced
+		// A changed line keeps its ID, so that it's updated and not replaced. It also keeps its colours, until the
+		// parser tells us what they really are, or it would lose them for a moment each time something is typed.
 		if i < len(old)-end {
 			ln.id = old[i].id
+			ln.segments = carrySegments(old[i].segments, old[i].text, ln.text)
 		} else {
+			if ln.text != "" {
+				ln.segments = []segment{{text: ln.text}}
+			}
+
 			v.lastID++
 			ln.id = "line" + strconv.Itoa(v.lastID)
 		}

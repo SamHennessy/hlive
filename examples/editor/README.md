@@ -54,7 +54,8 @@ else, and may not show a problem that's only in how the window is put on screen.
 - The textarea is as big as its text (CSS `field-sizing`, which needs Safari 26.2 or Chrome 123), and sits on top of
   the coloured text in the same grid cell. The element around them scrolls both, so they can't get out of step.
 - Each line has an ID and its element is reused until the line changes, so HLive only sends the lines that changed.
-- Typing never waits for the parser. Changed lines are shown uncoloured straight away, then coloured when it's done.
+- Typing never waits for the parser. A changed line is shown straight away with the colours it had, and what was typed
+  gets the colour of what it's next to. The parser then corrects it, which mostly changes nothing.
 - Opening and saving are native menus and dialogs (`main.go`).
 - `hlivewails` serves HLive pages from the Wails asset server, and swaps HLive's WebSocket for a Wails stream. No network
   port is opened, and HLive itself isn't changed. Each page is given an ID, which it sends back when it connects.
