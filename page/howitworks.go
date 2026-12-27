@@ -126,10 +126,10 @@ body                      body
 └─ button                 └─ button
    └─ "Clicks: 0"            └─ "Clicks: 1"   ◀─ different`)),
 			l.T("p", "This is called a diff. Only the button's text is different, so that's all it sends:"),
-			l.T("div", l.Class("code-block"), l.T("code", "d|u|5|>0|t|Q2xpY2tzOiAx")),
+			l.T("div", l.Class("code-block"), l.T("code", "d|u|5|>0|t|Clicks: 1")),
 			l.T("p",
 				"It says: a difference (", inlineCode("d"), "), update (", inlineCode("u"), "), in component ", inlineCode("5"), ", its first child (",
-				inlineCode(">0"), "), the text (", inlineCode("t"), "). The last part is \"Clicks: 1\", encoded as base64.",
+				inlineCode(">0"), "), the text (", inlineCode("t"), "). The last part is the new text.",
 			),
 
 			l.T("h3", l.Attrs{"id": "step-apply"}, "5. The Browser Makes the Change"),
@@ -151,11 +151,11 @@ body                      body
 						"script has run.",
 				),
 				l.T("li",
-					l.T("strong", "Download very little. "), "An empty page is about 16 KB, or 5 KB if it's compressed. That includes all of HLive's "+
+					l.T("strong", "Download very little. "), "An empty page is about 17 KB, or 6 KB if it's compressed. That includes all of HLive's "+
 						"JavaScript, and it doesn't grow with the amount of Go code you write.",
 				),
 				l.T("li",
-					l.T("strong", "Only send what changed. "), "The update above is 24 bytes. The user's device doesn't have to work out what to do, "+
+					l.T("strong", "Only send what changed. "), "The update above is 21 bytes. The user's device doesn't have to work out what to do, "+
 						"so it can be an old phone.",
 				),
 				l.T("li",

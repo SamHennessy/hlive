@@ -111,6 +111,31 @@ btn.Add(l.On("click", func(ctx context.Context, _ l.Event) {
 					". An element was removed, or its event bindings changed. They're not called for the elements inside of it.",
 				),
 			),
+			l.T("h3", l.Attrs{"id": "track"}, "Finding Your Elements"),
+			l.T("p",
+				"Searching the whole page after every message is slow when the page is large. ", inlineCode("hlive.track"), " keeps a list of the "+
+					"elements that match a selector, and only looks at what each message changed. This is all of the JavaScript for ",
+				l.T("a", l.Attrs{"href": "/hlivekit/scroll"}, "HLiveKit's scroll top"), ":",
+			),
+			highlightBlock("javascript", `if (!hlive.afterMessage.has("hscrollTop")) {
+	const scrolled = hlive.track("[data-scrollTop]");
+
+	hlive.afterMessage.set("hscrollTop", () => {
+		scrolled().forEach((el) => {
+			el.scrollTop = Number(el.getAttribute("data-scrollTop"));
+		});
+	});
+}`),
+			l.T("ul",
+				l.T("li",
+					"Call ", inlineCode("track"), " once, and the function that it returns once in each ", inlineCode("afterMessage"),
+					". It would miss changes if it was only called sometimes.",
+				),
+				l.T("li",
+					"The selector can only be about the element's own attributes, like ", inlineCode("[data-example]"), ". Something like ",
+					inlineCode(".open [data-example]"), " won't notice when the parent changes.",
+				),
+			),
 			l.T("p",
 				"Your script can read the page, and change things that HLive doesn't know about, like focus and scrolling. If it adds, removes, or "+
 					"moves nodes, HLive won't be able to find the right place for its changes.",
