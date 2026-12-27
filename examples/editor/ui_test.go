@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SamHennessy/hlivedocs/examples/editor/hlivewails/wailstest"
+	"github.com/SamHennessy/hlive/hlivewails/wailstest"
 )
 
 const uiLines = 800

@@ -6,7 +6,7 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/SamHennessy/hlivedocs/examples/editor/hlivewails"
+	"github.com/SamHennessy/hlive/hlivewails"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 

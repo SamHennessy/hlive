@@ -40,10 +40,10 @@ UITEST_SNAPSHOTS=/tmp/editor-shots go test -tags uitest -run UI -v .
 With `UITEST_SNAPSHOTS` set, that folder gets pictures of the window, and `run.mp4`, a video of the whole run. The tests
 are slowed down so the video can be followed.
 
-They use `hlivewails/wailstest`, which gives the app's own window the same key and mouse events that macOS does, runs
-JavaScript in the page, and saves pictures and video of what the web view is showing. Nothing is typed into other apps
-and no permissions are needed. The pictures are drawn by the web view on request, so they have the page and nothing
-else, and may not show a problem that's only in how the window is put on screen.
+They use `wailstest`, which is part of `hlivewails`. It gives the app's own window the same key and mouse events that
+macOS does, runs JavaScript in the page, and saves pictures and video of what the web view is showing. Nothing is typed
+into other apps and no permissions are needed. The pictures are drawn by the web view on request, so they have the page
+and nothing else, and may not show a problem that's only in how the window is put on screen.
 
 Between them the tests cover typing, deleting, the Tab key, select all, undo and redo, undo after opening a file,
 clicking, the colours while typing and after the parser has run, comments over several lines, picking the language,
@@ -69,11 +69,12 @@ browser.
 - Opening and saving are native menus and dialogs (`main.go`). Each file that's opened gets a new textarea, so the
   cursor starts at the top and undo doesn't reach back into the last file. HLive would change the old textarea to match
   the new one, so it's marked with `l.AttrOwnElement`.
-- `hlivewails` serves HLive pages from the Wails asset server, and swaps HLive's WebSocket for a Wails stream. No network
-  port is opened, and HLive itself isn't changed. Each page is given an ID, which it sends back when it connects.
+- `hlivewails`, a module in the HLive repository, serves HLive pages from the Wails asset server, and swaps HLive's
+  WebSocket for a Wails stream. No network port is opened. Each page is given an ID, which it sends back when it
+  connects.
 
-The only JavaScript of our own is `hlivewails/socket.js`, and `assets/editor.js` for three things that need to know
-where the cursor is, which the server doesn't. It makes the Tab key type a tab, it keeps the cursor's line in view by
+The only JavaScript of our own is `assets/editor.js`, for three things that need to know where the cursor is, which
+the server doesn't. It makes the Tab key type a tab, it keeps the cursor's line in view by
 scrolling as little as possible, where a browser would jump half a page, and it gives the textarea of a file that's
 just been opened the focus.
 

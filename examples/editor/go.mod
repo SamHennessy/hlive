@@ -4,6 +4,7 @@ go 1.26.2
 
 require (
 	github.com/SamHennessy/hlive v0.8.0
+	github.com/SamHennessy/hlive/hlivewails v0.0.0
 	github.com/odvcencio/gotreesitter v0.20.8
 	github.com/wailsapp/wails/v3 v3.2.0
 )
@@ -35,3 +36,5 @@ require (
 )
 
 replace github.com/SamHennessy/hlive => ../../../hlive
+
+replace github.com/SamHennessy/hlive/hlivewails => ../../../hlive/hlivewails
