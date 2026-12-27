@@ -13,7 +13,6 @@ html, body {
 
     position: relative;
     height: 100%;
-    overflow: hidden;
     color: #f8f8f2;
     font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     tab-size: 4;
@@ -71,11 +70,24 @@ html, body {
     background: transparent;
 }
 
-/* As big as the code. From not scrolled, to scrolled as far as it goes. */
+/*
+ * The coloured text is as big as the code, so it has to be cut off. It's clip and not hidden, as something that's
+ * hidden can still be scrolled, and the browser does that to show the cursor, which moves the textarea out of view.
+ */
+.highlight-clip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: clip;
+    pointer-events: none;
+}
+
+/* From not scrolled, to scrolled as far as it goes */
 .highlight-x {
     width: max-content;
     min-width: var(--view-width);
-    pointer-events: none;
     animation: scroll-x linear both;
     animation-timeline: --scroll-x;
 }

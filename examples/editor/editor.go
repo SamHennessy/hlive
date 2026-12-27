@@ -49,8 +49,10 @@ func (e *Editor) Page(_ context.Context) *l.Page {
 	}))
 
 	v.root = l.CM("div", l.Class("editor"),
-		l.T("div", l.Class("highlight-x"), l.Attrs{"aria-hidden": "true"},
-			l.T("div", l.Class("highlight"), v.shown),
+		l.T("div", l.Class("highlight-clip"), l.Attrs{"aria-hidden": "true"},
+			l.T("div", l.Class("highlight-x"),
+				l.T("div", l.Class("highlight"), v.shown),
+			),
 		),
 		v.input,
 	)
