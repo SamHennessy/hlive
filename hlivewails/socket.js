@@ -35,6 +35,3 @@ window.WebSocket = function (url, ...rest) {
 
     return conn;
 };
-
-// HLive's own Wails support is for older versions of Wails, so have it use the socket instead
-hlive.connectWails2 = hlive.connectWails3 = () => hlive.connect();
