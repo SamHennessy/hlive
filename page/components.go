@@ -74,6 +74,7 @@ func siteNav() []navSection {
 				{"Overview", "/demos"},
 				{"Data Table", "/demos/data-table"},
 				{"10,000 Clickers", "/demos/clickers"},
+				{"Latency", "/demos/latency"},
 			},
 		},
 		{
