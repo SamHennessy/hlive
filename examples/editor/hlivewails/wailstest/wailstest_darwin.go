@@ -1,11 +1,12 @@
 package wailstest
 
 /*
-#cgo CFLAGS: -x objective-c -fblocks
-#cgo LDFLAGS: -framework Cocoa -framework WebKit
+#cgo CFLAGS: -x objective-c -fblocks -fobjc-arc
+#cgo LDFLAGS: -framework Cocoa -framework WebKit -framework AVFoundation -framework CoreMedia -framework CoreVideo
 
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#import <AVFoundation/AVFoundation.h>
 
 static WKWebView *wtFindWebView(NSView *view) {
 	if ([view isKindOfClass:[WKWebView class]]) {
@@ -27,20 +28,20 @@ static void *wtWebView(void *nsWindow) {
 	__block WKWebView *found = nil;
 
 	dispatch_sync(dispatch_get_main_queue(), ^{
-		found = wtFindWebView([(NSWindow *)nsWindow contentView]);
+		found = wtFindWebView([(__bridge NSWindow *)nsWindow contentView]);
 	});
 
-	return found;
+	return (__bridge void *)found;
 }
 
 // A web view only takes key events when it's the one being typed in, in the active window.
 static void wtFocus(void *nsWindow, void *webView) {
 	dispatch_sync(dispatch_get_main_queue(), ^{
-		NSWindow *window = (NSWindow *)nsWindow;
+		NSWindow *window = (__bridge NSWindow *)nsWindow;
 
 		[NSApp activateIgnoringOtherApps:YES];
 		[window makeKeyAndOrderFront:nil];
-		[window makeFirstResponder:(WKWebView *)webView];
+		[window makeFirstResponder:(__bridge WKWebView *)webView];
 	});
 }
 
@@ -52,7 +53,7 @@ static char *wtEval(void *webView, const char *js, int timeoutMS, int *failed) {
 	__block int bad = 0;
 
 	dispatch_async(dispatch_get_main_queue(), ^{
-		[(WKWebView *)webView callAsyncJavaScript:source arguments:nil inFrame:nil inContentWorld:[WKContentWorld pageWorld]
+		[(__bridge WKWebView *)webView callAsyncJavaScript:source arguments:nil inFrame:nil inContentWorld:[WKContentWorld pageWorld]
 			completionHandler:^(id result, NSError *error) {
 				if (error != nil) {
 					bad = 1;
@@ -85,8 +86,8 @@ static void wtKey(void *nsWindow, void *webView, unsigned short keyCode, const c
 	NSString *plain = [NSString stringWithUTF8String:plainChars];
 
 	dispatch_sync(dispatch_get_main_queue(), ^{
-		NSWindow *window = (NSWindow *)nsWindow;
-		WKWebView *view = (WKWebView *)webView;
+		NSWindow *window = (__bridge NSWindow *)nsWindow;
+		WKWebView *view = (__bridge WKWebView *)webView;
 
 		NSEvent *down = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags
 			timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:[window windowNumber] context:nil
@@ -107,8 +108,8 @@ static void wtKey(void *nsWindow, void *webView, unsigned short keyCode, const c
 // Clicks a point in the web view, measured from its top left like the page does.
 static void wtClick(void *nsWindow, void *webView, double x, double y) {
 	dispatch_sync(dispatch_get_main_queue(), ^{
-		NSWindow *window = (NSWindow *)nsWindow;
-		WKWebView *view = (WKWebView *)webView;
+		NSWindow *window = (__bridge NSWindow *)nsWindow;
+		WKWebView *view = (__bridge WKWebView *)webView;
 		NSPoint inView = NSMakePoint(x, [view isFlipped] ? y : [view bounds].size.height - y);
 		NSPoint inWindow = [view convertPoint:inView toView:nil];
 
@@ -131,7 +132,7 @@ static int wtSnapshot(void *webView, const char *path, int timeoutMS) {
 	__block int failed = 1;
 
 	dispatch_async(dispatch_get_main_queue(), ^{
-		[(WKWebView *)webView takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *image, NSError *error) {
+		[(__bridge WKWebView *)webView takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *image, NSError *error) {
 			if (image != nil) {
 				NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithData:[image TIFFRepresentation]];
 				NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
@@ -148,6 +149,142 @@ static int wtSnapshot(void *webView, const char *path, int timeoutMS) {
 	}
 
 	return failed;
+}
+
+// A video being made, one picture of the web view at a time.
+@interface WTRecording : NSObject
+@property(strong) NSString *path;
+@property(strong) AVAssetWriter *writer;
+@property(strong) AVAssetWriterInput *input;
+@property(strong) AVAssetWriterInputPixelBufferAdaptor *adaptor;
+@property double lastTime;
+@end
+
+@implementation WTRecording
+@end
+
+static void *wtRecordStart(const char *path) {
+	WTRecording *rec = [[WTRecording alloc] init];
+	rec.path = [NSString stringWithUTF8String:path];
+	rec.lastTime = -1;
+
+	return (void *)CFBridgingRetain(rec);
+}
+
+// The video is the size of the first picture.
+static BOOL wtRecordSetUp(WTRecording *rec, CGImageRef image) {
+	// H.264 needs even sizes
+	size_t width = CGImageGetWidth(image) & ~(size_t)1, height = CGImageGetHeight(image) & ~(size_t)1;
+	NSURL *url = [NSURL fileURLWithPath:rec.path];
+
+	[[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+
+	NSError *error = nil;
+	rec.writer = [AVAssetWriter assetWriterWithURL:url fileType:AVFileTypeMPEG4 error:&error];
+	if (rec.writer == nil) {
+		return NO;
+	}
+
+	rec.input = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:@{
+		AVVideoCodecKey: AVVideoCodecTypeH264, AVVideoWidthKey: @(width), AVVideoHeightKey: @(height),
+	}];
+	rec.input.expectsMediaDataInRealTime = YES;
+	rec.adaptor = [AVAssetWriterInputPixelBufferAdaptor assetWriterInputPixelBufferAdaptorWithAssetWriterInput:rec.input
+		sourcePixelBufferAttributes:@{
+			(NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+			(NSString *)kCVPixelBufferWidthKey: @(width), (NSString *)kCVPixelBufferHeightKey: @(height),
+		}];
+
+	[rec.writer addInput:rec.input];
+
+	if (![rec.writer startWriting]) {
+		return NO;
+	}
+
+	[rec.writer startSessionAtSourceTime:kCMTimeZero];
+
+	return YES;
+}
+
+// Adds a picture of the web view as it is now, seconds is how long it's been since the first. Returns 0 if it worked.
+static int wtRecordFrame(void *recording, void *webView, double seconds, int timeoutMS) {
+	WTRecording *rec = (__bridge WTRecording *)recording;
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	__block NSImage *picture = nil;
+
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[(__bridge WKWebView *)webView takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *image, NSError *error) {
+			picture = image;
+			dispatch_semaphore_signal(done);
+		}];
+	});
+
+	if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, (int64_t)timeoutMS * NSEC_PER_MSEC)) != 0
+		|| picture == nil) {
+		return 1;
+	}
+
+	CGImageRef image = [picture CGImageForProposedRect:NULL context:nil hints:nil];
+	if (image == NULL) {
+		return 1;
+	}
+
+	if (rec.writer == nil && !wtRecordSetUp(rec, image)) {
+		return 1;
+	}
+
+	// Each one has to be later than the last
+	if (seconds <= rec.lastTime || !rec.input.readyForMoreMediaData) {
+		return 0;
+	}
+
+	CVPixelBufferRef buffer = NULL;
+	if (CVPixelBufferPoolCreatePixelBuffer(NULL, rec.adaptor.pixelBufferPool, &buffer) != kCVReturnSuccess) {
+		return 1;
+	}
+
+	CVPixelBufferLockBaseAddress(buffer, 0);
+
+	size_t width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer);
+	CGColorSpaceRef colours = CGColorSpaceCreateDeviceRGB();
+	CGContextRef context = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(buffer), width, height, 8,
+		CVPixelBufferGetBytesPerRow(buffer), colours, kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
+
+	CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
+	CGContextRelease(context);
+	CGColorSpaceRelease(colours);
+	CVPixelBufferUnlockBaseAddress(buffer, 0);
+
+	BOOL added = [rec.adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMakeWithSeconds(seconds, 600)];
+	CVPixelBufferRelease(buffer);
+
+	if (added) {
+		rec.lastTime = seconds;
+	}
+
+	return added ? 0 : 1;
+}
+
+// Finishes the file. Returns 0 if it worked.
+static int wtRecordStop(void *recording, int timeoutMS) {
+	WTRecording *rec = CFBridgingRelease(recording);
+
+	if (rec.writer == nil) {
+		return 1;
+	}
+
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+
+	[rec.input markAsFinished];
+	[rec.writer finishWritingWithCompletionHandler:^{
+		dispatch_semaphore_signal(done);
+	}];
+
+	if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, (int64_t)timeoutMS * NSEC_PER_MSEC)) != 0) {
+		return 1;
+	}
+
+	return rec.writer.status == AVAssetWriterStatusCompleted ? 0 : 1;
 }
 */
 import "C"
@@ -214,6 +351,10 @@ var keyCodes = map[rune]uint16{
 
 // Window is the window of a Wails app that's running.
 type Window struct {
+	// Pause is how long to wait after each key press and click. Set it when recording, so there's time to see what
+	// each one did.
+	Pause time.Duration
+
 	nsWindow unsafe.Pointer
 	webView  unsafe.Pointer
 }
@@ -323,6 +464,7 @@ func (w *Window) Key(name string, modifiers ...Modifier) error {
 	defer C.free(unsafe.Pointer(chars))
 
 	C.wtKey(w.nsWindow, w.webView, C.ushort(k.code), chars, chars, C.ulong(flags))
+	time.Sleep(w.Pause)
 
 	return nil
 }
@@ -346,6 +488,7 @@ func (w *Window) Type(text string) error {
 // Click presses the mouse button at a point in the page, in CSS pixels from its top left.
 func (w *Window) Click(x, y float64) {
 	C.wtClick(w.nsWindow, w.webView, C.double(x), C.double(y))
+	time.Sleep(w.Pause)
 }
 
 // Snapshot saves a PNG of what the web view is showing.
@@ -358,4 +501,62 @@ func (w *Window) Snapshot(path string) error {
 	}
 
 	return nil
+}
+
+// framesPerSecond is how often a recording takes a picture, if the web view can keep up.
+const framesPerSecond = 30
+
+// Recording is a video that's being made of a window.
+type Recording struct {
+	stop   chan struct{}
+	done   chan struct{}
+	frames int
+	err    error
+}
+
+// Record starts making an MP4 video of what the web view shows, until Stop is called. It's made from pictures of the
+// web view, so it has the page and nothing else: not the mouse pointer, the menus, or the window's frame.
+func (w *Window) Record(path string) *Recording {
+	file := C.CString(path)
+	defer C.free(unsafe.Pointer(file))
+
+	rec := &Recording{stop: make(chan struct{}), done: make(chan struct{})}
+	native := C.wtRecordStart(file)
+
+	go func() {
+		defer close(rec.done)
+
+		start := time.Now()
+		tick := time.NewTicker(time.Second / framesPerSecond)
+		defer tick.Stop()
+
+		for running := true; running; {
+			select {
+			case <-rec.stop:
+				// One last picture, of how it ended
+				running = false
+			case <-tick.C:
+			}
+
+			if C.wtRecordFrame(native, w.webView, C.double(time.Since(start).Seconds()), C.int(Timeout.Milliseconds())) == 0 {
+				rec.frames++
+			}
+		}
+
+		if C.wtRecordStop(native, C.int(Timeout.Milliseconds())) != 0 {
+			rec.err = fmt.Errorf("wailstest: recording to %s failed", path)
+		} else if rec.frames == 0 {
+			rec.err = fmt.Errorf("wailstest: recording to %s has no pictures", path)
+		}
+	}()
+
+	return rec
+}
+
+// Stop finishes the video.
+func (r *Recording) Stop() error {
+	close(r.stop)
+	<-r.done
+
+	return r.err
 }

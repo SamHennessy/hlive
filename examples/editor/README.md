@@ -37,10 +37,13 @@ run when asked for, and they're macOS only:
 UITEST_SNAPSHOTS=/tmp/editor-shots go test -tags uitest -run UI -v .
 ```
 
+With `UITEST_SNAPSHOTS` set, that folder gets pictures of the window, and `run.mp4`, a video of the whole run. The tests
+are slowed down so the video can be followed.
+
 They use `hlivewails/wailstest`, which gives the app's own window the same key and mouse events that macOS does, runs
-JavaScript in the page, and saves pictures of what the web view is showing. Nothing is typed into other apps and no
-permissions are needed. A picture is drawn by the web view on request, so it may not show a problem that's only in
-how the window is put on screen.
+JavaScript in the page, and saves pictures and video of what the web view is showing. Nothing is typed into other apps
+and no permissions are needed. The pictures are drawn by the web view on request, so they have the page and nothing
+else, and may not show a problem that's only in how the window is put on screen.
 
 ## How it works
 

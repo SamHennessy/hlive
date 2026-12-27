@@ -5,7 +5,8 @@
 //
 //	go test -tags uitest -run UI .
 //
-// Set UITEST_SNAPSHOTS to a folder to keep pictures of the window.
+// Set UITEST_SNAPSHOTS to a folder to keep pictures of the window, and a video of the whole run. The tests are slowed
+// down when it's set, so the video can be followed.
 
 package main
 
@@ -17,6 +18,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SamHennessy/hlivedocs/examples/editor/hlivewails/wailstest"
 )
@@ -79,6 +81,21 @@ func TestMain(m *testing.M) {
 			fmt.Println(err)
 
 			return
+		}
+
+		if dir := os.Getenv("UITEST_SNAPSHOTS"); dir != "" {
+			ui.Pause = 150 * time.Millisecond
+
+			recording := ui.Record(filepath.Join(dir, "run.mp4"))
+			defer func() {
+				// So how it ended is in the video
+				time.Sleep(time.Second)
+
+				if err := recording.Stop(); err != nil {
+					fmt.Println(err)
+					code = 1
+				}
+			}()
 		}
 
 		code = m.Run()
