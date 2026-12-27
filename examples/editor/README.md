@@ -30,8 +30,8 @@ browser may not be the same kind as the desktop app's web view.
   copy and paste, and keyboard input for every language, for free.
 - Behind it is the same text with syntax colours, made in Go (`highlight.go`, using gotreesitter) and kept up to date by
   HLive each time the textarea changes (`editor.go`).
-- The textarea does the scrolling, so the cursor moves the text a line at a time. The coloured text follows it with a
-  CSS scroll-driven animation (`assets/app.css`), not JavaScript. That needs a recent web view (Safari 26 or later).
+- The textarea is as big as its text (CSS `field-sizing`, which needs Safari 26.2 or Chrome 123), and sits on top of
+  the coloured text in the same grid cell. The element around them scrolls both, so they can't get out of step.
 - Each line has an ID and its element is reused until the line changes, so HLive only sends the lines that changed.
 - Typing never waits for the parser. Changed lines are shown uncoloured straight away, then coloured when it's done.
 - Opening and saving are native menus and dialogs (`main.go`).
@@ -39,8 +39,8 @@ browser may not be the same kind as the desktop app's web view.
   port is opened, and HLive itself isn't changed. Each page is given an ID, which it sends back when it connects.
 
 The only JavaScript of our own is `hlivewails/socket.js`, and `assets/editor.js` for two things that need to know where
-the cursor is, which the server doesn't. It makes the Tab key type a tab, and when the cursor goes out of view it scrolls
-by a line, where a browser would jump half a page.
+the cursor is, which the server doesn't. It makes the Tab key type a tab, and it keeps the cursor's line in view by
+scrolling as little as possible, where a browser would jump half a page.
 
 ## Known gaps
 

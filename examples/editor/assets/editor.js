@@ -13,8 +13,8 @@ document.addEventListener("keydown", (evt) => {
     document.execCommand("insertText", false, "\t");
 });
 
-// When the cursor is moved out of view a browser scrolls it to the middle, which is a jump of half a page. Editors move
-// the text by as little as they can, so that's what we change it to, before it's drawn.
+// Keeps the cursor's line in view, moving the text by as little as possible like other editors. Left to itself a
+// browser scrolls the cursor to the middle, which is a jump of half a page, and they don't all do it the same way.
 document.addEventListener("keydown", (evt) => {
     const el = evt.target;
 
@@ -22,24 +22,30 @@ document.addEventListener("keydown", (evt) => {
         return;
     }
 
-    const before = el.scrollTop;
+    const editor = el.closest(".editor");
+    const before = {top: editor.scrollTop, start: el.selectionStart, end: el.selectionEnd, length: el.value.length};
 
+    // After the key has done what it does, and before that's drawn
     requestAnimationFrame(() => {
-        if (el.scrollTop === before) {
+        const moved = el.selectionStart !== before.start || el.selectionEnd !== before.end;
+
+        if (!moved && el.value.length === before.length) {
             return;
         }
 
         const style = getComputedStyle(el);
         const lineHeight = parseFloat(style.lineHeight);
+        // Keep the gap above the first line, and below the last
+        const gap = parseFloat(style.paddingTop);
         const cursor = el.selectionDirection === "backward" ? el.selectionStart : el.selectionEnd;
-        const top = parseFloat(style.paddingTop) + (el.value.slice(0, cursor).split("\n").length - 1) * lineHeight;
+        const top = gap + (el.value.slice(0, cursor).split("\n").length - 1) * lineHeight;
 
-        if (top < before) {
-            el.scrollTop = top;
-        } else if (top + lineHeight > before + el.clientHeight) {
-            el.scrollTop = top + lineHeight - el.clientHeight;
+        if (top - gap < before.top) {
+            editor.scrollTop = top - gap;
+        } else if (top + lineHeight + gap > before.top + editor.clientHeight) {
+            editor.scrollTop = top + lineHeight + gap - editor.clientHeight;
         } else {
-            el.scrollTop = before;
+            editor.scrollTop = before.top;
         }
     });
 });
