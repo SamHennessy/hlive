@@ -2,17 +2,21 @@
 //
 // HLive's own browser code is used unchanged. The pages are served by the Wails asset server, and HLive's WebSocket is
 // swapped for a Wails stream, so no network port is opened.
+//
+// Build the app with the server tag and Wails serves it to web browsers instead, on localhost. That's a way to try the
+// app with a browser's developer tools, or to have it driven by a tool that can control a browser.
 package hlivewails
 
 import (
 	"context"
+	"crypto/rand"
 	_ "embed"
 	"encoding/json"
 	"io/fs"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/SamHennessy/hlive"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -24,31 +28,37 @@ var socketJS []byte
 const (
 	socketPath = "/hlivewails/socket.js"
 	streamName = "hlive"
+	pageIDName = "hlivewails-page"
 )
 
-// PageFunc makes the page for a window. The context is cancelled when the window loads another page.
+// A page that no browser has connected to is forgotten after this long.
+const connectTimeout = time.Minute
+
+// PageFunc makes the page for a window. The context is cancelled when the window has finished with the page.
 type PageFunc func(ctx context.Context) *hlive.Page
 
-type windowPage struct {
+type servedPage struct {
 	page      *hlive.Page
 	ctx       context.Context
 	cancel    context.CancelFunc
 	connected bool
 }
 
-// Bridge serves HLive pages to the windows of a Wails app.
+// Bridge serves HLive pages to the windows of a Wails app. It also works when the app is built with the server tag,
+// which serves it to web browsers instead.
 type Bridge struct {
 	mu     sync.Mutex
 	routes map[string]PageFunc
-	// The page each window is showing, by window ID
-	windows map[uint]*windowPage
+	// The pages that have been sent to a window, by the ID we gave each one. The window sends it back when it
+	// connects, which is how we know which page it's showing.
+	pages map[string]*servedPage
 }
 
 // New makes a Wails app that can serve HLive pages. Files under /assets/ are served from assets, which can be nil.
 func New(options application.Options, assets fs.FS) (*application.App, *Bridge) {
 	bridge := &Bridge{
-		routes:  make(map[string]PageFunc),
-		windows: make(map[uint]*windowPage),
+		routes: make(map[string]PageFunc),
+		pages:  make(map[string]*servedPage),
 	}
 
 	var files http.Handler
@@ -102,55 +112,70 @@ func (b *Bridge) servePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Wails adds this header to every request from a window
-	id, err := strconv.ParseUint(r.Header.Get("x-wails-window-id"), 10, 32)
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+	id := rand.Text()
 
-		return
-	}
-
-	wp := &windowPage{}
-	wp.ctx, wp.cancel = context.WithCancel(context.Background())
-	wp.page = pageFunc(wp.ctx)
-	// A module, so it runs before HLive connects on DOMContentLoaded
-	wp.page.DOM().Head().Add(hlive.T("script", hlive.Attrs{"type": "module", "src": socketPath}))
+	sp := &servedPage{}
+	sp.ctx, sp.cancel = context.WithCancel(context.Background())
+	sp.page = pageFunc(sp.ctx)
+	sp.page.DOM().Head().Add(
+		hlive.T("meta", hlive.Attrs{"name": pageIDName, "content": id}),
+		// A module, so it runs before HLive connects on DOMContentLoaded
+		hlive.T("script", hlive.Attrs{"type": "module", "src": socketPath}),
+	)
 
 	b.mu.Lock()
-	if old, exists := b.windows[uint(id)]; exists {
-		old.cancel()
-	}
-	b.windows[uint(id)] = wp
+	b.pages[id] = sp
 	b.mu.Unlock()
 
-	if _, err := wp.page.RunRenderPipeline(r.Context(), w); err != nil {
+	time.AfterFunc(connectTimeout, func() {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+
+		if !sp.connected {
+			sp.cancel()
+			delete(b.pages, id)
+		}
+	})
+
+	if _, err := sp.page.RunRenderPipeline(r.Context(), w); err != nil {
 		hlive.Logger.Error("hlivewails: render page", "error", err)
 	}
 }
 
 // serveStream is the life of one connection from a window.
 func (b *Bridge) serveStream(conn *application.StreamConn) {
-	window := conn.Window()
-	if window == nil {
+	// The first message is the page's ID
+	id, err := conn.Receive()
+	if err != nil {
 		return
 	}
 
 	b.mu.Lock()
-	wp, found := b.windows[window.ID()]
-	reconnect := found && wp.connected
+	sp, found := b.pages[string(id)]
+	// A page can't be resumed
+	if found && sp.connected {
+		found = false
+	}
+
 	if found {
-		wp.connected = true
+		sp.connected = true
 	}
 	b.mu.Unlock()
 
-	// A page can't be resumed, so load a new one
-	if !found || reconnect {
-		window.Reload()
-
+	// Closing the connection makes socket.js load a new page
+	if !found {
 		return
 	}
 
-	ctx, cancel := context.WithCancel(wp.ctx)
+	defer func() {
+		sp.cancel()
+
+		b.mu.Lock()
+		delete(b.pages, string(id))
+		b.mu.Unlock()
+	}()
+
+	ctx, cancel := context.WithCancel(sp.ctx)
 	defer cancel()
 
 	toWindow := make(chan hlive.MessageWS)
@@ -190,7 +215,7 @@ func (b *Bridge) serveStream(conn *application.StreamConn) {
 		}
 	}()
 
-	if err := wp.page.ServeWS(ctx, conn.Name(), toWindow, fromWindow); err != nil && ctx.Err() == nil {
+	if err := sp.page.ServeWS(ctx, conn.Name(), toWindow, fromWindow); err != nil && ctx.Err() == nil {
 		hlive.Logger.Error("hlivewails: serve page", "error", err)
 	}
 }

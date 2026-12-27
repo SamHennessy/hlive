@@ -2,8 +2,16 @@
 import {WailsSocket} from "/wails/runtime.js";
 
 const decoder = new TextDecoder();
+const pageID = document.querySelector('meta[name="hlivewails-page"]').content;
 
-window.WebSocket = function () {
+const NativeWebSocket = window.WebSocket;
+
+window.WebSocket = function (url, ...rest) {
+    // Only HLive's connection is swapped. When Wails is serving browsers its streams are WebSockets themselves.
+    if (!new URL(url, location.href).searchParams.has("hlive")) {
+        return new NativeWebSocket(url, ...rest);
+    }
+
     const socket = new WailsSocket("hlive");
     const conn = {
         onopen: null,
@@ -16,9 +24,14 @@ window.WebSocket = function () {
         close: () => socket.close(),
     };
 
-    socket.onopen = () => conn.onopen?.({target: conn});
+    socket.onopen = () => {
+        // Which page this is, so the server can find it
+        socket.send(pageID);
+        conn.onopen?.({target: conn});
+    };
     socket.onmessage = (evt) => conn.onmessage?.({target: conn, data: decoder.decode(evt.data)});
-    socket.onclose = (evt) => conn.onclose?.({target: conn, code: evt.code, reason: evt.reason, wasClean: evt.wasClean});
+    // The server doesn't keep a page once its connection has gone, so get a new one
+    socket.onclose = () => hlive.reload() || hlive.showDisconnected("failed");
 
     return conn;
 };

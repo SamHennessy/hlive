@@ -12,6 +12,18 @@ go run . [file]
 
 On macOS the linker may warn about newer 'macOS' versions, the build still works.
 
+### In a web browser
+
+Build it with the `server` tag and Wails serves the same app to web browsers, on localhost, with no window:
+
+```bash
+WAILS_SERVER_PORT=3210 go run -tags server . [file]
+```
+
+Then open http://localhost:3210. That's for trying it with a browser's developer tools, or for having it driven by a
+tool that can control a browser, such as an AI agent. There are no menus, so a file can't be opened or saved, and the
+browser may not be the same kind as the desktop app's web view.
+
 ## How it works
 
 - The browser does the editing, in a `<textarea>` with invisible text. That gives us the cursor, selection, undo,
@@ -24,12 +36,14 @@ On macOS the linker may warn about newer 'macOS' versions, the build still works
 - Typing never waits for the parser. Changed lines are shown uncoloured straight away, then coloured when it's done.
 - Opening and saving are native menus and dialogs (`main.go`).
 - `hlivewails` serves HLive pages from the Wails asset server, and swaps HLive's WebSocket for a Wails stream. No network
-  port is opened, and HLive itself isn't changed.
+  port is opened, and HLive itself isn't changed. Each page is given an ID, which it sends back when it connects.
 
-The only JavaScript of our own is `assets/editor.js`, which makes the Tab key type a tab, and `hlivewails/socket.js`.
+The only JavaScript of our own is `hlivewails/socket.js`, and `assets/editor.js` for two things that need to know where
+the cursor is, which the server doesn't. It makes the Tab key type a tab, and when the cursor goes out of view it scrolls
+by a line, where a browser would jump half a page.
 
 ## Known gaps
 
 - After opening a file the cursor is at the end of it.
 - A new line doesn't keep the indent of the one before.
-- Only checked on macOS.
+- Only checked on macOS, and in Chromium using the server build.
