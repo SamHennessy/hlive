@@ -24,8 +24,10 @@ function hlivePreDisable (e) {
 }
 
 if (hlive.afterMessage.get("hpreDis") === undefined) {
+    const disabled = hlive.track("[data-hlive-pre-disable]");
+
     hlive.afterMessage.set("hpreDis", function () {
-        document.querySelectorAll("[data-hlive-pre-disable]").forEach(function (el) {
+        disabled().forEach(function (el) {
             el.addEventListener(el.getAttribute("data-hlive-pre-disable"), hlivePreDisable)
         });
     });

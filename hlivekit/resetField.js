@@ -4,9 +4,10 @@ if (hlive.afterMessage.get("hresetField") === undefined) {
     hlive.afterMessage.set("hresetField", function () {
         // The last reset done for each field
         const done = new WeakMap();
+        const fields = hlive.track("[data-hlive-reset-field]");
 
         return function () {
-            document.querySelectorAll("[data-hlive-reset-field]").forEach(function (el) {
+            fields().forEach(function (el) {
                 const id = el.getAttribute("data-hlive-reset-field");
 
                 if (done.get(el) === id) {

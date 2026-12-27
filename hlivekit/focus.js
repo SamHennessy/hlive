@@ -1,8 +1,10 @@
 // Give focus
 // Register plugin
-if (hlive.afterMessage.get("hfocue") === undefined) {
+if (hlive.afterMessage.get("hfocus") === undefined) {
+    const focused = hlive.track("[data-hlive-focus]");
+
     hlive.afterMessage.set("hfocus", function () {
-        document.querySelectorAll("[data-hlive-focus]").forEach(function (el) {
+        focused().forEach(function (el) {
             el.focus();
             if (el.selectionStart !== undefined) {
                 setTimeout(function () {
