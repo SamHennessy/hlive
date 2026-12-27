@@ -3,6 +3,7 @@
 .PHONY: test
 test:
 	go test ./...
+	cd hlivewails && go test ./...
 
 .PHONY: install-test
 install-test:
@@ -15,6 +16,7 @@ install-dev:
 .PHONY: format
 format:
 	go mod tidy
+	cd hlivewails && go mod tidy
 	gofumpt -l -w ./
 
 # Run static code analysis
