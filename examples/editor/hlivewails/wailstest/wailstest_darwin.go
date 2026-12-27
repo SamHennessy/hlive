@@ -34,6 +34,17 @@ static void *wtWebView(void *nsWindow) {
 	return (__bridge void *)found;
 }
 
+// The window's title, copied into a new C string.
+static char *wtTitle(void *nsWindow) {
+	__block char *title = NULL;
+
+	dispatch_sync(dispatch_get_main_queue(), ^{
+		title = strdup([[(__bridge NSWindow *)nsWindow title] UTF8String]);
+	});
+
+	return title;
+}
+
 // A web view only takes key events when it's the one being typed in, in the active window.
 static void wtFocus(void *nsWindow, void *webView) {
 	dispatch_sync(dispatch_get_main_queue(), ^{
@@ -79,6 +90,38 @@ static char *wtEval(void *webView, const char *js, int timeoutMS, int *failed) {
 	return answer;
 }
 
+// macOS makes one undo step of what's changed while it hands out an event. Our key presses don't come from it, so one
+// undo would take back every key since the last real event. This sends an event that does nothing through the app, and
+// waits for it, which ends the step as a real key would.
+static void wtEndEvent(void) {
+	static const short subtype = 0x7774;
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	__block id monitor = nil;
+
+	dispatch_sync(dispatch_get_main_queue(), ^{
+		monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskApplicationDefined
+			handler:^NSEvent *(NSEvent *event) {
+				if ([event subtype] != subtype) {
+					return event;
+				}
+
+				dispatch_semaphore_signal(done);
+
+				return nil;
+			}];
+
+		[NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0
+			timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:0 context:nil subtype:subtype data1:0
+			data2:0] atStart:NO];
+	});
+
+	dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
+
+	dispatch_sync(dispatch_get_main_queue(), ^{
+		[NSEvent removeMonitor:monitor];
+	});
+}
+
 // Sends a key press, down then up. Menu shortcuts are tried first, as macOS does.
 static void wtKey(void *nsWindow, void *webView, unsigned short keyCode, const char *chars, const char *plainChars,
 	unsigned long flags) {
@@ -103,6 +146,8 @@ static void wtKey(void *nsWindow, void *webView, unsigned short keyCode, const c
 		[view keyDown:down];
 		[view keyUp:up];
 	});
+
+	wtEndEvent();
 }
 
 // Clicks a point in the web view, measured from its top left like the page does.
@@ -207,7 +252,17 @@ static BOOL wtRecordSetUp(WTRecording *rec, CGImageRef image) {
 }
 
 // Adds a picture of the web view as it is now, seconds is how long it's been since the first. Returns 0 if it worked.
+static int wtRecordFrameInPool(void *recording, void *webView, double seconds, int timeoutMS);
+
+// Go's threads have no autorelease pool, and without one every picture is kept. They're shared with the web view's own
+// processes, which are stopped when there are too many, and that reloads the page.
 static int wtRecordFrame(void *recording, void *webView, double seconds, int timeoutMS) {
+	@autoreleasepool {
+		return wtRecordFrameInPool(recording, webView, seconds, timeoutMS);
+	}
+}
+
+static int wtRecordFrameInPool(void *recording, void *webView, double seconds, int timeoutMS) {
 	WTRecording *rec = (__bridge WTRecording *)recording;
 	dispatch_semaphore_t done = dispatch_semaphore_create(0);
 	__block NSImage *picture = nil;
@@ -293,6 +348,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -385,6 +441,14 @@ func (w *Window) Focus() {
 	C.wtFocus(w.nsWindow, w.webView)
 }
 
+// Title is what's in the window's title bar.
+func (w *Window) Title() string {
+	title := C.wtTitle(w.nsWindow)
+	defer C.free(unsafe.Pointer(title))
+
+	return C.GoString(title)
+}
+
 // Eval runs JavaScript in the page, as the body of an async function, and decodes what it returns into result, which
 // can be nil. For example:
 //
@@ -463,7 +527,17 @@ func (w *Window) Key(name string, modifiers ...Modifier) error {
 	chars := C.CString(k.chars)
 	defer C.free(unsafe.Pointer(chars))
 
-	C.wtKey(w.nsWindow, w.webView, C.ushort(k.code), chars, chars, C.ulong(flags))
+	// What macOS calls the characters ignoring modifiers still has Shift applied, and it's what a menu shortcut like
+	// Shift+Command+Z is matched against
+	shifted := k.chars
+	if flags&uint(Shift) != 0 {
+		shifted = strings.ToUpper(shifted)
+	}
+
+	plain := C.CString(shifted)
+	defer C.free(unsafe.Pointer(plain))
+
+	C.wtKey(w.nsWindow, w.webView, C.ushort(k.code), chars, plain, C.ulong(flags))
 	time.Sleep(w.Pause)
 
 	return nil

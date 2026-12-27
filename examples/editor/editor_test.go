@@ -146,3 +146,163 @@ func TestCarrySegments(t *testing.T) {
 		}
 	}
 }
+
+func TestHighlighterStale(t *testing.T) {
+	h := NewHighlighter()
+
+	if lines := h.Lines("a.go", "package main\n", func() bool { return true }); lines != nil {
+		t.Errorf("stale work should be dropped, got %v", lines)
+	}
+
+	// And it still works for the next one
+	if lines := h.Lines("a.go", "package main\n", notStale); len(lines) != 2 {
+		t.Errorf("got %d lines", len(lines))
+	}
+}
+
+func TestHighlighterPicksTheLanguageFromTheName(t *testing.T) {
+	h := NewHighlighter()
+	source := "def f():\n    return 1\n"
+
+	python := h.Lines("a.py", source, notStale)
+	if len(python) != 3 || python[0][0] != (segment{class: "gild-keyword", text: "def"}) {
+		t.Errorf("as Python it's %v", python)
+	}
+
+	text := h.Lines("a.txt", source, notStale)
+	if len(text) != 3 || len(text[0]) != 1 || text[0][0] != (segment{text: "def f():"}) {
+		t.Errorf("as text it's %v", text)
+	}
+}
+
+func TestHighlighterEmpty(t *testing.T) {
+	lines := NewHighlighter().Lines("a.go", "", notStale)
+	if len(lines) != 1 || len(lines[0]) != 0 {
+		t.Errorf("got %v", lines)
+	}
+}
+
+func TestViewColour(t *testing.T) {
+	v := &view{shown: newShown()}
+	v.setText("one\ntwo")
+
+	before := append([]line(nil), v.lines...)
+
+	// For text with a different number of lines, so it's out of date
+	v.colour([][]segment{{{class: "a", text: "one"}}})
+
+	if v.lines[0].el != before[0].el {
+		t.Error("colours for other text were used")
+	}
+
+	v.colour([][]segment{{{class: "a", text: "one"}}, {{text: "two"}}})
+
+	if v.lines[0].el == before[0].el || v.lines[0].segments[0].class != "a" {
+		t.Error("the first line wasn't coloured")
+	}
+
+	if v.lines[0].id != before[0].id {
+		t.Error("a coloured line keeps its ID")
+	}
+
+	if v.lines[1].el != before[1].el {
+		t.Error("a line with the same colours got a new element")
+	}
+}
+
+func TestViewTypingCarriesColours(t *testing.T) {
+	v := &view{shown: newShown()}
+	v.setText("// note")
+	v.colour([][]segment{{{class: "gild-comment", text: "// note"}}})
+
+	v.setText("// notes")
+
+	if got := v.lines[0].segments; len(got) != 1 || got[0] != (segment{class: "gild-comment", text: "// notes"}) {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestViewRemovesLines(t *testing.T) {
+	v := &view{shown: newShown()}
+	v.setText("one\ntwo\nthree")
+
+	before := append([]line(nil), v.lines...)
+
+	v.setText("one\nthree")
+
+	if len(v.lines) != 2 || v.lines[0].el != before[0].el || v.lines[1].el != before[2].el {
+		t.Error("the lines that are left should keep their elements")
+	}
+
+	v.setText("")
+
+	if len(v.lines) != 1 || v.lines[0].text != "" {
+		t.Errorf("no text is one empty line, got %d", len(v.lines))
+	}
+}
+
+func TestDocument(t *testing.T) {
+	doc := NewDocument()
+
+	if doc.Name() != untitled || doc.Path() != "" || doc.Modified() || doc.Text() == "" {
+		t.Errorf("a new document is %q at %q, modified %v", doc.Name(), doc.Path(), doc.Modified())
+	}
+
+	if title(doc) != untitled {
+		t.Errorf("the title is %q", title(doc))
+	}
+
+	changes := 0
+	doc.onChange = func() { changes++ }
+
+	doc.SetText("package main\n")
+
+	if !doc.Modified() || title(doc) != untitled+" — Edited" {
+		t.Errorf("after a change modified is %v, and the title %q", doc.Modified(), title(doc))
+	}
+
+	path := filepath.Join(t.TempDir(), "saved.go")
+	if err := doc.Save(path); err != nil {
+		t.Fatal(err)
+	}
+
+	if doc.Modified() || doc.Path() != path || doc.Name() != "saved.go" || title(doc) != "saved.go" {
+		t.Errorf("after saving it's %q at %q, modified %v", doc.Name(), doc.Path(), doc.Modified())
+	}
+
+	if data, _ := os.ReadFile(path); string(data) != "package main\n" {
+		t.Errorf("saved %q", data)
+	}
+
+	// Back to what was saved
+	doc.SetText("package main\n\n")
+	doc.SetText("package main\n")
+
+	if doc.Modified() {
+		t.Error("it's the same as the file again")
+	}
+
+	if changes == 0 {
+		t.Error("onChange wasn't called")
+	}
+}
+
+func TestDocumentErrors(t *testing.T) {
+	doc := NewDocument()
+	doc.SetText("mine")
+
+	dir := t.TempDir()
+
+	if err := doc.Open(filepath.Join(dir, "missing.go")); err == nil {
+		t.Error("opening a file that isn't there should fail")
+	}
+
+	if err := doc.Save(filepath.Join(dir, "no-such-folder", "a.go")); err == nil {
+		t.Error("saving to a folder that isn't there should fail")
+	}
+
+	// It's left as it was
+	if doc.Text() != "mine" || doc.Path() != "" || !doc.Modified() {
+		t.Errorf("it's now %q at %q, modified %v", doc.Text(), doc.Path(), doc.Modified())
+	}
+}

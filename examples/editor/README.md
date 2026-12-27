@@ -45,6 +45,15 @@ JavaScript in the page, and saves pictures and video of what the web view is sho
 and no permissions are needed. The pictures are drawn by the web view on request, so they have the page and nothing
 else, and may not show a problem that's only in how the window is put on screen.
 
+Between them the tests cover typing, deleting, the Tab key, select all, undo and redo, clicking, the colours while
+typing and after the parser has run, comments over several lines, picking the language, reusing the elements of lines,
+scrolling with the arrow keys, Page Down and new lines, long lines, opening a file, the save shortcut and the window's
+title, Windows line endings, reloading the window, and what `hlivewails` serves and refuses.
+
+Not covered by a test: the open and save dialogs, which are macOS's own windows, so File > Open, File > Save As, and
+saving a document that has no file yet. Copy and paste, as it would change your clipboard. The server build in a
+browser.
+
 ## How it works
 
 - The browser does the editing, in a `<textarea>` with invisible text. That gives us the cursor, selection, undo,
@@ -60,12 +69,14 @@ else, and may not show a problem that's only in how the window is put on screen.
 - `hlivewails` serves HLive pages from the Wails asset server, and swaps HLive's WebSocket for a Wails stream. No network
   port is opened, and HLive itself isn't changed. Each page is given an ID, which it sends back when it connects.
 
-The only JavaScript of our own is `hlivewails/socket.js`, and `assets/editor.js` for two things that need to know where
-the cursor is, which the server doesn't. It makes the Tab key type a tab, and it keeps the cursor's line in view by
-scrolling as little as possible, where a browser would jump half a page.
+The only JavaScript of our own is `hlivewails/socket.js`, and `assets/editor.js` for three things that need to know
+where the cursor is, which the server doesn't. It makes the Tab key type a tab, it keeps the cursor's line in view by
+scrolling as little as possible, where a browser would jump half a page, and it puts the cursor at the top of a file
+that's just been opened.
 
 ## Known gaps
 
-- After opening a file the cursor is at the end of it.
+- Undo straight after opening a file takes back a change made to the last one, which spoils the new text. The textarea
+  is the same one, so the browser keeps its history. HLive won't swap a component for a new one in the same place.
 - A new line doesn't keep the indent of the one before.
 - Only checked on macOS, and in Chromium using the server build.
