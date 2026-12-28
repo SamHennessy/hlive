@@ -13,7 +13,7 @@ func Header() *l.Tag {
 			),
 			l.T("nav",
 				l.T("ul", l.Class("nav-links"),
-					l.T("li", l.T("a", l.Attrs{"href": "/tutorial"}, "Tutorial")),
+					l.T("li", l.T("a", l.Attrs{"href": "/tutorial"}, "Quick Start Tutorial")),
 					l.T("li", l.T("a", l.Attrs{"href": "/examples"}, "Examples")),
 					l.T("li", l.T("a", l.Attrs{"href": "/concepts"}, "Concepts")),
 					l.T("li", l.T("a", l.Attrs{"href": "https://github.com/SamHennessy/hlive"}, "GitHub")),
@@ -44,22 +44,8 @@ func siteNav() []navSection {
 			title: "Getting Started",
 			links: []navLink{
 				{"Introduction", "/#intro"},
-				{"Installation", "/#installation"},
-				{"Claude Code Plugin", "/claude-code-plugin"},
 				{"Quick Start Tutorial", "/tutorial"},
-			},
-		},
-		{
-			title: "Guide",
-			links: []navLink{
-				{"How It Works", "/how-it-works"},
-				{"Concepts", "/concepts"},
-				{"Plugins", "/plugins"},
-				{"Debugging", "/debugging"},
-				{"Security", "/security"},
-				{"Known Issues", "/known-issues"},
-				{"Inspiration", "/inspiration"},
-				{"Similar Projects", "/similar-projects"},
+				{"Claude Code Plugin", "/claude-code-plugin"},
 			},
 		},
 		{
@@ -71,6 +57,19 @@ func siteNav() []navSection {
 				{"Android Apps", "/android-apps"},
 				{"Windows Apps (soon)", "/windows-apps"},
 				{"Linux Apps (soon)", "/linux-apps"},
+			},
+		},
+		{
+			title: "Guides",
+			links: []navLink{
+				{"How It Works", "/how-it-works"},
+				{"Concepts", "/concepts"},
+				{"Plugins", "/plugins"},
+				{"Debugging", "/debugging"},
+				{"Security", "/security"},
+				{"Known Issues", "/known-issues"},
+				{"Inspiration", "/inspiration"},
+				{"Similar Projects", "/similar-projects"},
 			},
 		},
 		{
