@@ -6,7 +6,7 @@ import (
 	l "github.com/SamHennessy/hlive"
 )
 
-// What the macOS, iOS, and Android guides have in common. Each guide makes the same small app, and can be followed without
+// What the macOS, iOS, and Android guides have in common. The Quick Start Tutorial makes the same app for the web. Each guide makes the same small app, and can be followed without
 // having read the others.
 
 const todoExample = "https://github.com/SamHennessy/hlive/tree/main/hlivedocs/examples/todo"

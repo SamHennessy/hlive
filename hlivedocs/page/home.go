@@ -85,17 +85,8 @@ func Home() *l.Page {
 						hhtml.H3("Source"),
 						highlightBlock("go", "func home() *l.Page {\n\tmessage := l.Box(\"\")\n\n\tinput := Input(\n\t\tType(\"text\"),\n\t\tl.On(\"keyup\", func(ctx context.Context, e l.Event) {\n\t\t\tmessage.Set(e.Value)\n\t\t}),\n\t)\n\n\tpage := l.NewPage()\n\tpage.DOM().Body().Add(\n\t\tDiv(input),\n\t\tHr(),\n\t\t\"Hello, \", message,\n\t)\n\n\treturn page\n}"),
 
-						hhtml.P("That's the whole interactive example — see the full ", hhtml.A(hhtml.Href("/tutorial"), "tutorial"), " for the runnable version with routing."),
+						hhtml.P("That's all of the page's code. The ", hhtml.A(hhtml.Href("/tutorial"), "Quick Start Tutorial"), " makes a whole website, starting from an empty folder."),
 					), // section example
-
-					hhtml.Section(hhtml.Class("section"), hhtml.Id("installation"),
-						hhtml.H2("Installation"),
-						hhtml.P("Add HLive to your Go module:"),
-
-						highlightBlock("shell", "go get github.com/SamHennessy/hlive@latest"),
-
-						hhtml.P("Then check out the ", hhtml.A(hhtml.Href("/tutorial"), "Quick Start Tutorial"), " to build your first page."),
-					), // section install
 
 				), // content
 			),

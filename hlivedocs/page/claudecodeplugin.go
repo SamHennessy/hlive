@@ -177,8 +177,8 @@ func ClaudeCodePlugin() *l.Page {
 		),
 
 		l.T("div", l.Class("pagination"),
-			l.T("a", l.Attrs{"href": "/#installation"}, "← Installation"),
-			l.T("a", l.Attrs{"href": "/tutorial"}, "Quick Start Tutorial →"),
+			l.T("a", l.Attrs{"href": "/tutorial"}, "← Quick Start Tutorial"),
+			l.T("a", l.Attrs{"href": "/how-it-works"}, "How It Works →"),
 		),
 	)
 
