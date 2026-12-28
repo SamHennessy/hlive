@@ -24,7 +24,7 @@ const slowHandlerAfter = time.Second
 // Do doesn't wait for f to run. When called from an event handler f is run after the handler has finished. If the session
 // ends first then f is never run.
 //
-// The context passed to f is the session's. It isn't affected by ctx being cancelled and doesn't have any values that
+// The context passed to f is the session's. It isn't affected by ctx being canceled and doesn't have any values that
 // were added to ctx later, by an event hook for example.
 //
 // Like an event handler, f holds up the session while it's running, and a panic ends the session. Use Async for slow work.
@@ -47,8 +47,8 @@ func Do(ctx context.Context, f func(ctx context.Context)) {
 // in the same way as with Do, so that's the place to change the page. Don't change the page in work, call Do from it if you want to show
 // progress.
 //
-// The context passed to work is cancelled when the session ends, or when ctx is. The context passed to done is only
-// cancelled when the session ends, so it can still be used to show that work timed out.
+// The context passed to work is canceled when the session ends, or when ctx is. The context passed to done is only
+// canceled when the session ends, so it can still be used to show that work timed out.
 //
 // A panic in work is logged and given to done as an ErrAsyncPanic error. If the session ends before work has finished then
 // done is never run.

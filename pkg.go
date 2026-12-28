@@ -7,7 +7,7 @@ import (
 
 // Public errors
 var (
-	ErrRenderElement = errors.New("attempted to render an unrecognised element")
+	ErrRenderElement = errors.New("attempted to render an unrecognized element")
 )
 
 // HLive special attributes

@@ -218,11 +218,11 @@ func TestDo_ContextIsTheSessions(t *testing.T) {
 	t.Parallel()
 
 	_, ctx := mountedPage(t)
-	cancelled, cancel := context.WithCancel(ctx)
+	canceled, cancel := context.WithCancel(ctx)
 	cancel()
 
 	got := make(chan error, 1)
-	l.Do(cancelled, func(ctx context.Context) { got <- ctx.Err() })
+	l.Do(canceled, func(ctx context.Context) { got <- ctx.Err() })
 
 	select {
 	case err := <-got:
@@ -367,7 +367,7 @@ func TestAsync_Errors(t *testing.T) {
 	}
 }
 
-func TestAsync_WorkIsCancelledWhenTheSessionEnds(t *testing.T) {
+func TestAsync_WorkIsCanceledWhenTheSessionEnds(t *testing.T) {
 	t.Parallel()
 
 	s, ctx := mountedPage(t)
@@ -390,7 +390,7 @@ func TestAsync_WorkIsCancelledWhenTheSessionEnds(t *testing.T) {
 	select {
 	case <-stopped:
 	case <-time.After(5 * time.Second):
-		t.Fatal("work not cancelled")
+		t.Fatal("work not canceled")
 	}
 
 	time.Sleep(20 * time.Millisecond)
