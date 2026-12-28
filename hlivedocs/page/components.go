@@ -66,6 +66,7 @@ func siteNav() []navSection {
 			title: "Apps",
 			links: []navLink{
 				{"Desktop Apps", "/desktop-apps"},
+				{"iOS and Android Apps", "/mobile-apps"},
 			},
 		},
 		{

@@ -45,7 +45,7 @@ func Home() *l.Page {
 						hhtml.H2("Why HLive"),
 						hhtml.P("If you know Go, you already have everything you need to build a modern, interactive web app. HLive lets you skip the second language: no JavaScript to write, no npm dependencies to audit, no frontend build pipeline to maintain, and no state to keep in sync by hand between a Go backend and a JS frontend. You write one program, in Go. HLive renders it as HTML, opens a WebSocket, and pushes only the DOM changes your Go code actually made — live, on every keystroke or click, without you writing a single line of client-side code."),
 						hhtml.P("New to this kind of web app? ", hhtml.A(hhtml.Href("/how-it-works"), "How It Works"), " explains it from the beginning. You only need to know some Go, and what HTML is."),
-						hhtml.P("The same pages can also be a ", hhtml.A(hhtml.Href("/desktop-apps"), "desktop app"), ", in native windows with menus and file dialogs."),
+						hhtml.P("The same pages can also be a ", hhtml.A(hhtml.Href("/desktop-apps"), "desktop app"), ", in native windows with menus and file dialogs, or an ", hhtml.A(hhtml.Href("/mobile-apps"), "iPhone or Android app"), "."),
 
 						hhtml.Div(hhtml.Class("feature-grid"),
 							hhtml.Div(hhtml.Class("feature-card"),

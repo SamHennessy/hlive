@@ -1,0 +1,14 @@
+# The list, when an app is run on a computer
+todo.json
+
+# Made by the builds
+bin/
+.task/
+ios/build/ios/xcode/
+android/build/android/.gradle/
+android/build/android/build/
+android/build/android/app/build/
+android/build/android/app/src/main/jniLibs/
+android/build/android/gen/
+android/build/android/overlay.json
+android/build/android/local.properties

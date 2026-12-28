@@ -18,6 +18,10 @@ the server-side virtual-DOM framework for Go, inside [Claude Code](https://code.
 - **`hlive-testing` skill** — writing Playwright browser tests with `hlivetest`.
 - **`hlive-desktop` skill** — building a desktop app: HLive pages in native
   windows with `hlivewails`, menus and dialogs, and testing the real window.
+- **`hlive-ios` skill** — building an iPhone app that follows Apple's
+  conventions, and checking it with pictures from the iOS Simulator.
+- **`hlive-android` skill** — building an Android app that follows Material 3,
+  and checking it with pictures from the Android Emulator.
 - **`/hlive-component` command** — scaffold a component (plain or mountable) with
   events wired up.
 - **`/hlive-new-project` command** — scaffold a complete, buildable new HLive
@@ -54,7 +58,9 @@ plugin/
 │   ├── hlive-project/SKILL.md
 │   ├── hlivekit/SKILL.md
 │   ├── hlive-testing/SKILL.md
-│   └── hlive-desktop/SKILL.md
+│   ├── hlive-desktop/SKILL.md
+│   ├── hlive-ios/SKILL.md
+│   └── hlive-android/SKILL.md
 └── commands/
     ├── hlive-component.md
     └── hlive-new-project.md

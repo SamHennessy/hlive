@@ -1,0 +1,192 @@
+/* The colors have the names of Material Design's color roles, and the values of its baseline scheme */
+:root {
+    color-scheme: light dark;
+    --primary: light-dark(#6750a4, #d0bcff);
+    --on-primary: light-dark(#fff, #381e72);
+    --primary-container: light-dark(#eaddff, #4f378b);
+    --on-primary-container: light-dark(#4f378b, #eaddff);
+    --secondary-container: light-dark(#e8def8, #4a4458);
+    --on-secondary-container: light-dark(#4a4458, #e8def8);
+    --surface: light-dark(#fef7ff, #141218);
+    --surface-container: light-dark(#f3edf7, #211f26);
+    --surface-container-low: light-dark(#f7f2fa, #1d1b20);
+    --on-surface: light-dark(#1d1b20, #e6e0e9);
+    --on-surface-variant: light-dark(#49454f, #cac4d0);
+    --error: light-dark(#b3261e, #f2b8b5);
+    --outline: light-dark(#79747e, #938f99);
+    --outline-variant: light-dark(#cac4d0, #49454f);
+    --inverse-surface: light-dark(#322f35, #e6e0e9);
+    --inverse-on-surface: light-dark(#f5eff7, #322f35);
+    --inverse-primary: light-dark(#d0bcff, #6750a4);
+
+    /* What the system bars cover. EdgeToEdge.java sets these for the page, and there's nothing to cover it in a browser. */
+    --inset-top: 0px;
+    --inset-right: 0px;
+    --inset-bottom: 0px;
+    --inset-left: 0px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    min-height: 100dvh;
+    /* Room to scroll the last item out from under the button */
+    padding: 0 var(--inset-right) calc(88px + var(--inset-bottom)) var(--inset-left);
+    background: var(--surface);
+    color: var(--on-surface);
+    font: 400 1rem/1.5rem Roboto, system-ui, sans-serif;
+    letter-spacing: 0.03125rem;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+button, input { font: inherit; letter-spacing: inherit; color: inherit; border: 0; background: none; outline: none; }
+svg { display: block; width: 24px; height: 24px; fill: currentColor; }
+
+/* The layer over something that's being touched. Everything that can be is at least 48 pixels high. */
+button { position: relative; }
+button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; transition: opacity 0.2s; }
+button:active::before, button:focus-visible::before { opacity: 0.1; }
+
+/* A small top app bar, which changes color when the page is scrolled under it */
+header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    height: calc(64px + var(--inset-top));
+    padding: var(--inset-top) 4px 0 16px;
+    background: var(--surface);
+    animation: scrolled linear both;
+    animation-timeline: scroll();
+    animation-range: 0 8px;
+}
+
+@keyframes scrolled { to { background: var(--surface-container); } }
+
+h1 { flex: 1; font: 400 1.375rem/1.75rem Roboto, system-ui, sans-serif; letter-spacing: 0; }
+
+.icon-button { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--on-surface-variant); }
+.icon-button::before { inset: 4px; }
+.icon-button:disabled { opacity: 0.38; }
+
+/* Filter chips are 32 pixels high, in a row that's 48 */
+.chips { display: flex; gap: 8px; padding: 0 16px; }
+
+.chip {
+    display: flex;
+    align-items: center;
+    height: 32px;
+    margin: 8px 0;
+    padding: 0 16px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px var(--outline-variant);
+    color: var(--on-surface-variant);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.00625rem;
+}
+
+.chip::after { content: ""; position: absolute; inset: -8px -4px; }
+.chip svg { display: none; width: 18px; height: 18px; margin: 0 8px 0 -8px; }
+.chip[aria-pressed="true"] { background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: none; }
+.chip[aria-pressed="true"] svg { display: block; }
+
+.items { padding: 8px 0; list-style: none; }
+.items li { display: flex; align-items: center; min-height: 56px; padding: 0 4px; }
+.items:empty::before { content: "Nothing here"; display: block; padding: 48px 16px; text-align: center; color: var(--on-surface-variant); }
+
+.check { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--primary); }
+.check::before { inset: 4px; }
+.check span { display: grid; width: 18px; height: 18px; border: 2px solid var(--on-surface-variant); border-radius: 2px; }
+.check svg { width: 14px; height: 14px; color: var(--on-primary); visibility: hidden; }
+.done .check span { border-color: var(--primary); background: var(--primary); }
+.done .check svg { visibility: visible; }
+
+.title { flex: 1; min-width: 0; min-height: 56px; padding: 8px; text-align: left; overflow-wrap: anywhere; }
+.done .title { color: var(--on-surface-variant); text-decoration: line-through; }
+
+.fab {
+    position: fixed;
+    right: calc(16px + var(--inset-right));
+    bottom: calc(16px + var(--inset-bottom));
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 30%), 0 4px 8px 3px rgb(0 0 0 / 15%);
+    transition: bottom 0.2s;
+}
+
+/* A snackbar goes under the button, and moves it up */
+main:has(.snackbar) .fab { bottom: calc(80px + var(--inset-bottom)); }
+
+.snackbar {
+    position: fixed;
+    inset: auto 16px calc(16px + var(--inset-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 0 8px 0 16px;
+    border-radius: 4px;
+    background: var(--inverse-surface);
+    color: var(--inverse-on-surface);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    letter-spacing: 0.015625rem;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 30%), 0 4px 8px 3px rgb(0 0 0 / 15%);
+    animation: appear 0.15s ease-out;
+}
+
+.snackbar button { height: 48px; padding: 0 12px; border-radius: 24px; color: var(--inverse-primary); font-weight: 500; }
+
+/* A modal bottom sheet */
+.scrim { position: fixed; inset: 0; z-index: 2; background: rgb(0 0 0 / 32%); animation: appear 0.2s; }
+
+.sheet {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    max-width: 640px;
+    margin: auto;
+    padding: 36px 24px calc(16px + var(--inset-bottom));
+    border-radius: 28px 28px 0 0;
+    background: var(--surface-container-low);
+    animation: slide-up 0.3s cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+/* The handle */
+.sheet::before { content: ""; position: absolute; top: 16px; left: calc(50% - 16px); width: 32px; height: 4px; border-radius: 2px; background: var(--on-surface-variant); opacity: 0.4; }
+
+h2 { margin-bottom: 16px; font: 400 1.5rem/2rem Roboto, system-ui, sans-serif; letter-spacing: 0; }
+
+/* An outlined text field. The label is in the field until there's something else in it. */
+.field { position: relative; }
+.field input { width: 100%; height: 56px; padding: 0 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--outline); caret-color: var(--primary); user-select: text; }
+.field input:focus { box-shadow: inset 0 0 0 2px var(--primary); }
+.field label { position: absolute; top: 16px; left: 12px; padding: 0 4px; background: var(--surface-container-low); color: var(--on-surface-variant); transition: 0.15s; pointer-events: none; }
+.field input:focus + label, .field input:not(:placeholder-shown) + label { top: -8px; font-size: 0.75rem; line-height: 1rem; }
+.field input:focus + label { color: var(--primary); }
+
+/* What's wrong with it. There's always room for this, so the sheet doesn't move. */
+.problem { min-height: 1.25rem; padding: 4px 16px 0; color: var(--error); font-size: 0.75rem; line-height: 1rem; }
+.field:has(+ .problem:not(:empty)) input { box-shadow: inset 0 0 0 2px var(--error); }
+.field:has(+ .problem:not(:empty)) label { color: var(--error) !important; }
+
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.text-button, .filled-button { height: 40px; border-radius: 20px; font-size: 0.875rem; font-weight: 500; letter-spacing: 0.00625rem; }
+.text-button { padding: 0 12px; color: var(--primary); }
+.filled-button { padding: 0 24px; background: var(--primary); color: var(--on-primary); }
+.text-button::after, .filled-button::after { content: ""; position: absolute; inset: -4px 0; }
+
+@keyframes appear { from { opacity: 0; } }
+@keyframes slide-up { from { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 1ms !important; transition: none !important; }
+}

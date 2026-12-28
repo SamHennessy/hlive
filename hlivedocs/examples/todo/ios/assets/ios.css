@@ -1,0 +1,146 @@
+/* The colors have the names, and the values, that they have on iOS */
+:root {
+    color-scheme: light dark;
+    --grouped-background: light-dark(#f2f2f7, #000);
+    --secondary-grouped-background: light-dark(#fff, #1c1c1e);
+    --label: light-dark(#000, #fff);
+    --secondary-label: light-dark(rgb(60 60 67 / 60%), rgb(235 235 245 / 60%));
+    --tertiary-label: light-dark(rgb(60 60 67 / 30%), rgb(235 235 245 / 30%));
+    --separator: light-dark(rgb(60 60 67 / 29%), rgb(84 84 88 / 60%));
+    --tertiary-fill: light-dark(rgb(118 118 128 / 12%), rgb(118 118 128 / 24%));
+    --segment: light-dark(#fff, #636366);
+    --blue: light-dark(#007aff, #0a84ff);
+    --red: light-dark(#ff3b30, #ff453a);
+    --margin: 16px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* The -apple-system fonts follow the text size in the phone's settings. The line before each is for other browsers. */
+body {
+    min-height: 100dvh;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--grouped-background);
+    color: var(--label);
+    font: 17px/22px system-ui;
+    font: -apple-system-body;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Room to scroll while the keyboard is up. It covers the page, and doesn't make it smaller. */
+body:has(input:focus) { min-height: 160dvh; }
+
+button, input { font: inherit; color: inherit; border: 0; border-radius: 0; background: none; -webkit-appearance: none; appearance: none; }
+input { -webkit-user-select: text; user-select: text; outline: none; }
+button:active { opacity: 0.4; }
+
+/* The navigation bar */
+header {
+    position: sticky;
+    /* The keyboard slides the page up, and hlivewails says how far */
+    top: var(--hlivewails-top, 0px);
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    height: calc(44px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 0.5px solid transparent;
+    font: 600 17px/22px system-ui;
+    font: -apple-system-headline;
+}
+
+header span { opacity: 0; }
+
+@supports (animation-timeline: scroll()) {
+    header, header span { animation: linear both; animation-timeline: scroll(); animation-range: 20px 52px; }
+    header { animation-name: bar; }
+    header span { animation-name: small-title; }
+}
+
+@keyframes bar {
+    to {
+        background: color-mix(in srgb, var(--grouped-background) 80%, transparent);
+        -webkit-backdrop-filter: blur(20px) saturate(1.8);
+        backdrop-filter: blur(20px) saturate(1.8);
+        border-color: var(--separator);
+    }
+}
+
+@keyframes small-title { to { opacity: 1; } }
+
+h1 {
+    padding: 3px var(--margin) 8px;
+    font: 700 34px/41px system-ui;
+    font: -apple-system-large-title;
+    font-weight: 700;
+}
+
+/* A segmented control */
+.segmented { display: flex; margin: 0 var(--margin); padding: 2px; background: var(--tertiary-fill); border-radius: 9px; }
+
+.segmented button {
+    position: relative;
+    flex: 1;
+    min-height: 28px;
+    border-radius: 7px;
+    font: 13px/18px system-ui;
+    font: -apple-system-footnote;
+}
+
+/* It's drawn 32 points high, as on iOS, but can be touched in 44 */
+.segmented button::after { content: ""; position: absolute; inset: -8px 0; }
+
+.segmented [aria-pressed="true"] { background: var(--segment); font-weight: 600; box-shadow: 0 3px 8px rgb(0 0 0 / 12%), 0 3px 1px rgb(0 0 0 / 4%); }
+
+.completed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    margin: 8px calc(var(--margin) * 2) 0;
+    color: var(--secondary-label);
+    font: 15px/20px system-ui;
+    font: -apple-system-subheadline;
+}
+
+.completed button { min-width: 44px; min-height: 44px; text-align: right; color: var(--blue); }
+.completed button:disabled { color: var(--tertiary-label); }
+
+/* An inset grouped list */
+.group { margin: 0 var(--margin); overflow: hidden; list-style: none; background: var(--secondary-grouped-background); border-radius: 10px; }
+
+.group li { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.group li::-webkit-scrollbar { display: none; }
+.content { position: relative; display: flex; flex: 0 0 100%; align-items: center; min-height: 44px; scroll-snap-align: start; }
+
+/* The line starts where the text does */
+.group li:not(:last-child) .content::after { content: ""; position: absolute; inset: auto 0 0 50px; border-bottom: 0.5px solid var(--separator); }
+
+.check, .plus { flex: none; display: grid; place-items: center; width: 50px; height: 44px; }
+
+.check::before, .plus::before {
+    content: "";
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--tertiary-label);
+    border-radius: 50%;
+}
+
+.plus::before { border-style: dashed; }
+
+.done .check::before {
+    border-color: var(--blue);
+    background: var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6.2 11.4 3.2 3.4 6.2-7.6'/%3E%3C/svg%3E") center / 22px;
+}
+
+.title { flex: 1; min-width: 0; min-height: 44px; padding-right: var(--margin); text-overflow: ellipsis; }
+.title::placeholder { color: var(--tertiary-label); }
+.done .title { color: var(--secondary-label); }
+
+/* Off the side of the row, until it's swiped */
+.delete { flex: none; min-width: 80px; padding: 0 16px; color: #fff; background: var(--red); scroll-snap-align: end; }
+
+.message { margin: 8px calc(var(--margin) * 2); color: var(--red); font: 13px/18px system-ui; font: -apple-system-footnote; }

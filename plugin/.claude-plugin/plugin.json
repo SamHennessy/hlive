@@ -1,6 +1,6 @@
 {
   "name": "hlive",
-  "description": "Expert guidance and scaffolding for HLive, the server-side virtual-DOM framework for Go. Skills cover the core API, the hhtml markup builders, project structure, the hlivekit toolkit, browser testing, and desktop apps; /hlive-component scaffolds a component or page, and /hlive-new-project scaffolds a whole runnable project.",
+  "description": "Expert guidance and scaffolding for HLive, the server-side virtual-DOM framework for Go. Skills cover the core API, the hhtml markup builders, project structure, the hlivekit toolkit, browser testing, and desktop, iOS, and Android apps; /hlive-component scaffolds a component or page, and /hlive-new-project scaffolds a whole runnable project.",
   "version": "0.1.0",
   "author": {
     "name": "Sam Hennessy",
@@ -9,5 +9,5 @@
   "homepage": "https://github.com/SamHennessy/hlive",
   "repository": "https://github.com/SamHennessy/hlive",
   "license": "MIT",
-  "keywords": ["hlive", "go", "golang", "virtual-dom", "websocket", "server-side-rendering", "desktop", "wails"]
+  "keywords": ["hlive", "go", "golang", "virtual-dom", "websocket", "server-side-rendering", "desktop", "ios", "android", "mobile", "wails"]
 }

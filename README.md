@@ -11,6 +11,11 @@ If you know Go, you already have everything you need to build a modern, interact
 [hlivewails](hlivewails) runs HLive pages in the windows of a [Wails v3](https://v3.wails.io/) desktop app. It's a
 module of its own, so HLive doesn't depend on Wails.
 
+## iOS and Android apps
+
+`hlivewails` runs HLive pages in phone apps too. The [to-do example](hlivedocs/examples/todo) is a website, an iPhone app,
+and an Android app. They share the code for what a to-do list does, and each has the look of its own platform.
+
 ## Contributing
 
 Contributions welcome
