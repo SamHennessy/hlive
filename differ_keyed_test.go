@@ -235,6 +235,66 @@ func TestDiffer_KeyedNewComponentKeepsElement(t *testing.T) {
 	}
 }
 
+// A component can ask for an element of its own, for when what the user did to the old one mustn't be kept.
+func TestDiffer_KeyedOwnElement(t *testing.T) {
+	t.Parallel()
+
+	own := func(id string) *l.Tag {
+		return keyed(id, l.Attrs{l.AttrOwnElement: ""}, "row "+id)
+	}
+
+	list := func(kids ...any) *l.Tag {
+		return l.T("ul", l.NewAttribute(l.AttrID, "list"), kids)
+	}
+
+	for name, test := range map[string]struct{ from, to *l.Tag }{
+		"alone":            {list(own("a")), list(own("b"))},
+		"old one is plain": {list(keyed("a", "row a")), list(own("b"))},
+		"after a plain tag": {
+			list(l.T("li", "plain"), own("a")),
+			list(l.T("li", "plain"), own("b")),
+		},
+		"with others": {
+			list(keyed("x", "row x"), own("a"), keyed("y", "row y")),
+			list(keyed("x", "row x"), own("b"), keyed("y", "row y")),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			diffs, _ := diffAndApply(t, test.from, test.to)
+
+			var created, deleted bool
+
+			for _, diff := range diffs {
+				if diff.Type == l.DiffCreate && diff.Tag != nil && newDomNode(t, diff.Tag).attrs[l.AttrID] == "b" {
+					created = true
+				}
+
+				if diff.Type == l.DiffDelete && diff.Old != nil {
+					if tag, ok := diff.Old.(l.Tagger); ok && newDomNode(t, tag).attrs[l.AttrID] == "a" {
+						deleted = true
+					}
+				}
+
+				if diff.Type == l.DiffUpdate {
+					t.Errorf("an element was changed: %+v", diff)
+				}
+			}
+
+			if !created || !deleted {
+				t.Errorf("created %v, deleted %v: %+v", created, deleted, diffs)
+			}
+		})
+	}
+
+	// It's the same component on the next render, so it keeps its element
+	diffs, _ := diffAndApply(t, list(own("a")), list(own("a")))
+	if len(diffs) != 0 {
+		t.Errorf("the same component was changed: %+v", diffs)
+	}
+}
+
 // Adding a component must not change the plain siblings around it
 func TestDiffer_KeyedBeforePlainSibling(t *testing.T) {
 	t.Parallel()

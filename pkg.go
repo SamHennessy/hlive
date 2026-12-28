@@ -15,9 +15,13 @@ const (
 	AttrID     = "hid"
 	AttrOn     = "hon"
 	AttrUpload = "data-hlive-upload"
-	base10     = 10
-	bit32      = 32
-	bit64      = 64
+	// AttrOwnElement is for a component that has to start with a new element in the browser. Without it a new component
+	// can be given the element of the component it took the place of, which keeps what the user has done to that
+	// element, like what they've typed into it and its undo history. The value isn't used.
+	AttrOwnElement = "data-hlive-own-element"
+	base10         = 10
+	bit32          = 32
+	bit64          = 64
 )
 
 // Defaults

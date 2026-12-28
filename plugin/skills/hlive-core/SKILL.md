@@ -392,6 +392,11 @@ sent, so the user doesn't wait for the server. HLive doesn't know about that cha
   changed, and each row keeps its focus and typed text. Plain tags (`l.T`) are matched
   by position: insert one at the top and every row below it is updated. Keep the
   component values between renders, as a new `l.C` gets a new ID each time.
+- **A new component can be given the old one's element.** When a component is swapped for
+  a new one in the same place, the browser's element is kept and changed to match, so the
+  user keeps their focus. It also keeps what they typed and its undo history. To start
+  clean, as when a textarea is given a different file to edit, add
+  `l.Attrs{l.AttrOwnElement: ""}` to the new component.
 - **Reuse components when showing different data in the same place.** Paging a table by
   making new `l.C` cells gives each one a new ID and event binding, and those are sent
   as well as the text. Make the cells once, with an `l.NewLockBox` for the content, and
