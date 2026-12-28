@@ -15,6 +15,9 @@ spreads across packages. This is the recommended layout (modeled on the
 `hlive_docs` app), using **hhtml** for markup — see the **hlive-hhtml** and
 **hlive-core** skills for the building blocks.
 
+For a desktop app, where the pages are shown in native windows, the `page/`
+package is the same but `main.go` is different: see the **hlive-desktop** skill.
+
 ## Layout
 
 ```
