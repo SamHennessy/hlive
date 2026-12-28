@@ -63,6 +63,12 @@ func siteNav() []navSection {
 			},
 		},
 		{
+			title: "Apps",
+			links: []navLink{
+				{"Desktop Apps", "/desktop-apps"},
+			},
+		},
+		{
 			title: "Tools",
 			links: []navLink{
 				{"HTML to HLive", "/htmltohlive"},

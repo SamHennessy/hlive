@@ -20,7 +20,7 @@ func ClaudeCodePlugin() *l.Page {
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",
 				"HLive ships a ", l.T("a", l.Attrs{"href": "https://code.claude.com", "target": "_blank", "rel": "noopener noreferrer"}, "Claude Code"),
-				" plugin from the same repository as the framework itself. It bundles five skills that activate automatically whenever "+
+				" plugin from the same repository as the framework itself. It bundles six skills that activate automatically whenever "+
 					"you're working on HLive code, plus two slash commands for scaffolding a component or an entire new project.",
 			),
 			l.T("p",
@@ -50,7 +50,7 @@ func ClaudeCodePlugin() *l.Page {
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "whats-included"},
 			l.T("h2", "What's included"),
-			l.T("p", "Five skills, each scoped to a different layer of building an HLive app:"),
+			l.T("p", "Six skills, each scoped to a different layer of building an HLive app:"),
 			l.T("ul",
 				l.T("li",
 					l.T("code", l.Class("inline-code"), "hlive-core"), " — the core API: the ",
@@ -81,6 +81,11 @@ func ClaudeCodePlugin() *l.Page {
 					l.T("code", l.Class("inline-code"), "hlive-testing"), " — writing browser tests with ",
 					l.T("code", l.Class("inline-code"), "hlivetest"), " and Playwright: booting a test server, driving a real browser, "+
 						"and asserting with ", l.T("code", l.Class("inline-code"), "hlivetest.Diff"), ".",
+				),
+				l.T("li",
+					l.T("code", l.Class("inline-code"), "hlive-desktop"), " — building a ", l.T("a", l.Attrs{"href": "/desktop-apps"}, "desktop app"),
+					": HLive pages in native windows with ", l.T("code", l.Class("inline-code"), "hlivewails"),
+					", menus and file dialogs, and testing the app's real window.",
 				),
 			),
 			l.T("p",
@@ -140,7 +145,7 @@ func ClaudeCodePlugin() *l.Page {
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "how-to-use-it"},
 			l.T("h2", "How to use it day to day"),
 			l.T("p",
-				"Most of the time you won't reach for a command at all. Since the five skills activate on their own, you can just describe "+
+				"Most of the time you won't reach for a command at all. Since the six skills activate on their own, you can just describe "+
 					"what you want in plain language and the relevant skill's guidance is pulled in automatically. For example, just asking:",
 			),
 			l.T("ul",
@@ -148,6 +153,7 @@ func ClaudeCodePlugin() *l.Page {
 				l.T("li", l.T("em", "\"Where should this new settings page live?\""), " pulls in ", l.T("code", l.Class("inline-code"), "hlive-project"), " for the recommended file layout."),
 				l.T("li", l.T("em", "\"Show a live-updating list of connected users\""), " pulls in ", l.T("code", l.Class("inline-code"), "hlivekit"), " for ", l.T("code", l.Class("inline-code"), "ComponentList"), " and ", l.T("code", l.Class("inline-code"), "PubSub"), "."),
 				l.T("li", l.T("em", "\"Write a test that checks the counter increments\""), " pulls in ", l.T("code", l.Class("inline-code"), "hlive-testing"), " for the Playwright/", l.T("code", l.Class("inline-code"), "hlivetest"), " pattern."),
+				l.T("li", l.T("em", "\"Make this a desktop app with a File menu\""), " pulls in ", l.T("code", l.Class("inline-code"), "hlive-desktop"), " for the windows, menus, and dialogs."),
 			),
 			l.T("p", "Reach for the two slash commands specifically when you want a predictable, complete scaffold rather than an open-ended conversation:"),
 			l.T("ul",

@@ -130,7 +130,7 @@ func SortableListDemo() *l.Page {
 	return page
 }
 
-// everyTwoSeconds changes the page until ctx is cancelled, that also happens when the user leaves.
+// everyTwoSeconds changes the page until ctx is canceled, that also happens when the user leaves.
 func everyTwoSeconds(ctx context.Context, change func()) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()

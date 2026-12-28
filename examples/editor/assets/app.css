@@ -1,0 +1,75 @@
+html, body {
+    height: 100%;
+    margin: 0;
+    background: #282a36;
+}
+
+.editor {
+    height: 100%;
+    overflow: auto;
+    color: #f8f8f2;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    tab-size: 4;
+}
+
+/*
+ * The textarea and the colored text are in the same grid cell, one on top of the other. The cell is as big as the
+ * textarea, which is as big as its text, so there's always room for what's just been typed.
+ */
+.editor-body {
+    display: grid;
+    min-width: max-content;
+    min-height: 100%;
+}
+
+/* These two have to lay out their text in exactly the same way */
+.highlight, .input {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 8px 16px 8px 7ch;
+    font: inherit;
+    tab-size: inherit;
+    white-space: pre;
+    grid-area: 1 / 1;
+}
+
+.highlight {
+    counter-reset: line;
+    pointer-events: none;
+}
+
+.line {
+    position: relative;
+    min-height: 1.5em;
+}
+
+/* Line numbers */
+.line::before {
+    counter-increment: line;
+    content: counter(line);
+    position: absolute;
+    left: -7ch;
+    width: 5ch;
+    text-align: right;
+    color: #6272a4;
+}
+
+.input {
+    /* On top of the colored text */
+    position: relative;
+    display: block;
+    /* Grows with its text, so it never needs to scroll */
+    field-sizing: content;
+    border: 0;
+    outline: 0;
+    resize: none;
+    overflow: hidden;
+    background: transparent;
+    color: transparent;
+    caret-color: #f8f8f2;
+}
+
+.input::selection {
+    background: rgba(98, 114, 164, 0.5);
+    color: transparent;
+}
