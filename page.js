@@ -1095,42 +1095,10 @@ hlive.connect = () => {
     }
 }
 
-hlive.connectWails2 = () => {
-    hlive.conn = {
-        readyState: 1,
-        send: function (msg) {
-            runtime.EventsEmit("out", msg);
-        }
-    };
-
-    runtime.EventsOn("in", function(evt){
-        hlive.processMsg({"data":evt});
-        hlive.postMessage();
-    })
-
-    runtime.EventsEmit("connect", true);
-}
-
-hlive.connectWails3 = () => {
-    hlive.conn = {
-        readyState: 1,
-        send: function (msg) {
-            console.log("send", msg);
-            window.wails.Events.Emit({"name": "out", "data":msg, "sender": hlive.sessID.toString()});
-        }
-    };
-
-    window.wails.Events.Emit({"name": "connect", "data":true, "sender": hlive.sessID.toString()});
-}
-
 document.addEventListener("DOMContentLoaded", function (evt) {
     hlive.loadFields();
 
-    if (window.runtime !== undefined) {
-        hlive.connectWails2()
-    } else if (window.wails !== undefined) {
-        hlive.connectWails3()
-    } else if (window["WebSocket"]) {
+    if (window["WebSocket"]) {
         hlive.log("init");
         hlive.connect();
     } else {

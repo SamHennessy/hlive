@@ -6,6 +6,11 @@ If you know Go, you already have everything you need to build a modern, interact
 
 [Learn more and see live demos](https://hlive.thefam.uk/)
 
+## Desktop apps
+
+[hlivewails](hlivewails) runs HLive pages in the windows of a [Wails v3](https://v3.wails.io/) desktop app. It's a
+module of its own, so HLive doesn't depend on Wails.
+
 ## Contributing
 
 Contributions welcome
@@ -30,5 +35,11 @@ go run github.com/playwright-community/playwright-go/cmd/playwright install --wi
 
 ```shell
 go test ./...
+```
+
+That doesn't run the tests of `hlivewails`, as it's a module of its own. To run both:
+
+```shell
+make test
 ```
 
