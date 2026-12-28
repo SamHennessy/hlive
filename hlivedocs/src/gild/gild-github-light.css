@@ -1,0 +1,68 @@
+/* GitHub Light theme for gild syntax highlighting.
+ * Inspired by GitHub's light code blocks and editor.
+ * Use as: <link rel="stylesheet" href="/path/to/gild-github-light.css">
+ */
+
+.gild {
+    color: #24292f;
+    background: #ffffff;
+    border-radius: 6px;
+    padding: 16px;
+    overflow-x: auto;
+    border: 1px solid #d0d7de;
+}
+
+.gild-keyword {
+    color: #d73a49;
+    font-weight: 500;
+}
+
+.gild-string,
+.gild-string-special {
+    color: #032f62;
+}
+
+.gild-comment {
+    color: #6a737d;
+    font-style: italic;
+}
+
+.gild-number,
+.gild-boolean {
+    color: #005cc5;
+}
+
+.gild-constant,
+.gild-constant-builtin {
+    color: #6f42c1;
+}
+
+.gild-function,
+.gild-function-builtin,
+.gild-function-call {
+    color: #6f42c1;
+}
+
+.gild-type,
+.gild-type-builtin {
+    color: #e36209;
+}
+
+.gild-variable,
+.gild-variable-builtin {
+    color: #24292f;
+}
+
+.gild-property {
+    color: #24292f;
+}
+
+.gild-operator {
+    color: #24292f;
+}
+
+.gild-punctuation-bracket,
+.gild-punctuation-delimiter,
+.gild-punctuation-special {
+    color: #24292f;
+}

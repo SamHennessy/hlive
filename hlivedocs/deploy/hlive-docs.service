@@ -1,0 +1,16 @@
+[Unit]
+Description=hlive docs
+After=network.target
+
+[Service]
+Type=simple
+User=@DEPLOY_USER@
+WorkingDirectory=@DEPLOY_DIR@
+ExecStart=@DEPLOY_DIR@/server
+Restart=always
+RestartSec=5
+Environment=PORT=3002
+Environment=TZ=Asia/Tokyo
+
+[Install]
+WantedBy=multi-user.target
