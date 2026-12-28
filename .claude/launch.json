@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "datagrid",
+      "runtimeExecutable": "go",
+      "runtimeArgs": [
+        "run",
+        "./demo/datagrid"
+      ],
+      "port": 3100
+    }
+  ]
+}
