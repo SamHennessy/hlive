@@ -1,3 +1,7 @@
+github.com/SamHennessy/hlive v0.8.1-0.20261228025928-1774040a3308 h1:2iQ818V+haqhUYIIpd3d6BNlamK8NbBZ38Jr3xBe1Xo=
+github.com/SamHennessy/hlive v0.8.1-0.20261228025928-1774040a3308/go.mod h1:ZdUgKCNp53UuQRvTk9KGjUDTFoJ/HIAd78wyzUYvNew=
+github.com/SamHennessy/hlive/hlivewails v0.0.0-20261228025928-1774040a3308 h1:TkqxfviEF4U6pRwQNd5qVmYAqxM8lSNBTbWzHch01YY=
+github.com/SamHennessy/hlive/hlivewails v0.0.0-20261228025928-1774040a3308/go.mod h1:2UUQYaKSc4xKLcnTSsZR382GGT3Gptgze3EC3VDOocQ=
 github.com/Yiling-J/theine-go v0.6.2 h1:1GeoXeQ0O0AUkiwj2S9Jc0Mzx+hpqzmqsJ4kIC4M9AY=
 github.com/Yiling-J/theine-go v0.6.2/go.mod h1:08QpMa5JZ2pKN+UJCRrCasWYO1IKCdl54Xa836rpmDU=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=

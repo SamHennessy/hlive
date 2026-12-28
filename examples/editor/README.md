@@ -4,8 +4,6 @@ A simple code editor built with HLive, Wails v3.2.0 and tree-sitter, to show wha
 
 ## Run
 
-It needs an `hlive` checkout next to this repo.
-
 ```bash
 go run . [file]
 ```
@@ -23,6 +21,15 @@ WAILS_SERVER_PORT=3210 go run -tags server . [file]
 Then open http://localhost:3210. That's for trying it with a browser's developer tools, or for having it driven by a
 tool that can control a browser, such as an AI agent. There are no menus, so a file can't be opened or saved, and the
 browser may not be the same kind as the desktop app's web view.
+
+### With your own copy of HLive
+
+For when you're changing both. This uses an `hlive` checkout that's next to this repository, and git ignores the file it
+makes:
+
+```bash
+go work init . ../../../hlive ../../../hlive/hlivewails
+```
 
 ## Tests
 
