@@ -28,6 +28,33 @@
         "cd hlivedocs/examples/editor && WAILS_SERVER_PORT=3211 exec go run -tags server ."
       ],
       "port": 3211
+    },
+    {
+      "name": "todo-web",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd hlivedocs/examples/todo && exec go run ./web -addr localhost:3212"
+      ],
+      "port": 3212
+    },
+    {
+      "name": "todo-ios",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd hlivedocs/examples/todo/ios && WAILS_SERVER_PORT=3213 exec go run -tags server ."
+      ],
+      "port": 3213
+    },
+    {
+      "name": "todo-android",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd hlivedocs/examples/todo/android && WAILS_SERVER_PORT=3214 exec go run -tags server ."
+      ],
+      "port": 3214
     }
   ]
 }

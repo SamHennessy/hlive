@@ -34,6 +34,12 @@ func TestHandlerServesFiles(t *testing.T) {
 		t.Errorf("socket.js: %d %q", rec.Code, rec.Body.String())
 	}
 
+	rec := get(t, handler, ownRuntimePath)
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/javascript" ||
+		!strings.Contains(rec.Body.String(), "WailsSocket") {
+		t.Errorf("runtime.js: %d %q", rec.Code, rec.Header())
+	}
+
 	if rec := get(t, handler, "/assets/app.css"); rec.Code != http.StatusOK || rec.Body.String() != "body {}" {
 		t.Errorf("an asset: %d %q", rec.Code, rec.Body.String())
 	}
@@ -91,5 +97,17 @@ func TestHandlerServesPages(t *testing.T) {
 		if strings.Contains(first, id) == strings.Contains(second, id) {
 			t.Errorf("page ID %s should be in one of them", id)
 		}
+	}
+}
+
+// Wails asks for this on Android, instead of /.
+func TestHandlerServesIndex(t *testing.T) {
+	t.Parallel()
+
+	bridge := newTestBridge()
+	bridge.AddPage("/", func(context.Context) *hlive.Page { return hlive.NewPage() })
+
+	if rec := get(t, bridge.handler(nil), "/index.html"); rec.Code != http.StatusOK {
+		t.Errorf("got %d", rec.Code)
 	}
 }

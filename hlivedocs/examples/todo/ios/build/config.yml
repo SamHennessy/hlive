@@ -1,0 +1,15 @@
+version: '3'
+
+info:
+  companyName: "HLive"
+  productName: "To-Do"
+  productIdentifier: "com.example.hlive.todo"
+  description: "A to-do list made with HLive"
+  copyright: "HLive"
+  version: "1.0.0"
+
+ios:
+  bundleID: "com.example.hlive.todo"
+  displayName: "To-Do"
+  version: "1.0.0"
+  minIOSVersion: "17.5"

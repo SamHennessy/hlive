@@ -1,0 +1,17 @@
+# Run these in this folder, with "wails3 task <name>". See all of them with "wails3 task --list-all".
+#
+#   android:run                build it, and start it in the Android Emulator
+#   android:run UITEST=true    the same, but it can be controlled by the UI tests
+version: '3'
+
+includes:
+  common: ./build/Taskfile.yml
+  android:
+    taskfile: ./build/android/Taskfile.yml
+    vars:
+      # Also in build/android/app/build.gradle
+      APP_ID: com.example.hlive.todo
+
+vars:
+  APP_NAME: todo
+  BIN_DIR: bin

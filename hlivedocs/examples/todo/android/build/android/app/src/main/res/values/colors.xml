@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same as in assets/android.css. They're what's shown until the page is, and behind the system bars. -->
+<resources>
+    <color name="surface">#FEF7FF</color>
+    <color name="primary">#6750A4</color>
+</resources>

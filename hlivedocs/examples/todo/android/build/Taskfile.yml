@@ -1,0 +1,20 @@
+# Ours, not from Wails.
+version: '3'
+
+tasks:
+  # An older wails3 fails with errors that don't say why, such as "flag provided but not defined"
+  check:wails3:
+    internal: true
+    vars:
+      WAILS_VERSION:
+        sh: go list -m github.com/wailsapp/wails/v3 | cut -d ' ' -f 2
+    preconditions:
+      - sh: wails3 version 2>&1 | grep -qxF '{{.WAILS_VERSION}}'
+        msg: "wails3 has to be {{.WAILS_VERSION}}, the version in go.mod. Install it with: go install github.com/wailsapp/wails/v3/cmd/wails3@{{.WAILS_VERSION}}"
+
+  # Wails' own Taskfiles expect these to be here. The pages are made in Go, so there's no front end to build.
+  go:mod:tidy:
+    internal: true
+
+  build:frontend:
+    internal: true

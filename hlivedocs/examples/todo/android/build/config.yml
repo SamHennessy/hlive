@@ -1,0 +1,10 @@
+version: '3'
+
+info:
+  companyName: "HLive"
+  productName: "To-do"
+  productIdentifier: "com.example.hlive.todo"
+  description: "A to-do list made with HLive"
+  copyright: "HLive"
+  version: "1.0.0"
+
