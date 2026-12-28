@@ -1,0 +1,7 @@
+# Add this block to /etc/caddy/Caddyfile on the server
+# then run: sudo systemctl reload caddy
+
+hlive.thefam.uk {
+    encode zstd gzip
+    reverse_proxy localhost:3002
+}

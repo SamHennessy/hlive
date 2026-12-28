@@ -5,3 +5,5 @@ deploy/server
 .claude/scheduled_tasks.lock
 go.work
 go.work.sum
+.env
+bin/
