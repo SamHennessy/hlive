@@ -65,8 +65,12 @@ func siteNav() []navSection {
 		{
 			title: "Apps",
 			links: []navLink{
-				{"Desktop Apps", "/desktop-apps"},
-				{"iOS and Android Apps", "/mobile-apps"},
+				{"App Concepts", "/app-concepts"},
+				{"macOS Apps", "/macos-apps"},
+				{"iOS Apps", "/ios-apps"},
+				{"Android Apps", "/android-apps"},
+				{"Windows Apps (soon)", "/windows-apps"},
+				{"Linux Apps (soon)", "/linux-apps"},
 			},
 		},
 		{

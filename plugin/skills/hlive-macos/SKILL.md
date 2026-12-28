@@ -1,34 +1,41 @@
 ---
-name: hlive-desktop
+name: hlive-macos
 description: >-
-  Build a desktop app with HLive: pages shown in native windows instead of a
-  web browser, using the hlivewails module
-  (github.com/SamHennessy/hlive/hlivewails) and Wails v3. Use when an HLive
-  task mentions a desktop app, a native window, menus, file dialogs, Wails, or
-  hlivewails, when turning an HLive web app into a desktop app, or when
-  testing an HLive desktop app's real window with wailstest.
+  Build a Mac app with HLive that looks and behaves like a macOS app, using
+  the hlivewails module (github.com/SamHennessy/hlive/hlivewails) and Wails v3.
+  Use when an HLive task mentions macOS, a Mac app, a desktop app, a native
+  window, menus, file dialogs, Wails, or hlivewails, when turning an HLive web
+  app into a desktop app, when packaging one as a .app, or when testing its
+  real window with wailstest. For phones use hlive-ios or hlive-android.
 ---
 
-# HLive desktop apps
+# HLive macOS apps
 
-An HLive page can be shown in a native window instead of a web browser. The
-page code is the same: `l.T`/`l.C`, `l.On`, `l.Box`, hhtml, and hlivekit all
-work as they do on the web (see the **hlive-core** skill). What changes is
-`main.go`, which opens windows instead of listening on a port.
+An HLive page can be a Mac app. The page code is the same as on the web:
+`l.T`/`l.C`, `l.On`, `l.Box`, hhtml, and hlivekit all work (see the
+**hlive-core** skill). What changes is `main.go`, which opens windows instead
+of listening on a port.
 
 The windows come from [Wails v3](https://v3.wails.io/), through the
 `hlivewails` module. It serves the pages from inside the app and carries
 HLive's messages over Wails' own connection, so **no network port is opened**.
 
-`hlivewails` is a module of its own, so HLive doesn't depend on Wails:
+People can tell when an app doesn't belong on their Mac. So the page has to
+follow Apple's conventions, and **you have to check that it does by looking at
+pictures of it running**.
+
+**Windows and Linux:** Wails supports them, but `hlivewails` hasn't been checked
+there. The code here is mostly the same, but the look, the packaging, and
+`wailstest` are for a Mac. Say so if the user wants one of them.
+
+## What you need
+
+- Xcode's command line tools, for cgo: `xcode-select --install`.
+- `hlivewails`, a module of its own so that HLive doesn't depend on Wails:
 
 ```shell
 go get github.com/SamHennessy/hlive/hlivewails
 ```
-
-Wails needs cgo and your system's web view. On a Mac that's Xcode's command
-line tools. For Linux and Windows see Wails' docs. `hlivewails` has only been
-checked on macOS so far, say so if the user is on something else.
 
 ## A whole app
 
@@ -94,8 +101,10 @@ func home(_ context.Context) *l.Page {
 - The second argument of `New` is an `fs.FS`. Files under `/assets/` are
   served from it, so the embedded folder has to be named `assets`. Pass `nil`
   if there are none.
-- Run it with `go run .`, build it with `go build`. To make an installable
-  app with an icon, use Wails' own tools.
+- `ApplicationShouldTerminateAfterLastWindowClosed` is for an app with one
+  window. Leave it out if the app should stay open without any.
+- Run it with `go run .`. `go build` makes a program, not an app with an icon.
+  See "Make it an app" for that.
 
 ## A page lives as long as its window's connection
 
@@ -106,7 +115,7 @@ window loads a new one.
 
 So **keep what has to last outside the page**, in a value made in `main` and
 captured by the page function, as you would for state shared between users on
-the web. A desktop app has one user, so this is usually just one struct.
+the web. An app has one user, so this is usually just one struct.
 
 ## Changing the page from a menu or dialog
 
@@ -159,9 +168,8 @@ func (v *viewer) show(path string) {
 
 ```go
 menu := app.Menu.New()
-if runtime.GOOS == "darwin" {
-	menu.AddRole(application.AppMenu)
-}
+// The one with the app's name, and Quit. If the app also runs somewhere else, only add it on "darwin"
+menu.AddRole(application.AppMenu)
 
 file := menu.AddSubmenu("File")
 file.Add("Open…").SetAccelerator("CmdOrCtrl+O").OnClick(func(*application.Context) {
@@ -173,17 +181,35 @@ file.Add("Open…").SetAccelerator("CmdOrCtrl+O").OnClick(func(*application.Cont
 	v.show(path)
 })
 
-// Copy, paste, and undo need this on a Mac
+// Copy, paste, and undo need this
 menu.AddRole(application.EditMenu)
+menu.AddRole(application.WindowMenu)
 app.Menu.SetApplicationMenu(menu)
 ```
 
-- On a Mac, add `application.EditMenu` or copy, paste, and undo won't work in
+- Add `application.EditMenu`, or copy, paste, and undo won't work in
   the page's fields.
 - `app.Dialog.OpenFile()`, `SaveFile()`, `Error()`, and the rest are native
   dialogs. Use them instead of building dialogs in HTML.
 - To set the window's title, keep the `*application.WebviewWindow` that
   `NewWithOptions` returns and call `SetTitle`.
+
+## Making it look like a Mac app
+
+Follow [Apple's Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos).
+A web page in a window, or an iPhone app made wider, doesn't look right.
+
+| What | How |
+|---|---|
+| **System font, at the Mac's size** | `font: -apple-system-body`, which is 13px here. Don't make text or controls as big as on the web or a phone |
+| **System colors, light and dark** | `color-scheme: light dark`, and a second set of colors in `@media (prefers-color-scheme: dark)`. Window `#ececec`/`#1e1e1e`, group `#f7f7f7`/`#282828` |
+| **The person's accent color** | `AccentColor`, for focus rings and what's chosen |
+| **Grouped rows** | Rows about 36px high in a box with 8px corners, a 1px border, and lines between them, as in System Settings |
+| **Segmented control** for 2–5 choices | Buttons with `aria-pressed` in a rounded track, 22px high |
+| **The title is in the title bar** | Set it with `Title`, and don't repeat it as a heading in the page |
+| **Every command is in the menu bar** | Add shortcuts that people know: ⌘N, ⌘O, ⌘S, and ⌘, for settings. A button in the page can do the same thing |
+| **Not a web page** | `cursor: default` on buttons and links too, and `-webkit-user-select: none`, with `text` again for anything worth copying, and for `input` and `textarea`, which don't take typing without it |
+| **The window can be any size** | Let the page follow it, and set `MinWidth` and `MinHeight` so that nothing's cut off |
 
 ## Starting with a new element
 
@@ -203,6 +229,29 @@ WAILS_SERVER_PORT=3210 go run -tags server .
 ```
 
 Menus and dialogs don't exist there, so it's for working on pages.
+
+## Look at the real window, every time
+
+**You're not done until you've looked at pictures of the window, in light and
+in dark mode.** A test can pass on a page that looks wrong.
+
+1. Change the page, and run the window tests below with `ui.Snapshot` after
+   each step that changes how it looks.
+2. Open the pictures. Look for text that's cut off, controls that are too big,
+   something light on light in dark mode, and a missing focus ring.
+3. Fix it, and look again.
+
+`Snapshot` is the page without its title bar. The window follows the Mac's own
+setting, which could be either, so choose the mode when taking pictures. Run
+the tests once with each of these in the window's options, then take it out:
+
+```go
+Mac: application.MacWindow{Appearance: application.NSAppearanceNameAqua}, // Light
+```
+
+```go
+Mac: application.MacWindow{Appearance: application.NSAppearanceNameDarkAqua}, // Dark
+```
 
 ## Testing the real window
 
@@ -246,7 +295,7 @@ func TestMain(m *testing.M) {
 	}
 }
 
-func TestTyping(t *testing.T) {
+func TestUITyping(t *testing.T) {
 	if err := ui.Type("hello"); err != nil {
 		t.Fatal(err)
 	}
@@ -278,10 +327,62 @@ go test -tags uitest -run UI -v .
   menu item does in a function, and call that from the test.
 - Set `ui.Pause` to slow the keys down when recording a video to watch.
 
+## Make it an app
+
+For a `.app` with an icon, use the `wails3` command, the same version as in
+`go.mod`: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`.
+
+```shell
+wails3 generate build-assets -name my-app -dir build -productname "My App" -productidentifier com.example.my-app
+```
+
+Wails expects a front end that's built with npm. There isn't one, so replace
+all of `build/Taskfile.yml`:
+
+```yaml
+version: '3'
+
+tasks:
+  go:mod:tidy:
+    internal: true
+
+  build:frontend:
+    internal: true
+
+  generate:icons:
+    internal: true
+```
+
+Add a `Taskfile.yml` next to `main.go`:
+
+```yaml
+version: '3'
+
+includes:
+  common: ./build/Taskfile.yml
+  darwin: ./build/darwin/Taskfile.yml
+
+vars:
+  APP_NAME: my-app
+  BIN_DIR: bin
+```
+
+```shell
+wails3 task darwin:package
+```
+
+- The app is `bin/my-app.app`. Its icon is `build/darwin/icons.icns`.
+- It's only signed for this Mac. To give it to other people, it has to be
+  signed and notarized with the user's Apple developer account. That's theirs
+  to do, see Wails' documentation.
+- Keep `bin/` and `.task/` out of git.
+
 ## Checklist
 
 - `hlivewails.New` and `bridge.AddPage`, no `l.NewPageServer`.
 - Embedded files are in a folder named `assets`, linked as `/assets/...`.
 - State that has to outlive a page is made in `main`.
 - Changes from menus, dialogs, and goroutines are made inside `l.Do`.
-- On a Mac, the menu has `application.EditMenu`.
+- The menu has `application.AppMenu` and `application.EditMenu`, and every
+  command is in it.
+- **You have looked at pictures of the real window, light and dark.**
