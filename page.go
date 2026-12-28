@@ -424,7 +424,7 @@ func (p *Page) wsSend(ctx context.Context, message string) {
 }
 
 func (p *Page) wsSendMessage(message string) {
-	// Not the context of whatever asked for this. The browser needs every change, even if that has been cancelled.
+	// Not the context of whatever asked for this. The browser needs every change, even if that has been canceled.
 	select {
 	case <-p.sessionContext().Done():
 	case p.send <- MessageWS{Message: []byte(message)}:

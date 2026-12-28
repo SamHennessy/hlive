@@ -34,7 +34,7 @@ const (
 // A page that no browser has connected to is forgotten after this long.
 const connectTimeout = time.Minute
 
-// PageFunc makes the page for a window. The context is cancelled when the window has finished with the page.
+// PageFunc makes the page for a window. The context is canceled when the window has finished with the page.
 type PageFunc func(ctx context.Context) *hlive.Page
 
 type servedPage struct {

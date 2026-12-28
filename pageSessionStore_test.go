@@ -96,7 +96,7 @@ func TestPageSessionStore_StopWaiting(t *testing.T) {
 	}
 }
 
-func TestPageServer_StopWaitingWhenRequestIsCancelled(t *testing.T) {
+func TestPageServer_StopWaitingWhenRequestIsCanceled(t *testing.T) {
 	t.Parallel()
 
 	store := newStore(t, 1)

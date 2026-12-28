@@ -219,7 +219,7 @@ func (pc *pageComponents) mount(ctx context.Context, item *pageComponent) {
 }
 
 // mountContext has the values from the context of the render, but it lasts for as long as the component is on the page.
-// The context of the render could be cancelled long before that.
+// The context of the render could be canceled long before that.
 func (pc *pageComponents) mountContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	session := pc.session()
 	if session == nil {
@@ -423,7 +423,7 @@ func componentIDs(tree any, ids map[string]struct{}) {
 // component can't be mounted again before it's been unmounted. As with Mount, a render that's asked for by Unmount is done
 // after the current one.
 func (p *Page) unmount(ctx context.Context, items []*pageComponent) {
-	// There may be things to save, even if what asked for the render has been cancelled
+	// There may be things to save, even if what asked for the render has been canceled
 	ctx = context.WithoutCancel(ctx)
 
 	for i := range items {

@@ -249,7 +249,7 @@ func (sess *PageSession) end() {
 	}
 }
 
-// closePage gives the page a context that isn't cancelled, so that it can be used to save something.
+// closePage gives the page a context that isn't canceled, so that it can be used to save something.
 func (sess *PageSession) closePage(ctx context.Context, page *Page) {
 	if ctx == nil {
 		ctx = context.Background()

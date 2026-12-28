@@ -301,13 +301,13 @@ static int wtRecordFrameInPool(void *recording, void *webView, double seconds, i
 	CVPixelBufferLockBaseAddress(buffer, 0);
 
 	size_t width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer);
-	CGColorSpaceRef colours = CGColorSpaceCreateDeviceRGB();
+	CGColorSpaceRef colors = CGColorSpaceCreateDeviceRGB();
 	CGContextRef context = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(buffer), width, height, 8,
-		CVPixelBufferGetBytesPerRow(buffer), colours, kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
+		CVPixelBufferGetBytesPerRow(buffer), colors, kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
 
 	CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
 	CGContextRelease(context);
-	CGColorSpaceRelease(colours);
+	CGColorSpaceRelease(colors);
 	CVPixelBufferUnlockBaseAddress(buffer, 0);
 
 	BOOL added = [rec.adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMakeWithSeconds(seconds, 600)];

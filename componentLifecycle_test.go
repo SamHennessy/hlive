@@ -207,7 +207,7 @@ func TestLifecycle_MountContext(t *testing.T) {
 
 	first := receive(t, "mount", mounted)
 	if first.Err() != nil {
-		t.Error("context cancelled while mounted")
+		t.Error("context canceled while mounted")
 	}
 
 	if first.Value(key{}) != "value" {
@@ -217,18 +217,18 @@ func TestLifecycle_MountContext(t *testing.T) {
 	do(t, ctx, func(context.Context) { box.Set(l.G()) })
 
 	if first.Err() == nil {
-		t.Error("context not cancelled after being removed")
+		t.Error("context not canceled after being removed")
 	}
 
 	if ctx := receive(t, "unmount", unmounted); ctx.Err() != nil {
-		t.Error("unmount context cancelled")
+		t.Error("unmount context canceled")
 	}
 
 	do(t, ctx, func(context.Context) { box.Set(l.G(c)) })
 
 	second := receive(t, "mount after being added back", mounted)
 	if second.Err() != nil {
-		t.Error("context cancelled after being added back")
+		t.Error("context canceled after being added back")
 	}
 
 	close(s.receive)
@@ -236,7 +236,7 @@ func TestLifecycle_MountContext(t *testing.T) {
 		t.Error(err)
 	}
 
-	waitFor(t, "context to be cancelled with the session", second.Done())
+	waitFor(t, "context to be canceled with the session", second.Done())
 }
 
 func TestLifecycle_RemovedBinding(t *testing.T) {
@@ -325,7 +325,7 @@ func TestLifecycle_BindingsAreNotKept(t *testing.T) {
 }
 
 // The page thinks that the browser has every change, so none of them can be skipped
-func TestRender_CancelledContextIsStillSent(t *testing.T) {
+func TestRender_CanceledContextIsStillSent(t *testing.T) {
 	t.Parallel()
 
 	for name, render := range map[string]func(context.Context, l.Componenter){

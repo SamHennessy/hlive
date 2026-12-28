@@ -8,7 +8,7 @@ import (
 type Mounter interface {
 	UniqueTagger
 	// Mount is called when a component is first rendered for a connected browser. If it's removed from the page, and later
-	// added back, it's called again. The context is cancelled when the component is removed, or the session ends.
+	// added back, it's called again. The context is canceled when the component is removed, or the session ends.
 	Mount(ctx context.Context)
 }
 
@@ -16,7 +16,7 @@ type Mounter interface {
 type Unmounter interface {
 	UniqueTagger
 	// Unmount is called once for each time that the component is mounted. That's after the render that removed it from the
-	// page, or when the page is closed. The context hasn't been cancelled, even if the session has ended.
+	// page, or when the page is closed. The context hasn't been canceled, even if the session has ended.
 	Unmount(ctx context.Context)
 }
 
