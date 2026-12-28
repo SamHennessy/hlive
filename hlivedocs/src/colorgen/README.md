@@ -13,7 +13,7 @@ A Go package that generates unique CSS colors for whole numbers. Each number wil
 ## Installation
 
 ```bash
-go get github.com/SamHennessy/hlivedocs/src/colorgen
+go get github.com/SamHennessy/hlive/hlivedocs/src/colorgen
 ```
 
 ## Usage
@@ -25,7 +25,7 @@ package main
 
 import (
     "fmt"
-    "github.com/SamHennessy/hlivedocs/src/colorgen"
+    "github.com/SamHennessy/hlive/hlivedocs/src/colorgen"
 )
 
 func main() {

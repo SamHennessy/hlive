@@ -5,7 +5,7 @@ import (
 
 	l "github.com/SamHennessy/hlive"
 	"github.com/SamHennessy/hlive/hhtml"
-	"github.com/SamHennessy/hlivedocs/src/gild"
+	"github.com/SamHennessy/hlive/hlivedocs/src/gild"
 )
 
 func ClaudeCodePlugin() *l.Page {

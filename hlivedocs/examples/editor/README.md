@@ -22,14 +22,10 @@ Then open http://localhost:3210. That's for trying it with a browser's developer
 tool that can control a browser, such as an AI agent. There are no menus, so a file can't be opened or saved, and the
 browser may not be the same kind as the desktop app's web view.
 
-### With your own copy of HLive
+### Which HLive it uses
 
-For when you're changing both. This uses an `hlive` checkout that's next to this repository, and git ignores the file it
-makes:
-
-```bash
-go work init . ../../../hlive ../../../hlive/hlivewails
-```
+The one in this repository, not a release. `go.mod` replaces `hlive` and `hlivewails` with the folders above this one,
+so a change to either is picked up the next time you run the editor.
 
 ## Tests
 

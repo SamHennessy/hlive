@@ -7,10 +7,10 @@ import (
 	"runtime/debug"
 
 	l "github.com/SamHennessy/hlive"
-	"github.com/SamHennessy/hlivedocs/page"
-	"github.com/SamHennessy/hlivedocs/page/demo"
-	"github.com/SamHennessy/hlivedocs/page/examples"
-	"github.com/SamHennessy/hlivedocs/page/tool"
+	"github.com/SamHennessy/hlive/hlivedocs/page"
+	"github.com/SamHennessy/hlive/hlivedocs/page/demo"
+	"github.com/SamHennessy/hlive/hlivedocs/page/examples"
+	"github.com/SamHennessy/hlive/hlivedocs/page/tool"
 )
 
 func main() {

@@ -1,8 +1,6 @@
-module github.com/SamHennessy/hlivedocs
+module github.com/SamHennessy/hlive/hlivedocs
 
 go 1.26.2
-
-//replace github.com/SamHennessy/hlive => ../hlive
 
 require (
 	github.com/SamHennessy/hlive v0.9.0
@@ -31,3 +29,5 @@ require (
 	golang.org/x/sys v0.46.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
+
+replace github.com/SamHennessy/hlive => ../

@@ -4,6 +4,8 @@
 test:
 	go test ./...
 	cd hlivewails && go test ./...
+	cd hlivedocs && go test ./...
+	cd hlivedocs/examples/editor && go test ./...
 
 .PHONY: install-test
 install-test:
@@ -17,6 +19,8 @@ install-dev:
 format:
 	go mod tidy
 	cd hlivewails && go mod tidy
+	cd hlivedocs && go mod tidy
+	cd hlivedocs/examples/editor && go mod tidy
 	gofumpt -l -w ./
 
 # Run static code analysis

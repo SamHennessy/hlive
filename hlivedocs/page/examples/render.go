@@ -4,8 +4,8 @@ import (
 	"log"
 
 	l "github.com/SamHennessy/hlive"
-	docpage "github.com/SamHennessy/hlivedocs/page"
-	"github.com/SamHennessy/hlivedocs/src/gild"
+	docpage "github.com/SamHennessy/hlive/hlivedocs/page"
+	"github.com/SamHennessy/hlive/hlivedocs/src/gild"
 )
 
 // pageHeader renders the standard title + one-line subtitle block shared by

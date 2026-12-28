@@ -129,4 +129,4 @@ window on your screen and bring it to the front.
 go test ./...
 ```
 
-That's the tests of this module. The window itself is tested by the editor example in the hlivedocs repository.
+That's the tests of this module. The window itself is tested by the editor example, in `hlivedocs/examples/editor`.

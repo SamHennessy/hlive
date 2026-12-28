@@ -53,18 +53,18 @@ func TestGenerateColorRGBA(t *testing.T) {
 func ExampleGenerateColor() {
 	// Generate colors for different numbers
 	numbers := []int{1, 2, 3, 10, 100, 1000, 10000}
-	
+
 	fmt.Println("Generated modern colors for different numbers:")
 	for _, num := range numbers {
 		color := GenerateColor(num)
 		fmt.Printf("Number %d: %s\n", num, color)
 	}
-	
+
 	// Test consistency
 	color1 := GenerateColor(42)
 	color2 := GenerateColor(42)
 	fmt.Printf("Consistency test: %s == %s: %t\n", color1, color2, color1 == color2)
-	
+
 	// Show a range of modern colors
 	fmt.Println("\nModern color palette samples:")
 	for i := 1; i <= 20; i++ {

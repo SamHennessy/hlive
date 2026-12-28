@@ -114,15 +114,23 @@ func TestCarrySegments(t *testing.T) {
 	}{
 		{"more of a comment", comment, "// typ", "// type", []segment{{class: "c", text: "// type"}}},
 		{"less of a comment", comment, "// typ", "// ty", []segment{{class: "c", text: "// ty"}}},
-		{"inside a name", code, "func main()", "func maxin()",
-			[]segment{{class: "k", text: "func"}, {text: " "}, {class: "f", text: "maxin"}, {class: "p", text: "()"}}},
-		{"start of a name", code, "func main()", "func xmain()",
-			[]segment{{class: "k", text: "func"}, {text: " "}, {class: "f", text: "xmain"}, {class: "p", text: "()"}}},
-		{"at the end", code, "func main()", "func main() {",
-			[]segment{{class: "k", text: "func"}, {text: " "}, {class: "f", text: "main"}, {class: "p", text: "() {"}}},
+		{
+			"inside a name", code, "func main()", "func maxin()",
+			[]segment{{class: "k", text: "func"}, {text: " "}, {class: "f", text: "maxin"}, {class: "p", text: "()"}},
+		},
+		{
+			"start of a name", code, "func main()", "func xmain()",
+			[]segment{{class: "k", text: "func"}, {text: " "}, {class: "f", text: "xmain"}, {class: "p", text: "()"}},
+		},
+		{
+			"at the end", code, "func main()", "func main() {",
+			[]segment{{class: "k", text: "func"}, {text: " "}, {class: "f", text: "main"}, {class: "p", text: "() {"}},
+		},
 		{"after a space in a comment", []segment{{class: "c", text: "// a "}}, "// a ", "// a b", []segment{{class: "c", text: "// a b"}}},
-		{"after a space between things", code, "func main()", "func xmain()",
-			[]segment{{class: "k", text: "func"}, {text: " "}, {class: "f", text: "xmain"}, {class: "p", text: "()"}}},
+		{
+			"after a space between things", code, "func main()", "func xmain()",
+			[]segment{{class: "k", text: "func"}, {text: " "}, {class: "f", text: "xmain"}, {class: "p", text: "()"}},
+		},
 		{"wide characters", []segment{{class: "s", text: `"世界"`}}, `"世界"`, `"世人界"`, []segment{{class: "s", text: `"世人界"`}}},
 		{"all of it replaced", comment, "// typ", "x", []segment{{text: "x"}}},
 		{"emptied", comment, "// typ", "", nil},

@@ -324,7 +324,7 @@ func TestTyping(t *testing.T) {
 			l.T("h2", "A Bigger Example"),
 			l.T("p",
 				"There's a code editor in ",
-				l.T("a", l.Attrs{"href": "https://github.com/SamHennessy/hlivedocs/tree/main/examples/editor", "target": "_blank", "rel": "noopener noreferrer"}, "this site's repository"),
+				l.T("a", l.Attrs{"href": "https://github.com/SamHennessy/hlive/tree/main/hlivedocs/examples/editor", "target": "_blank", "rel": "noopener noreferrer"}, "this site's repository"),
 				". It opens and saves files from native menus, colours the code as you type, and is tested in its real window.",
 			),
 		),

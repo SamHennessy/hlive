@@ -7,7 +7,7 @@ Unlike traditional highlighters that produce HTML strings, gild never generates 
 ## Installation
 
 ```bash
-go get github.com/SamHennessy/hlivedocs/src/gild
+go get github.com/SamHennessy/hlive/hlivedocs/src/gild
 ```
 
 gild depends on `github.com/odvcencio/gotreesitter` and `github.com/SamHennessy/hlive`. gotreesitter ships 206 bundled grammars by default (~24 MB binary). If you need smaller binaries, gotreesitter supports build tags to embed only a curated subset or external blobs — see [its README](https://github.com/odvcencio/gotreesitter#build-tags-and-embedding-modes) for details.
@@ -16,7 +16,7 @@ gild depends on `github.com/odvcencio/gotreesitter` and `github.com/SamHennessy/
 
 ```go
 import (
-	"github.com/SamHennessy/hlivedocs/src/gild"
+	"github.com/SamHennessy/hlive/hlivedocs/src/gild"
 )
 
 // Highlight Go source code

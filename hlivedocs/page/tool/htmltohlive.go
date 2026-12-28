@@ -4,12 +4,11 @@ import (
 	"context"
 
 	l "github.com/SamHennessy/hlive"
-	docpage "github.com/SamHennessy/hlivedocs/page"
-	"github.com/SamHennessy/hlivedocs/src/htmltohlive"
+	docpage "github.com/SamHennessy/hlive/hlivedocs/page"
+	"github.com/SamHennessy/hlive/hlivedocs/src/htmltohlive"
 )
 
 func HTMLtoHLive() *l.Page {
-
 	page := l.NewPage()
 	page.DOM().Title().Add("HLive - Documentation")
 	page.DOM().Head().Add(l.T("link", l.Attrs{"rel": "stylesheet", "href": "/assets/main.css"}))
@@ -18,7 +17,6 @@ func HTMLtoHLive() *l.Page {
 
 	input := l.C("textarea", l.Class("code-input"), l.Attrs{"placeholder": "Enter your HTML code here..."},
 		l.On("input", func(_ context.Context, e l.Event) {
-
 			out, err := htmltohlive.Run(e.Value)
 			if err != nil {
 				output.Set(err.Error())

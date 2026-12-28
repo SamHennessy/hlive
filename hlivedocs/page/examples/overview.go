@@ -3,7 +3,7 @@ package examples
 import (
 	l "github.com/SamHennessy/hlive"
 	. "github.com/SamHennessy/hlive/hhtml"
-	docpage "github.com/SamHennessy/hlivedocs/page"
+	docpage "github.com/SamHennessy/hlive/hlivedocs/page"
 )
 
 // Overview is the /examples listing page: an intro plus every example

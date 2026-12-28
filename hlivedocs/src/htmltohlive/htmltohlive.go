@@ -13,8 +13,10 @@ import (
 	"golang.org/x/net/html"
 )
 
-const pkgHLive = "github.com/SamHennessy/hlive"
-const pkgHHTML = "github.com/SamHennessy/hlive/hhtml"
+const (
+	pkgHLive = "github.com/SamHennessy/hlive"
+	pkgHHTML = "github.com/SamHennessy/hlive/hhtml"
+)
 
 func Run(htmlStr string) (string, error) {
 	// Parse HTML and generate Go code
@@ -86,14 +88,12 @@ func parseHTMLNode(page *hlive.Page, n *html.Node, parent hlive.Adder) hlive.Add
 
 // addStructDefinitions adds the struct definitions to the generated code
 func addStructDefinitions(f *jen.File) {
-
 	f.ImportAlias(pkgHLive, "l")
 	f.ImportAlias(pkgHHTML, ".")
 }
 
 // generateHTMLStructure generates Go code that represents the parsed HTML structure
 func generateHTMLStructure(f *jen.File, page *hlive.Page) {
-
 	tree, err := page.RunRenderPipeline(context.Background(), io.Discard)
 	if err != nil {
 		// TODO return err
@@ -164,7 +164,7 @@ func titleCase(s string) string {
 }
 
 func genTag(tag *hlive.Tag) *jen.Statement {
-	var callCodes = []jen.Code{}
+	callCodes := []jen.Code{}
 
 	_, exists := hhtml.TagFunctions[tag.GetName()]
 	if exists {

@@ -7,9 +7,9 @@ import (
 
 	l "github.com/SamHennessy/hlive"
 	. "github.com/SamHennessy/hlive/hhtml"
+	docpage "github.com/SamHennessy/hlive/hlivedocs/page"
+	"github.com/SamHennessy/hlive/hlivedocs/src/colorgen"
 	"github.com/SamHennessy/hlive/hlivekit"
-	docpage "github.com/SamHennessy/hlivedocs/page"
-	"github.com/SamHennessy/hlivedocs/src/colorgen"
 )
 
 type counter struct {
@@ -126,7 +126,6 @@ func Clickers() *l.PageServer {
 					}
 					if i > 0 && i%500 == 0 {
 						l.RenderComponent(ctx, clickerBox)
-
 					}
 
 					if i > 0 && i%100 == 0 {

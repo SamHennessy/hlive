@@ -7,8 +7,8 @@ import (
 
 	l "github.com/SamHennessy/hlive"
 	. "github.com/SamHennessy/hlive/hhtml"
-	docpage "github.com/SamHennessy/hlivedocs/page"
-	"github.com/SamHennessy/hlivedocs/src/gild"
+	docpage "github.com/SamHennessy/hlive/hlivedocs/page"
+	"github.com/SamHennessy/hlive/hlivedocs/src/gild"
 )
 
 //go:embed datatable.go
