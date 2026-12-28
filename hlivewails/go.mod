@@ -3,7 +3,7 @@ module github.com/SamHennessy/hlive/hlivewails
 go 1.26.2
 
 require (
-	github.com/SamHennessy/hlive v0.8.0
+	github.com/SamHennessy/hlive v0.9.0
 	github.com/wailsapp/wails/v3 v3.2.0
 )
 
