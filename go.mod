@@ -5,7 +5,7 @@ go 1.26.2
 //replace github.com/SamHennessy/hlive => ../hlive
 
 require (
-	github.com/SamHennessy/hlive v0.8.0
+	github.com/SamHennessy/hlive v0.9.0
 	github.com/dave/jennifer v1.7.1
 	github.com/odvcencio/gotreesitter v0.20.8
 	golang.org/x/net v0.53.0

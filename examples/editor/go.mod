@@ -3,8 +3,8 @@ module github.com/SamHennessy/hlivedocs/examples/editor
 go 1.26.2
 
 require (
-	github.com/SamHennessy/hlive v0.8.1-0.20261228025928-1774040a3308
-	github.com/SamHennessy/hlive/hlivewails v0.0.0-20261228025928-1774040a3308
+	github.com/SamHennessy/hlive v0.9.0
+	github.com/SamHennessy/hlive/hlivewails v0.1.0
 	github.com/odvcencio/gotreesitter v0.20.8
 	github.com/wailsapp/wails/v3 v3.2.0
 )
