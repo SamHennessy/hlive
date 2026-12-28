@@ -1,0 +1,24 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "hlive-docs",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "go build -o ./deploy/server . && cd deploy && ./server"
+      ],
+      "port": 3000,
+      "autoPort": true
+    },
+    {
+      "name": "editor",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd examples/editor && WAILS_SERVER_PORT=3211 exec go run -tags server ."
+      ],
+      "port": 3211
+    }
+  ]
+}

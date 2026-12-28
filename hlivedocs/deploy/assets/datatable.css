@@ -1,0 +1,295 @@
+/* The data table demo, uses the colors from content.css */
+.dt {
+    font-size: 0.875rem;
+}
+
+.dt-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.dt button,
+.dt summary,
+.dt input,
+.dt select {
+    font: inherit;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.35rem 0.7rem;
+}
+
+.dt button,
+.dt summary,
+.dt select {
+    cursor: pointer;
+}
+
+.dt button:hover:not(:disabled),
+.dt summary:hover {
+    border-color: var(--primary);
+}
+
+.dt button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.dt :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.dt #search {
+    flex: 1 1 12rem;
+}
+
+.dt .dt-primary {
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+}
+
+.dt .dt-danger:not(:disabled) {
+    color: #fca5a5;
+}
+
+/* Columns menu */
+.dt details {
+    position: relative;
+}
+
+.dt summary {
+    list-style: none;
+}
+
+.dt summary::-webkit-details-marker {
+    display: none;
+}
+
+.dt-menu {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 4px);
+    left: 0;
+    display: grid;
+    gap: 0.25rem;
+    min-width: 10rem;
+    padding: 0.75rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: var(--shadow);
+}
+
+/* Add form */
+.dt-form {
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.dt-form .dt-bar {
+    margin: 0.75rem 0 0;
+}
+
+.dt-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.75rem;
+}
+
+.dt-fields label {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--text-secondary);
+}
+
+.dt-error {
+    display: block;
+    color: #fca5a5;
+    font-size: 0.8rem;
+    white-space: normal;
+}
+
+/* Keeps its space when it's empty, so that the table doesn't move */
+.dt-message {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    margin-bottom: 0.25rem;
+    color: var(--text-secondary);
+}
+
+.dt-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.dt table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+.dt th,
+.dt td {
+    padding: 0.2rem 0.4rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.dt tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.dt td:first-child {
+    vertical-align: middle;
+}
+
+/* The delete button is always in view, even when the table is too wide and has to scroll */
+.dt tr > :last-child:not(.dt-empty) {
+    position: sticky;
+    right: 0;
+    background: var(--bg-secondary);
+}
+
+.dt thead {
+    background: var(--bg-secondary);
+}
+
+.dt tbody tr:hover {
+    background: rgba(99, 102, 241, 0.08);
+}
+
+.dt tbody tr:has([aria-checked="true"]) {
+    background: rgba(99, 102, 241, 0.18);
+}
+
+.dt .dt-number {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.dt .dt-sort {
+    padding: 0.25rem 0.3rem;
+    font-weight: 600;
+    background: none;
+    border-color: transparent;
+}
+
+/* Always there, so that the column's width doesn't change */
+.dt .dt-sort::after {
+    content: "↕";
+    margin-left: 0.3rem;
+    opacity: 0.35;
+}
+
+.dt [aria-sort="ascending"] .dt-sort::after {
+    content: "↑";
+    opacity: 1;
+}
+
+.dt [aria-sort="descending"] .dt-sort::after {
+    content: "↓";
+    opacity: 1;
+}
+
+.dt .dt-cell {
+    width: 100%;
+    padding: 0.25rem 0.3rem;
+    text-align: inherit;
+    background: none;
+    border-color: transparent;
+    cursor: text;
+}
+
+.dt [data-status] span::before {
+    content: "";
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.4rem;
+    border-radius: 50%;
+    background: var(--success);
+}
+
+.dt [data-status="Invited"] span::before {
+    background: var(--warning);
+}
+
+.dt [data-status="Suspended"] span::before {
+    background: var(--error);
+}
+
+.dt-edit input,
+.dt-edit select {
+    width: 100%;
+    min-width: 7rem;
+    padding: 0.25rem 0.3rem;
+}
+
+.dt [aria-invalid="true"] {
+    border-color: var(--error);
+}
+
+.dt .dt-check {
+    display: block;
+    width: 1.15rem;
+    height: 1.15rem;
+    padding: 0;
+    border-radius: 4px;
+    line-height: 1;
+}
+
+.dt .dt-check[aria-checked="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+}
+
+.dt .dt-check[aria-checked="true"]::after {
+    content: "✓";
+    font-size: 0.8rem;
+    color: #fff;
+}
+
+.dt .dt-delete {
+    padding: 0.2rem 0.5rem;
+    background: none;
+    border-color: transparent;
+}
+
+.dt .dt-empty {
+    padding: 2rem;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.dt-foot {
+    justify-content: space-between;
+    margin: 0.75rem 0 0;
+}
+
+.dt nav {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.dt [aria-current="page"] {
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+}
+
+.dt-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}

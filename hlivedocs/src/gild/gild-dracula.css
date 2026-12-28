@@ -1,0 +1,69 @@
+/* Dracula theme for gild syntax highlighting.
+ * Inspired by the popular Dracula color scheme (https://draculatheme.com/).
+ * Use as: <link rel="stylesheet" href="/path/to/gild-dracula.css">
+ */
+
+.gild {
+    color: #f8f8f2;
+    background: #282a36;
+    border-radius: 6px;
+    padding: 16px;
+    overflow-x: auto;
+    border: 1px solid #44475a;
+}
+
+.gild-keyword {
+    color: #ff79c6;
+    font-weight: 500;
+}
+
+.gild-string,
+.gild-string-special {
+    color: #f1fa8c;
+}
+
+.gild-comment {
+    color: #6272a4;
+    font-style: italic;
+}
+
+.gild-number,
+.gild-boolean {
+    color: #bd93f9;
+}
+
+.gild-constant,
+.gild-constant-builtin {
+    color: #8be9fd;
+}
+
+.gild-function,
+.gild-function-builtin,
+.gild-function-call {
+    color: #50fa7b;
+}
+
+.gild-type,
+.gild-type-builtin {
+    color: #8be9fd;
+    font-style: italic;
+}
+
+.gild-variable,
+.gild-variable-builtin {
+    color: #f8f8f2;
+}
+
+.gild-property {
+    color: #f8f8f2;
+}
+
+.gild-operator {
+    color: #ff79c6;
+}
+
+.gild-punctuation-bracket,
+.gild-punctuation-delimiter,
+.gild-punctuation-special {
+    color: #f8f8f2;
+}
