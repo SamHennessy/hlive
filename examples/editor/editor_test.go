@@ -15,13 +15,13 @@ func TestHighlighterLinesKeepTheText(t *testing.T) {
 	lines := NewHighlighter().Lines("main.go", source, notStale)
 
 	var got []string
-	coloured := false
+	colored := false
 
 	for _, line := range lines {
 		text := ""
 		for _, seg := range line {
 			text += seg.text
-			coloured = coloured || seg.class != ""
+			colored = colored || seg.class != ""
 		}
 
 		got = append(got, text)
@@ -31,8 +31,8 @@ func TestHighlighterLinesKeepTheText(t *testing.T) {
 		t.Errorf("text changed: %q", got)
 	}
 
-	if !coloured {
-		t.Error("nothing was coloured")
+	if !colored {
+		t.Error("nothing was colored")
 	}
 }
 
@@ -182,38 +182,38 @@ func TestHighlighterEmpty(t *testing.T) {
 	}
 }
 
-func TestViewColour(t *testing.T) {
+func TestViewColor(t *testing.T) {
 	v := &view{shown: newShown()}
 	v.setText("one\ntwo")
 
 	before := append([]line(nil), v.lines...)
 
 	// For text with a different number of lines, so it's out of date
-	v.colour([][]segment{{{class: "a", text: "one"}}})
+	v.color([][]segment{{{class: "a", text: "one"}}})
 
 	if v.lines[0].el != before[0].el {
-		t.Error("colours for other text were used")
+		t.Error("colors for other text were used")
 	}
 
-	v.colour([][]segment{{{class: "a", text: "one"}}, {{text: "two"}}})
+	v.color([][]segment{{{class: "a", text: "one"}}, {{text: "two"}}})
 
 	if v.lines[0].el == before[0].el || v.lines[0].segments[0].class != "a" {
-		t.Error("the first line wasn't coloured")
+		t.Error("the first line wasn't colored")
 	}
 
 	if v.lines[0].id != before[0].id {
-		t.Error("a coloured line keeps its ID")
+		t.Error("a colored line keeps its ID")
 	}
 
 	if v.lines[1].el != before[1].el {
-		t.Error("a line with the same colours got a new element")
+		t.Error("a line with the same colors got a new element")
 	}
 }
 
-func TestViewTypingCarriesColours(t *testing.T) {
+func TestViewTypingCarriesColors(t *testing.T) {
 	v := &view{shown: newShown()}
 	v.setText("// note")
-	v.colour([][]segment{{{class: "gild-comment", text: "// note"}}})
+	v.color([][]segment{{{class: "gild-comment", text: "// note"}}})
 
 	v.setText("// notes")
 

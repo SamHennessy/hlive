@@ -13,7 +13,7 @@ html, body {
 }
 
 /*
- * The textarea and the coloured text are in the same grid cell, one on top of the other. The cell is as big as the
+ * The textarea and the colored text are in the same grid cell, one on top of the other. The cell is as big as the
  * textarea, which is as big as its text, so there's always room for what's just been typed.
  */
 .editor-body {
@@ -55,7 +55,7 @@ html, body {
 }
 
 .input {
-    /* On top of the coloured text */
+    /* On top of the colored text */
     position: relative;
     display: block;
     /* Grows with its text, so it never needs to scroll */

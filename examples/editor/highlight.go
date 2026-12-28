@@ -9,13 +9,13 @@ import (
 	"github.com/odvcencio/gotreesitter/grammars"
 )
 
-// segment is part of a line, class is empty if it has no colour.
+// segment is part of a line, class is empty if it has no color.
 type segment struct {
 	class string
 	text  string
 }
 
-// Highlighter splits source code into lines of coloured segments. The class names are the same as the gild package's, so
+// Highlighter splits source code into lines of colored segments. The class names are the same as the gild package's, so
 // its themes can be used.
 type Highlighter struct {
 	// A gotreesitter highlighter can't be used by two goroutines at once
@@ -27,7 +27,7 @@ func NewHighlighter() *Highlighter {
 	return &Highlighter{byLang: make(map[string]*gts.Highlighter)}
 }
 
-// Lines picks the language from the file name. Code in a language it doesn't know isn't coloured. It returns nil if stale
+// Lines picks the language from the file name. Code in a language it doesn't know isn't colored. It returns nil if stale
 // is true by the time it's this call's turn, as parsing is slow.
 func (h *Highlighter) Lines(filename, source string, stale func() bool) [][]segment {
 	ranges, ok := h.ranges(filename, source, stale)
@@ -127,8 +127,8 @@ func newLangHighlighter(entry *grammars.LangEntry) *gts.Highlighter {
 	return hl
 }
 
-// carrySegments guesses the colours of a line that's been edited, from the ones it had. What's the same at the start
-// and the end keeps its colour, and what's new gets the colour of what it was typed next to, as it's most likely more
+// carrySegments guesses the colors of a line that's been edited, from the ones it had. What's the same at the start
+// and the end keeps its color, and what's new gets the color of what it was typed next to, as it's most likely more
 // of the same thing.
 func carrySegments(old []segment, oldText, text string) []segment {
 	if text == "" {
@@ -208,7 +208,7 @@ func carrySegments(old []segment, oldText, text string) []segment {
 	if middle := text[start : len(text)-end]; middle != "" {
 		class := ""
 
-		// More of what's before it. If that has no colour, a space between two things for example, then more of
+		// More of what's before it. If that has no color, a space between two things for example, then more of
 		// what's after it.
 		if before, ok := classAt(start - 1); start > 0 && ok && before != "" {
 			class = before

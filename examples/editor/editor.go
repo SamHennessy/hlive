@@ -12,7 +12,7 @@ import (
 )
 
 // Editor is the page. The browser does the editing, in a textarea with invisible text. Behind it is the same text with
-// syntax colours, which we update each time the textarea changes. The textarea is as big as the text, and the two are
+// syntax colors, which we update each time the textarea changes. The textarea is as big as the text, and the two are
 // scrolled together by the element around them.
 type Editor struct {
 	doc         *Document
@@ -33,9 +33,9 @@ func (e *Editor) Page(_ context.Context) *l.Page {
 		shown:  newShown(),
 	}
 
-	// The first page is sent with its colours
+	// The first page is sent with its colors
 	v.setText(e.doc.Text())
-	v.colour(e.highlighter.Lines(e.doc.Name(), e.doc.Text(), func() bool { return false }))
+	v.color(e.highlighter.Lines(e.doc.Name(), e.doc.Text(), func() bool { return false }))
 
 	v.input = l.Box(l.G(v.newInput()))
 
@@ -101,7 +101,7 @@ type view struct {
 	root *l.ComponentMountable
 	// The textarea, there's a new one for each file that's opened
 	input *l.NodeBox[*l.NodeGroup]
-	// The coloured copy of the text
+	// The colored copy of the text
 	shown *l.NodeBox[*l.NodeGroup]
 	lines []line
 	// How many times the text has changed
@@ -109,7 +109,7 @@ type view struct {
 	lastID int
 }
 
-// line is one line of the coloured copy. The ID lets HLive match up the lines when some are added or removed, so it only
+// line is one line of the colored copy. The ID lets HLive match up the lines when some are added or removed, so it only
 // has to send those. An element is never changed, a line that hasn't changed keeps its element, and HLive skips it.
 type line struct {
 	id   string
@@ -136,7 +136,7 @@ func (v *view) newInput() *l.Component {
 	return input
 }
 
-// update shows the document's text. The lines that changed aren't coloured until the parser has caught up, so that
+// update shows the document's text. The lines that changed aren't colored until the parser has caught up, so that
 // typing never has to wait for it.
 func (v *view) update(ctx context.Context) {
 	text, name := v.editor.doc.Text(), v.editor.doc.Name()
@@ -152,12 +152,12 @@ func (v *view) update(ctx context.Context) {
 		},
 		func(_ context.Context, lines [][]segment, _ error) {
 			if !stale() {
-				v.colour(lines)
+				v.color(lines)
 			}
 		})
 }
 
-// setText keeps the lines that are the same, with the colours they had.
+// setText keeps the lines that are the same, with the colors they had.
 func (v *view) setText(text string) {
 	v.rev.Add(1)
 
@@ -181,7 +181,7 @@ func (v *view) setText(text string) {
 	for i := start; i < len(texts)-end; i++ {
 		ln := line{text: texts[i]}
 
-		// A changed line keeps its ID, so that it's updated and not replaced. It also keeps its colours, until the
+		// A changed line keeps its ID, so that it's updated and not replaced. It also keeps its colors, until the
 		// parser tells us what they really are, or it would lose them for a moment each time something is typed.
 		if i < len(old)-end {
 			ln.id = old[i].id
@@ -203,8 +203,8 @@ func (v *view) setText(text string) {
 	v.show()
 }
 
-// colour is passed the segments of every line.
-func (v *view) colour(lines [][]segment) {
+// color is passed the segments of every line.
+func (v *view) color(lines [][]segment) {
 	if len(lines) != len(v.lines) {
 		return
 	}

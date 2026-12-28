@@ -103,8 +103,8 @@ const (
 	uiInput     = `document.querySelector("textarea.input")`
 	uiEditorEl  = `document.querySelector(".editor")`
 	uiHighlight = `document.querySelector(".highlight")`
-	// The text of the coloured copy
-	uiColouredText = `[...document.querySelectorAll(".highlight .line")].map((el) => el.textContent).join("\n")`
+	// The text of the colored copy
+	uiColoredText = `[...document.querySelectorAll(".highlight .line")].map((el) => el.textContent).join("\n")`
 )
 
 // js is a value as JavaScript.
@@ -149,11 +149,11 @@ func uiType(t *testing.T, text string) {
 	}
 }
 
-// uiWaitText waits for the textarea, the coloured copy, and the document in Go to all have this text.
+// uiWaitText waits for the textarea, the colored copy, and the document in Go to all have this text.
 func uiWaitText(t *testing.T, text string) {
 	t.Helper()
 
-	if err := ui.WaitFor(uiInput + `.value === ` + js(text) + ` && ` + uiColouredText + ` === ` + js(text)); err != nil {
+	if err := ui.WaitFor(uiInput + `.value === ` + js(text) + ` && ` + uiColoredText + ` === ` + js(text)); err != nil {
 		var value string
 		uiEval(t, `return `+uiInput+`.value`, &value)
 		t.Fatalf("the textarea has %q, not %q", value, text)
@@ -230,12 +230,12 @@ func uiCursor(t *testing.T, offset int) {
 }
 
 type uiSpan struct {
-	// Empty if it has no colour
+	// Empty if it has no color
 	Class string `json:"class"`
 	Text  string `json:"text"`
 }
 
-// uiLine is the parts of a line of the coloured copy, lines are counted from 1.
+// uiLine is the parts of a line of the colored copy, lines are counted from 1.
 func uiLine(t *testing.T, line int) []uiSpan {
 	t.Helper()
 
@@ -247,8 +247,8 @@ func uiLine(t *testing.T, line int) []uiSpan {
 	return spans
 }
 
-// uiWaitColour waits for a line to have this text in this colour, "" for none.
-func uiWaitColour(t *testing.T, line int, class, text string) {
+// uiWaitColor waits for a line to have this text in this color, "" for none.
+func uiWaitColor(t *testing.T, line int, class, text string) {
 	t.Helper()
 
 	err := ui.WaitFor(fmt.Sprintf(`[...%s.children[%d].childNodes].some((node) =>
@@ -268,10 +268,10 @@ type uiState struct {
 	LineTop    float64 `json:"lineTop"`
 	LineBottom float64 `json:"lineBottom"`
 	Height     float64 `json:"height"`
-	// The line's text, in the textarea and in the coloured copy
-	Text     string `json:"text"`
-	Coloured string `json:"coloured"`
-	// The coloured copy is where the textarea is
+	// The line's text, in the textarea and in the colored copy
+	Text    string `json:"text"`
+	Colored string `json:"colored"`
+	// The colored copy is where the textarea is
 	Aligned bool `json:"aligned"`
 	// The textarea is being typed in
 	Focused bool `json:"focused"`
@@ -290,15 +290,15 @@ func uiRead(t *testing.T) uiState {
 		const lineHeight = parseFloat(style.lineHeight);
 		const line = input.value.slice(0, input.selectionEnd).split("\n").length;
 		const lineTop = input.getBoundingClientRect().top + parseFloat(style.paddingTop) + (line - 1) * lineHeight;
-		const coloured = highlight.children[line - 1];
-		const box = coloured && coloured.getBoundingClientRect();
+		const colored = highlight.children[line - 1];
+		const box = colored && colored.getBoundingClientRect();
 
 		return {
 			scrollTop: editor.scrollTop, lineHeight, line, lineTop, lineBottom: lineTop + lineHeight,
 			height: editor.clientHeight,
 			text: input.value.split("\n")[line - 1],
-			coloured: coloured ? coloured.textContent : "(no line)",
-			aligned: !!coloured && Math.abs(box.top - lineTop) < 1
+			colored: colored ? colored.textContent : "(no line)",
+			aligned: !!colored && Math.abs(box.top - lineTop) < 1
 				&& Math.abs(box.left - input.getBoundingClientRect().left - parseFloat(style.paddingLeft)) < 1,
 			focused: document.activeElement === input,
 		};`, &state)
@@ -364,9 +364,9 @@ func TestUIStartsWithTheSample(t *testing.T) {
 		t.Error("nothing has been changed yet")
 	}
 
-	// It's Go, so it's coloured as Go
-	uiWaitColour(t, 1, "gild-keyword", "package")
-	uiWaitColour(t, 5, "gild-comment", "// Edit me, or open a file with File > Open.")
+	// It's Go, so it's colored as Go
+	uiWaitColor(t, 1, "gild-keyword", "package")
+	uiWaitColor(t, 5, "gild-comment", "// Edit me, or open a file with File > Open.")
 
 	// Ready to type in, without a click
 	if state := uiRead(t); !state.Focused {
@@ -395,8 +395,8 @@ func TestUITypingChangesTheDocument(t *testing.T) {
 	uiWaitText(t, want)
 
 	// The parser has seen it
-	uiWaitColour(t, 3, "gild-keyword", "var")
-	uiWaitColour(t, 3, "gild-number", "42")
+	uiWaitColor(t, 3, "gild-keyword", "var")
+	uiWaitColor(t, 3, "gild-number", "42")
 
 	if !uiDoc.Modified() {
 		t.Error("the document should be modified")
@@ -447,7 +447,7 @@ func TestUIDeletingText(t *testing.T) {
 	uiEval(t, `return `+uiHighlight+`.children.length`, &lines)
 
 	if lines != 3 {
-		t.Errorf("the coloured copy has %d lines, not 3", lines)
+		t.Errorf("the colored copy has %d lines, not 3", lines)
 	}
 }
 
@@ -519,12 +519,12 @@ func TestUIClickingPutsTheCursorThere(t *testing.T) {
 	uiWaitText(t, "package main\n\nvar a = 1\nvar b = 20\nvar c = 3\n")
 }
 
-// Colours
+// Colors
 
-func TestUITypingKeepsItsColours(t *testing.T) {
-	uiLoad(t, "colours.go", "package main\n\n// a comment")
+func TestUITypingKeepsItsColors(t *testing.T) {
+	uiLoad(t, "colors.go", "package main\n\n// a comment")
 
-	// Counts each time the line is shown with text that has no colour
+	// Counts each time the line is shown with text that has no color
 	uiEval(t, `
 		const line = document.querySelector(".highlight").lastElementChild;
 		const plain = () => [...line.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim());
@@ -558,40 +558,40 @@ func TestUITypingKeepsItsColours(t *testing.T) {
 	}
 
 	if counts.Plain != 0 {
-		t.Errorf("the comment lost its colour %d times while it was typed, in %d changes", counts.Plain, counts.Changes)
+		t.Errorf("the comment lost its color %d times while it was typed, in %d changes", counts.Plain, counts.Changes)
 	}
 
-	uiSnapshot(t, "kept-its-colours")
+	uiSnapshot(t, "kept-its-colors")
 }
 
-func TestUIParserCorrectsTheColours(t *testing.T) {
+func TestUIParserCorrectsTheColors(t *testing.T) {
 	uiLoad(t, "correct.go", "package main\n\n")
 
 	// It's a name until the last letter makes it a keyword
 	uiType(t, "func")
-	uiWaitColour(t, 3, "gild-keyword", "func")
+	uiWaitColor(t, 3, "gild-keyword", "func")
 
 	uiType(t, "tion")
 	uiWaitText(t, "package main\n\nfunction")
 
 	err := ui.WaitFor(`![...` + uiHighlight + `.children[2].childNodes].some((node) => node.className === "gild-keyword")`)
 	if err != nil {
-		t.Errorf("it's still coloured as a keyword: %v", uiLine(t, 3))
+		t.Errorf("it's still colored as a keyword: %v", uiLine(t, 3))
 	}
 }
 
 func TestUICommentOverSeveralLines(t *testing.T) {
 	uiLoad(t, "block.go", "package main\n\n/ first\nsecond */\nfunc b() {}\n")
-	uiWaitColour(t, 5, "gild-keyword", "func")
+	uiWaitColor(t, 5, "gild-keyword", "func")
 
 	// Finish the start of a comment that ends on the next line
 	uiCursor(t, len("package main\n\n/"))
 	uiType(t, "*")
 	uiWaitText(t, "package main\n\n/* first\nsecond */\nfunc b() {}\n")
 
-	uiWaitColour(t, 3, "gild-comment", "/* first")
-	uiWaitColour(t, 4, "gild-comment", "second */")
-	uiWaitColour(t, 5, "gild-keyword", "func")
+	uiWaitColor(t, 3, "gild-comment", "/* first")
+	uiWaitColor(t, 4, "gild-comment", "second */")
+	uiWaitColor(t, 5, "gild-keyword", "func")
 
 	uiSnapshot(t, "block-comment")
 
@@ -607,10 +607,10 @@ func TestUICommentOverSeveralLines(t *testing.T) {
 
 func TestUILanguageIsFromTheFileName(t *testing.T) {
 	uiLoad(t, "script.py", "def f():\n    return 1\n")
-	uiWaitColour(t, 1, "gild-keyword", "def")
+	uiWaitColor(t, 1, "gild-keyword", "def")
 	uiSnapshot(t, "python")
 
-	// One it doesn't know isn't coloured
+	// One it doesn't know isn't colored
 	uiLoad(t, "notes.unknown", "def f():\n    return 1\n")
 
 	if err := ui.WaitFor(`!` + uiHighlight + `.querySelector("span")`); err != nil {
@@ -688,15 +688,15 @@ func TestUITypingAfterScrollingToTheEnd(t *testing.T) {
 		uiType(t, "\n// line "+fmt.Sprint(i))
 
 		// Every message from the server has been dealt with
-		uiWait(t, uiColouredText+` === `+uiInput+`.value && `+uiHighlight+`.lastElementChild.querySelector("span")`)
+		uiWait(t, uiColoredText+` === `+uiInput+`.value && `+uiHighlight+`.lastElementChild.querySelector("span")`)
 
 		state = uiCheckCursorVisible(t, fmt.Sprintf("typed line %d", i))
-		if want := "// line " + fmt.Sprint(i); state.Text != want || state.Coloured != want {
-			t.Errorf("the line is %q, and %q in the coloured copy", state.Text, state.Coloured)
+		if want := "// line " + fmt.Sprint(i); state.Text != want || state.Colored != want {
+			t.Errorf("the line is %q, and %q in the colored copy", state.Text, state.Colored)
 		}
 
 		if !state.Aligned {
-			t.Errorf("typed line %d: the coloured copy isn't where the textarea is", i)
+			t.Errorf("typed line %d: the colored copy isn't where the textarea is", i)
 		}
 	}
 
@@ -732,15 +732,15 @@ func TestUINewLinesAtTheEndStayInView(t *testing.T) {
 	}
 
 	uiType(t, "// typed at the end")
-	uiWait(t, uiColouredText+` === `+uiInput+`.value`)
+	uiWait(t, uiColoredText+` === `+uiInput+`.value`)
 
 	state = uiCheckCursorVisible(t, "typed a comment")
-	if state.Text != "// typed at the end" || state.Coloured != state.Text {
-		t.Errorf("the line is %q, and %q in the coloured copy", state.Text, state.Coloured)
+	if state.Text != "// typed at the end" || state.Colored != state.Text {
+		t.Errorf("the line is %q, and %q in the colored copy", state.Text, state.Colored)
 	}
 
 	if !state.Aligned {
-		t.Error("the coloured copy isn't where the textarea is")
+		t.Error("the colored copy isn't where the textarea is")
 	}
 
 	uiSnapshot(t, "typed-at-the-end")
@@ -861,7 +861,7 @@ func TestUILongLinesScrollSideways(t *testing.T) {
 	uiLoad(t, "wide.go", "package main\n\n// ")
 
 	uiType(t, strings.Repeat("wide ", 60))
-	uiWait(t, uiColouredText+` === `+uiInput+`.value`)
+	uiWait(t, uiColoredText+` === `+uiInput+`.value`)
 
 	var sizes struct {
 		ScrollWidth float64 `json:"scrollWidth"`
@@ -878,14 +878,14 @@ func TestUILongLinesScrollSideways(t *testing.T) {
 	}
 
 	if sizes.Input != sizes.Highlight {
-		t.Errorf("the textarea is %.0f wide and the coloured copy %.0f", sizes.Input, sizes.Highlight)
+		t.Errorf("the textarea is %.0f wide and the colored copy %.0f", sizes.Input, sizes.Highlight)
 	}
 
 	// Scrolled sideways, the two are still together
 	uiEval(t, uiEditorEl+`.scrollLeft = 200`, nil)
 
 	if state := uiCheckCursorVisible(t, "scrolled sideways"); !state.Aligned {
-		t.Error("the coloured copy isn't where the textarea is")
+		t.Error("the colored copy isn't where the textarea is")
 	}
 
 	uiSnapshot(t, "long-line")
@@ -998,7 +998,7 @@ func TestUIReloadingTheWindowKeepsTheDocument(t *testing.T) {
 	ui.Focus()
 	uiType(t, ", yet")
 	uiWaitText(t, "package main\n\n// not saved, yet")
-	uiWaitColour(t, 3, "gild-comment", "// not saved, yet")
+	uiWaitColor(t, 3, "gild-comment", "// not saved, yet")
 }
 
 func TestUIBridgeServesItsFiles(t *testing.T) {
