@@ -69,7 +69,7 @@ func mdPages(base string) ([]mdPage, error) {
 // docGroups is the order that the groups of pages are listed in.
 var docGroups = []string{"Guides", "HLiveKit", "Examples"}
 
-// Reference makes the Claude plugin's hlive-docs skill from the site's pages. The keys are file paths inside the skill's
+// Reference makes the plugin's hlive-docs skill from the site's pages. The keys are file paths inside the skill's
 // folder.
 func Reference() (map[string]string, error) {
 	list, err := mdPages("")

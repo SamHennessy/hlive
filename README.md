@@ -28,7 +28,8 @@ code changed, on every click and keystroke. Change shared data, and everyone loo
 - **Every platform, one codebase.** The pages you write for the web become your desktop and phone apps. Fix a bug once
   and it's fixed everywhere.
 
-Working with a coding agent? The [Claude Code plugin](https://hlive.thefam.uk/claude-code-plugin) teaches it the API,
+Working with a coding agent? The [HLive plugin](https://hlive.thefam.uk/coding-agents), for Claude Code, Codex, and Grok
+Build, teaches it the API,
 how to lay out a project, and how to test a page in a real browser.
 
 ## Is HLive for you?

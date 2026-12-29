@@ -17,7 +17,7 @@ this file.
 ## Guides
 
 - [Your whole app in Go](references/introduction.md): For people who like Go and want to stay in it. Your pages are Go code, every page is live, and one codebase is your website, your desktop app, and your phone app. No JavaScript, no build step.
-- [Claude Code Plugin](references/claude-code-plugin.md): Expert HLive guidance and project scaffolding, right inside your editor.
+- [Coding Agents](references/coding-agents.md): Expert HLive guidance and project scaffolding for Claude Code, Codex, and Grok Build.
 - [Web](references/tutorial.md): Make an interactive website, step by step.
 - [Concepts](references/concepts.md): The vocabulary and mental model behind HLive's server-side virtual DOM.
 - [How It Works](references/how-it-works.md): What happens between a click in the browser and your Go code. You only need to know some Go, and what HTML is.

@@ -15,7 +15,7 @@ const todoExample = "https://github.com/SamHennessy/hlive/tree/main/hlivedocs/ex
 func appGuideAgentNote(skill string) *l.Tag {
 	return l.T("div", l.Class("note-box"),
 		l.T("p",
-			l.T("strong", "Using a coding agent? "), "The ", l.T("a", l.Attrs{"href": "/claude-code-plugin"}, "Claude Code plugin"), " has a skill for this, ",
+			l.T("strong", "Using a coding agent? "), "The ", l.T("a", l.Attrs{"href": "/coding-agents"}, "HLive plugin"), " has a skill for this, ",
 			inlineCode(skill), ". It covers the platform's conventions, and has the agent check its work with pictures of the running app.",
 		),
 	)

@@ -1,7 +1,8 @@
-# HLive Claude Code plugin
+# HLive plugin for coding agents
 
 Expert guidance and scaffolding for [HLive](https://github.com/SamHennessy/hlive),
-the server-side virtual-DOM framework for Go, inside [Claude Code](https://code.claude.com).
+the server-side virtual-DOM framework for Go, inside [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex),
+and [Grok Build](https://x.ai/cli).
 
 ## What you get
 
@@ -25,30 +26,44 @@ the server-side virtual-DOM framework for Go, inside [Claude Code](https://code.
   conventions, and checking it with pictures from the iOS Simulator.
 - **`hlive-android` skill** — building an Android app that follows Material 3,
   and checking it with pictures from the Android Emulator.
-- **`/hlive-component` command** — scaffold a component (plain or mountable) with
+- **`hlive-component` skill** — scaffold a component (plain or mountable) with
   events wired up.
-- **`/hlive-new-project` command** — scaffold a complete, buildable new HLive
-  project on disk (go.mod, main.go, a `page/` package, assets, justfile),
+- **`hlive-new-project` skill** — scaffold a complete, buildable new HLive
+  project on disk (go.mod, main.go, a `page/` package, assets, justfile,
+  AGENTS.md),
   verified with a real `go build`.
 
 The skills activate automatically when you work on HLive code; you don't need to
-invoke them.
+invoke them. To run one by name, type `/` and its name in Claude Code or Grok
+Build, or `$` in Codex.
 
 ## Install
 
-This plugin is published from the HLive repo's marketplace:
+This plugin is published from the HLive repo's marketplace.
+
+Claude Code:
 
 ```
 /plugin marketplace add SamHennessy/hlive
 /plugin install hlive@hlive
 ```
 
-To develop against a local checkout, point the marketplace at the repo path:
+Codex:
 
 ```
-/plugin marketplace add /path/to/hlive
-/plugin install hlive@hlive
+codex plugin marketplace add SamHennessy/hlive
+codex plugin add hlive@hlive
 ```
+
+Grok Build:
+
+```
+grok plugin marketplace add SamHennessy/hlive
+grok plugin install hlive --trust
+```
+
+To develop against a local checkout, use its path in place of
+`SamHennessy/hlive`.
 
 ## Layout
 
@@ -68,10 +83,9 @@ plugin/
 │   ├── hlive-testing/SKILL.md
 │   ├── hlive-macos/SKILL.md
 │   ├── hlive-ios/SKILL.md
-│   └── hlive-android/SKILL.md
-└── commands/
-    ├── hlive-component.md
-    └── hlive-new-project.md
+│   ├── hlive-android/SKILL.md
+│   ├── hlive-component/SKILL.md
+│   └── hlive-new-project/SKILL.md
 ```
 
 The example in `skills/hlive-core/examples/` is a Go package in HLive's module, so it's

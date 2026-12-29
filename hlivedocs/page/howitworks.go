@@ -205,7 +205,7 @@ body                      body
 		),
 
 		l.T("div", l.Class("pagination"),
-			l.T("a", l.Attrs{"href": "/claude-code-plugin"}, "← Claude Code Plugin"),
+			l.T("a", l.Attrs{"href": "/coding-agents"}, "← Coding Agents"),
 			l.T("a", l.Attrs{"href": "/concepts"}, "Concepts →"),
 		),
 	)

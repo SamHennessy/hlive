@@ -49,7 +49,7 @@ func Home() *l.Page {
 			hhtml.P("With HLive a page is plain Go code, in the same program as your logic. You make it with function calls, keep its state in variables, and handle a click with a Go function. The compiler checks it, your editor can refactor it, and ", hhtml.Code("go build"), " is the whole build."),
 			hhtml.P("Every page is live. HLive renders your Go as HTML, keeps a connection open, and sends only the parts of the page your code changed, on every click and keystroke. Change shared data, and everyone looking at it sees the change."),
 			hhtml.P("Start with a website, then make it a desktop app for ", hhtml.A(hhtml.Href("/macos-apps"), "Mac"), ", ", hhtml.A(hhtml.Href("/windows-apps"), "Windows"), ", and ", hhtml.A(hhtml.Href("/linux-apps"), "Linux"), ", with native menus and file dialogs, an ", hhtml.A(hhtml.Href("/ios-apps"), "iPhone app"), ", or an ", hhtml.A(hhtml.Href("/android-apps"), "Android app"), "."),
-			hhtml.P("Working with a coding agent? The ", hhtml.A(hhtml.Href("/claude-code-plugin"), "Claude Code plugin"), " teaches it the API, how to lay out a project, and how to test a page in a real browser."),
+			hhtml.P("Working with a coding agent? The ", hhtml.A(hhtml.Href("/coding-agents"), "HLive plugin"), " teaches it the API, how to lay out a project, and how to test a page in a real browser."),
 			hhtml.P("New to this kind of app? ", hhtml.A(hhtml.Href("/how-it-works"), "How It Works"), " explains it from the beginning. You only need to know some Go, and what HTML is."),
 
 			hhtml.Div(hhtml.Class("feature-grid"),
