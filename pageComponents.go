@@ -67,6 +67,14 @@ func newPageComponents(session func() context.Context) *pageComponents {
 	}
 }
 
+// count is the number of components that are on the page.
+func (pc *pageComponents) count() int {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+
+	return len(pc.list)
+}
+
 func (pc *pageComponents) startRender() {
 	pc.mu.Lock()
 	pc.render++

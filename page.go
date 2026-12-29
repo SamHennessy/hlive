@@ -8,10 +8,12 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 )
 
@@ -45,6 +47,8 @@ type Page struct {
 	eventBindings *sync.Map
 	// The components that are on the page
 	components *pageComponents
+	// Counters for the session, see PageSessionStore.Snapshot
+	stats *sessionStats
 	// Channel of outbound messages.
 	send chan<- MessageWS
 	// Channel of inbound messages.
@@ -75,6 +79,7 @@ func NewPage(options ...PageOption) *Page {
 	p := &Page{
 		dom:    NewDOM(),
 		logger: slog.New(slog.DiscardHandler),
+		stats:  &sessionStats{},
 	}
 
 	p.components = newPageComponents(p.sessionContext)
@@ -584,7 +589,12 @@ func (p *Page) processMsgEvent(ctx context.Context, msg websocketMessage) {
 			ctx, e = p.hookBeforeEvent[j](ctx, e)
 		}
 
+		p.stats.handler.Store(reflect.ValueOf(e.Binding.Handler).Pointer())
+		started := time.Now()
+
 		warnIfSlow(e.Binding.Handler, func() { e.Binding.Handler(ctx, e) })
+
+		p.stats.eventDone(time.Since(started))
 
 		// Hook
 		for j := 0; j < len(p.hookAfterEvent); j++ { //nolint:intrange // A hook can add another one

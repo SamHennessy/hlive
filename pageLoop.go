@@ -10,6 +10,7 @@ import (
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // ErrSessionPanic is returned by Page.ServeWS when a panic ended the session.
@@ -68,6 +69,8 @@ func newPageLoop(ctx context.Context, page *Page) *pageLoop {
 // run handles browser messages until the context is done, the receive channel is closed, or there's a panic.
 func (l *pageLoop) run(receive <-chan MessageWS) error {
 	inbox := make(chan MessageWS, pageLoopInboxSize)
+	l.page.stats.inbox.Store(&inbox)
+
 	go l.fillInbox(inbox, receive)
 
 	for {
@@ -130,6 +133,9 @@ func (l *pageLoop) turn(f func(ctx context.Context)) {
 
 	defer turn.active.Store(false)
 
+	l.page.stats.busySince.Store(time.Now().UnixNano())
+	defer l.page.stats.busySince.Store(0)
+
 	f(context.WithValue(l.ctx, loopTurnKey{}, turn))
 }
 
@@ -144,6 +150,7 @@ func (l *pageLoop) recover() {
 	Logger.Error("panic: session ended",
 		"sess", sessionLogID(l.page.GetSessionID()), "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
 
+	l.page.stats.panicked()
 	l.cancel(fmt.Errorf("%w: %v", ErrSessionPanic, r))
 }
 
@@ -153,6 +160,7 @@ func (l *pageLoop) do(f func(ctx context.Context)) {
 	// It would never be run
 	if l.ctx.Err() == nil {
 		l.pendingDo = append(l.pendingDo, f)
+		l.page.stats.pendingDo.Store(int64(len(l.pendingDo)))
 	}
 	l.mu.Unlock()
 
@@ -165,6 +173,7 @@ func (l *pageLoop) runPendingDo() {
 	l.mu.Lock()
 	pending := l.pendingDo
 	l.pendingDo = nil
+	l.page.stats.pendingDo.Store(0)
 	l.mu.Unlock()
 
 	if len(pending) == 0 {
@@ -274,15 +283,28 @@ func (l *pageLoop) renderOnce() {
 	l.pendingPage, l.pendingComp = nil, nil
 	l.mu.Unlock()
 
+	if len(pages) == 0 && len(comps) == 0 {
+		return
+	}
+
+	started := time.Now()
+	// Counted before unmounting, as that's not part of the render
+	rendered := func() { l.page.stats.renderDone(time.Since(started), l.page.components.count()) }
+
 	// A page render includes all the components
 	if len(pages) != 0 {
-		l.page.unmount(pages[0], l.page.renderPageWS(pages))
+		removed := l.page.renderPageWS(pages)
+		rendered()
+		l.page.unmount(pages[0], removed)
 
 		return
 	}
 
 	for i := range comps {
-		l.page.unmount(comps[i].ctx, l.page.renderComponentWS(comps[i].ctx, comps[i].comp))
+		started = time.Now()
+		removed := l.page.renderComponentWS(comps[i].ctx, comps[i].comp)
+		rendered()
+		l.page.unmount(comps[i].ctx, removed)
 	}
 }
 

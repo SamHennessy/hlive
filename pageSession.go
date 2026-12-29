@@ -46,6 +46,8 @@ type PageSession struct {
 	acked atomic.Uint64
 	// Tells writePump that acked has changed
 	ackedChanged chan struct{}
+	// Never changes, for PageSessionStore.Snapshot
+	stats *sessionStats
 }
 
 // sessionConn is one of the connections used by a session.
@@ -155,6 +157,8 @@ func (sess *PageSession) receive(conn *sessionConn, message MessageWS) bool {
 
 	sess.received++
 	sess.lastActive = time.Now()
+	sess.stats.lastActive.Store(sess.lastActive.UnixNano())
+	sess.stats.bytesReceived.Add(uint64(len(message.Message)))
 	ctx := sess.ctxInitial
 	sess.muSess.Unlock()
 
@@ -175,6 +179,8 @@ func (sess *PageSession) disconnected(conn *sessionConn) {
 	if sess.conn == conn && sess.connected {
 		sess.connected = false
 		sess.lastActive = time.Now()
+		sess.stats.setState(SessionDisconnected)
+		sess.stats.lastActive.Store(sess.lastActive.UnixNano())
 	}
 }
 
@@ -192,6 +198,9 @@ func (sess *PageSession) resume(conn *sessionConn, browserReceived uint64) bool 
 	sess.conn = conn
 	sess.connected = true
 	sess.lastActive = time.Now()
+	sess.stats.setState(SessionConnected)
+	sess.stats.lastActive.Store(sess.lastActive.UnixNano())
+	sess.stats.totals.resumed.Add(1)
 
 	ctx := sess.ctxInitial
 	next := sessionResume{conn: conn, browserReceived: browserReceived, received: sess.received}
@@ -324,9 +333,17 @@ func (sess *PageSession) writePump(conn *sessionConn) {
 		}
 
 		write(messageType, message.Message)
+
+		if conn != nil {
+			sess.stats.messagesSent.Add(1)
+			sess.stats.bytesSent.Add(uint64(len(message.Message)))
+		}
 	}
 
 	for {
+		sess.stats.outboxMessages.Store(int64(len(outbox.messages)))
+		sess.stats.outboxBytes.Store(int64(outbox.size))
+
 		select {
 		case <-sess.GetContextInitial().Done():
 			return
@@ -465,5 +482,11 @@ func (sess *PageSession) IsConnected() bool {
 func (sess *PageSession) SetConnected(connected bool) {
 	sess.muSess.Lock()
 	sess.connected = connected
+
+	if connected {
+		sess.stats.setState(SessionConnected)
+	} else {
+		sess.stats.setState(SessionDisconnected)
+	}
 	sess.muSess.Unlock()
 }
