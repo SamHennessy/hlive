@@ -47,7 +47,7 @@ func anchorHeadings(content []any) []tocEntry {
 		walkNode(node, func(tag l.Tagger) {
 			// Cards are laid out as a grid, and their headings aren't places to jump to
 			classes := strings.Fields(attrValue(tag, "class"))
-			if slices.Contains(classes, "feature-card") || slices.Contains(classes, "next-card") || tag.GetName() == "summary" {
+			if slices.Contains(classes, "feature-card") || slices.Contains(classes, "next-card") {
 				return
 			}
 
