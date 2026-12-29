@@ -42,7 +42,7 @@ func PubSubDemo() *l.Page {
 
 	page := l.NewPage()
 	page.DOM().HTML().Add(hlivekit.InstallPubSub(pubSub))
-	page.DOM().Title().Add("PubSub Example")
+	describeDemo(page, "pubsub")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	page.DOM().Body().Add(

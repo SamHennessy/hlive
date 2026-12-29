@@ -1,22 +1,33 @@
 package page
 
-import l "github.com/SamHennessy/hlive"
+import (
+	"slices"
+
+	l "github.com/SamHennessy/hlive"
+)
+
+// sidebarID is what the menu buttons open on narrow screens.
+const sidebarID = "site-nav"
+
+// menuButton opens the sidebar on narrow screens, where it's otherwise hidden. It's a popover, so the browser does the
+// opening and closing, including when Escape is pressed or something outside it is tapped.
+func menuButton() *l.Tag {
+	return l.T("button", l.Class("menu-button"),
+		l.Attrs{"type": "button", "popovertarget": sidebarID, "aria-label": "Menu"},
+		"☰",
+	)
+}
 
 func Header() *l.Tag {
 	return l.T("header", l.Class("header"),
 		l.T("div", l.Class("header-content"),
-			l.T("a", l.Class("logo"), l.Attrs{"href": "/"},
-				l.T("div", l.Class("logo-icon"),
-					"H",
-				),
-				"HLive",
-			),
-			l.T("nav",
-				l.T("ul", l.Class("nav-links"),
-					l.T("li", l.T("a", l.Attrs{"href": "/tutorial"}, "Quick Start")),
-					l.T("li", l.T("a", l.Attrs{"href": "/examples"}, "Examples")),
-					l.T("li", l.T("a", l.Attrs{"href": "/concepts"}, "Concepts")),
-					l.T("li", l.T("a", l.Attrs{"href": "https://github.com/SamHennessy/hlive"}, "GitHub")),
+			l.T("div", l.Class("header-start"),
+				menuButton(),
+				l.T("a", l.Class("logo"), l.Attrs{"href": "/"},
+					l.T("div", l.Class("logo-icon"),
+						"H",
+					),
+					"HLive",
 				),
 			),
 		),
@@ -43,8 +54,9 @@ func siteNav() []navSection {
 		{
 			title: "Getting Started",
 			links: []navLink{
-				{"Introduction", "/#intro"},
+				{"Introduction", "/"},
 				{"Claude Code Plugin", "/claude-code-plugin"},
+				{"GitHub", "https://github.com/SamHennessy/hlive"},
 			},
 		},
 		{
@@ -86,6 +98,8 @@ func siteNav() []navSection {
 				{"Data Table", "/demos/data-table"},
 				{"10,000 Clickers", "/demos/clickers"},
 				{"Latency", "/demos/latency"},
+				{"Code Editor", "/demos/editor"},
+				{"To-Do Apps", "/demos/todo"},
 			},
 		},
 		{
@@ -130,11 +144,21 @@ func siteNav() []navSection {
 }
 
 // sidebar renders the site-wide navigation. activeHref, if it matches a
-// link's href, marks that link as the current page.
+// link's href, marks that link as the current page. Only the section with the
+// current page starts open, or the first one if the page isn't in any.
 func Sidebar(activeHref string) *l.Tag {
 	var sections []any
 
-	for _, sec := range siteNav() {
+	nav := siteNav()
+
+	open := 0
+	for i, sec := range nav {
+		if slices.ContainsFunc(sec.links, func(link navLink) bool { return link.href == activeHref }) {
+			open = i
+		}
+	}
+
+	for i, sec := range nav {
 		items := make([]any, 0, len(sec.links))
 
 		for _, link := range sec.links {
@@ -146,13 +170,25 @@ func Sidebar(activeHref string) *l.Tag {
 			items = append(items, l.T("li", a))
 		}
 
-		sections = append(sections, l.T("div", l.Class("nav-section"),
-			l.T("h3", sec.title),
+		section := l.T("details", l.Class("nav-section"),
+			l.T("summary", l.T("h3", sec.title)),
 			l.T("ul", items...),
-		))
+		)
+		if i == open {
+			section.Add(l.Attrs{"open": ""})
+		}
+
+		sections = append(sections, section)
 	}
 
-	return l.T("aside", append([]any{l.Class("sidebar")}, sections...)...)
+	closeButton := l.T("button", l.Class("menu-close"),
+		l.Attrs{"type": "button", "popovertarget": sidebarID, "popovertargetaction": "hide", "aria-label": "Close menu"},
+		"✕",
+	)
+
+	return l.T("aside", append([]any{
+		l.Class("sidebar"), l.Attrs{"id": sidebarID, "popover": "auto"}, closeButton,
+	}, sections...)...)
 }
 
 // docHeader renders the breadcrumb style header used by the documentation
@@ -160,9 +196,12 @@ func Sidebar(activeHref string) *l.Tag {
 func DocHeader(crumbLabel string) *l.Tag {
 	return l.T("header", l.Class("header"),
 		l.T("div", l.Class("header-content"),
-			l.T("div", l.Class("logo"),
-				l.T("div", l.Class("logo-icon"), "H"),
-				"HLive",
+			l.T("div", l.Class("header-start"),
+				menuButton(),
+				l.T("div", l.Class("logo"),
+					l.T("div", l.Class("logo-icon"), "H"),
+					"HLive",
+				),
 			),
 			l.T("div", l.Class("breadcrumb"),
 				l.T("a", l.Attrs{"href": "/"}, "Home"),
@@ -216,6 +255,16 @@ func PageInteractivityScript() *l.Tag {
 
 		window.addEventListener('scroll', updateActiveNav);
 
+		// A link to somewhere on the same page doesn't load a new one, so close the menu
+		document.querySelectorAll('.sidebar a').forEach(link => {
+			link.addEventListener('click', function () {
+				const menu = this.closest('.sidebar');
+				if (menu.matches(':popover-open')) {
+					menu.hidePopover();
+				}
+			});
+		});
+
 		// Copy code to clipboard
 		document.querySelectorAll('.code-block').forEach(block => {
 			block.addEventListener('click', function () {
@@ -235,11 +284,14 @@ func PageInteractivityScript() *l.Tag {
 	`))
 }
 
-// docPage assembles the shared head links and container chrome (header,
-// sidebar, main) used by every documentation page built from the HLive
-// README.
-func DocPage(p *l.Page, title, crumbLabel, activeHref string, sections ...any) {
+// Describe gives a page its title, and the description that search engines and link previews show.
+func Describe(p *l.Page, title, description string) {
 	p.DOM().Title().Add(title)
+	p.DOM().Head().Add(l.T("meta", l.Attrs{"name": "description", "content": description}))
+}
+
+// pageHead is what every page of the site has in its head.
+func pageHead(p *l.Page) {
 	p.DOM().Head().Add(
 		l.T("meta", l.Attrs{"charset": "UTF-8"}),
 		l.T("meta", l.Attrs{"name": "viewport", "content": "width=device-width, initial-scale=1.0"}),
@@ -247,6 +299,21 @@ func DocPage(p *l.Page, title, crumbLabel, activeHref string, sections ...any) {
 		l.T("link", l.Attrs{"rel": "stylesheet", "href": "/assets/content.css"}),
 		l.T("link", l.Attrs{"rel": "stylesheet", "href": "/assets/gild.css"}),
 	)
+}
+
+// DocPage assembles the shared head links and container chrome (header,
+// sidebar, main) used by every documentation page. crumbLabel is also the page's heading, and description is shown under
+// it.
+func DocPage(p *l.Page, title, crumbLabel, activeHref, description string, sections ...any) {
+	pageHead(p)
+	Describe(p, title, description)
+
+	sections = append([]any{
+		l.T("div", l.Class("page-header"),
+			l.T("h1", l.Class("page-title"), crumbLabel),
+			l.T("p", l.Class("page-subtitle"), description),
+		),
+	}, sections...)
 
 	p.DOM().Body().Add(
 		l.T("div", l.Class("container"),

@@ -12,10 +12,7 @@ func ClaudeCodePlugin() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - Claude Code Plugin", "Claude Code Plugin", "/claude-code-plugin",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Claude Code Plugin"),
-			l.T("p", l.Class("page-subtitle"), "Expert HLive guidance and project scaffolding, right inside your editor."),
-		),
+		"Expert HLive guidance and project scaffolding, right inside your editor.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",
@@ -171,7 +168,7 @@ func ClaudeCodePlugin() *l.Page {
 		),
 
 		l.T("div", l.Class("pagination"),
-			l.T("a", l.Attrs{"href": "/tutorial"}, "← Web Quick Start"),
+			l.T("a", l.Attrs{"href": "/"}, "← Introduction"),
 			l.T("a", l.Attrs{"href": "/how-it-works"}, "How It Works →"),
 		),
 	)

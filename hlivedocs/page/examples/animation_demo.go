@@ -91,7 +91,7 @@ func AnimationDemo() *l.Page {
 	)
 
 	page := l.NewPage()
-	page.DOM().Title().Add("Animation Example")
+	describeDemo(page, "animation")
 	page.DOM().Head().Add(
 		Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")),
 		Link(Rel("stylesheet"), Href("https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css")),

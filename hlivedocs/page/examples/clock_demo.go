@@ -23,7 +23,7 @@ func ClockDemo() http.Handler {
 
 func clockPage() *l.Page {
 	page := l.NewPage()
-	page.DOM().Title().Add("Clock Example")
+	describeDemo(page, "clock")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	page.DOM().Body().Add(

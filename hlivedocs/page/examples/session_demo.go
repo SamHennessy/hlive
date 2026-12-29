@@ -23,7 +23,7 @@ func SessionDemo() http.Handler {
 
 func sessionPage(s *service) *l.Page {
 	page := l.NewPage()
-	page.DOM().Title().Add("HTTP Session Example")
+	describeDemo(page, "session")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	page.DOM().Body().Add(

@@ -6,10 +6,7 @@ func SimilarProjects() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - Similar Projects", "Similar Projects", "/similar-projects",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Similar Projects"),
-			l.T("p", l.Class("page-subtitle"), "Other Go libraries exploring live, server-rendered views."),
-		),
+		"Other Go libraries exploring live, server-rendered views.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "golive"},
 			l.T("h2", "GoLive"),

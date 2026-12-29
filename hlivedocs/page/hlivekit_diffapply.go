@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitDiffApply() *l.Page {
 	return hkPage("Diff Apply", "Diff Apply", "/hlivekit/diff-apply",
-		hkPageHeader("Diff Apply", "Run server-side logic the instant a DOM change actually lands in the browser."),
+		"Run server-side logic the instant a DOM change actually lands in the browser.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

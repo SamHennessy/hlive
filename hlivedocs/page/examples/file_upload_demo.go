@@ -46,7 +46,7 @@ func fileUploadPage() *l.Page {
 	)
 
 	page := l.NewPage()
-	page.DOM().Title().Add("File Upload Example")
+	describeDemo(page, "file-upload")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	img := Img(Alt("Uploaded file"), l.Style{"max-width": "100%"}, l.StyleLockBox{"display": imgDisplay})

@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitPubSub() *l.Page {
 	return hkPage("PubSub", "PubSub", "/hlivekit/pubsub",
-		hkPageHeader("PubSub", "A shared publish/subscribe bus for pushing real-time updates to components, sessions, or both."),
+		"A shared publish/subscribe bus for pushing real-time updates to components, sessions, or both.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

@@ -13,7 +13,7 @@ func LocalRenderDemo() *l.Page {
 	count := l.Box(0)
 
 	page := l.NewPage()
-	page.DOM().Title().Add("Local GetNodes Example")
+	describeDemo(page, "local-render")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	page.DOM().Body().Add(

@@ -36,6 +36,8 @@ func main() {
 	http.Handle("/similar-projects", l.NewPageServer(page.SimilarProjects))
 	http.Handle("/htmltohlive", l.NewPageServer(tool.HTMLtoHLive))
 	http.Handle("/demos", l.NewPageServer(page.Demos))
+	http.Handle("/demos/editor", l.NewPageServer(page.DemoEditor))
+	http.Handle("/demos/todo", l.NewPageServer(page.DemoToDo))
 	http.Handle("/demos/data-table", demo.DataTable())
 	http.Handle("/demos/data-table/source", l.NewPageServer(demo.DataTableSource))
 	http.Handle("/demos/clickers", demo.Clickers())

@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitScroll() *l.Page {
 	return hkPage("Scroll", "Scroll", "/hlivekit/scroll",
-		hkPageHeader("Scroll", "Move the browser's scroll position from the server, either to an element or to a pixel offset."),
+		"Move the browser's scroll position from the server, either to an element or to a pixel offset.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

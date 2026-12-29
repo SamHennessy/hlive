@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitCache() *l.Page {
 	return hkPage("Cache", "Cache", "/hlivekit/cache",
-		hkPageHeader("Cache", "Cache a page's SSR output so repeat requests skip rendering entirely."),
+		"Cache a page's SSR output so repeat requests skip rendering entirely.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

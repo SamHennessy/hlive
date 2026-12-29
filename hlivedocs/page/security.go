@@ -6,10 +6,7 @@ func Security() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - Security", "Security", "/security",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Security"),
-			l.T("p", l.Class("page-subtitle"), "How HLive stops other sites from acting as your users, and what's left for you to do."),
-		),
+		"How HLive stops other sites from acting as your users, and what's left for you to do.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "csrf"},
 			l.T("h2", "Requests From Other Sites"),

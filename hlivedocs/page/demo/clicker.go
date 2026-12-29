@@ -154,57 +154,17 @@ func Clickers() *l.PageServer {
 			run.Set(false)
 		})
 
-		page.DOM().Head().Add(
-			Meta(
-				Charset("UTF-8"),
-			),
-			Meta(
-				Content("width=device-width, initial-scale=1.0"),
-			),
-			Title(
-				"HLive - 10,000 Clickers",
-			),
-			Link(
-				Href("/assets/reset.css"), Rel("stylesheet"),
-			),
-			Link(
-				Href("/assets/content.css"), Rel("stylesheet"),
-			),
-		)
-
-		page.DOM().Body().Add(
-			Div(
-				Class("container"),
-				docpage.DocHeader("10,000 Clickers"),
-				docpage.Sidebar("/demos/clickers"),
-				Main(
-					Class("main"),
-					Div(
-						Class("content"),
-						Div(
-							Class("page-header"),
-							H1(
-								Class("page-title"),
-								"10,000 Clickers",
-							),
-							P(
-								Class("page-subtitle"),
-								"10,000 independent, stateful buttons updating live over a single WebSocket — proof that HLive's diffing engine scales without breaking a sweat. "+
-									"The counts live on the server, so they persist across page reloads and stay in sync across every open tab and browser. "+
-									"Try opening two tabs side by side and clicking in one — watch the other update instantly.",
-							),
-						),
-						Section(
-							Class("content-section"),
-							Div(
-								Class("api-method"),
-								clickerBox,
-							),
-						),
-					),
+		docpage.DocPage(page, "HLive - 10,000 Clickers", "10,000 Clickers", "/demos/clickers",
+			"10,000 independent, stateful buttons updating live over a single WebSocket — proof that HLive's diffing engine scales without breaking a sweat. "+
+				"The counts live on the server, so they persist across page reloads and stay in sync across every open tab and browser. "+
+				"Try opening two tabs side by side and clicking in one — watch the other update instantly.",
+			Section(
+				Class("content-section"),
+				Div(
+					Class("api-method"),
+					clickerBox,
 				),
 			),
-			docpage.PageInteractivityScript(),
 		)
 
 		return page

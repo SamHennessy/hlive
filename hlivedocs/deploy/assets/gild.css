@@ -1,7 +1,7 @@
 /* Theme for github.com/SamHennessy/hlive/hlivedocs/src/gild syntax highlighting
  * output. gild itself only emits `class="gild-<capture>"` on token spans and
  * a base `class="gild"` on the root element — all color comes from here.
- * Reuses this site's existing custom properties (see main.css :root) where
+ * Reuses this site's existing custom properties (see content.css :root) where
  * they fit; falls back to a small dark-theme palette otherwise.
  */
 

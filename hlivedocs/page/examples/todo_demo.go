@@ -12,7 +12,7 @@ import (
 // served for the "Live Demo" iframe.
 func ToDoListDemo() *l.Page {
 	page := l.NewPage()
-	page.DOM().Title().Add("To Do Example")
+	describeDemo(page, "to-do-list")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	page.DOM().Body().Add(
