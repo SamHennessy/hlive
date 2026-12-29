@@ -6,7 +6,7 @@ Make an interactive Android app, step by step.
 
 You'll start with an empty folder, and end with a tip calculator that runs on an Android phone. The app is made by [Wails](https://v3.wails.io/), and HLive works with it through a module called `hlivewails`.
 
-> **Using a coding agent?** The [Claude Code plugin](claude-code-plugin.md) has a skill for this, `hlive-android`. It covers the platform's conventions, and has the agent check its work with pictures of the running app.
+> **Using a coding agent?** The [HLive plugin](coding-agents.md) has a skill for this, `hlive-android`. It covers the platform's conventions, and has the agent check its work with pictures of the running app.
 
 This has been checked in the Android Emulator on a Mac, and not yet on a real phone. The steps for Windows have been checked on a Mac too, but not yet on Windows.
 

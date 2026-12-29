@@ -134,7 +134,7 @@ Most of what's in the two `build` folders is Wails' own, including nearly all of
 won't be needed any more is in [`android/build/README.md`](android/build/README.md) and
 [`ios/build/README.md`](ios/build/README.md). Read them before you upgrade Wails.
 
-If you use Claude Code, the [HLive plugin](../../../plugin) has a skill for each phone, `hlive-ios` and `hlive-android`.
+If you use a coding agent, the [HLive plugin](../../../plugin) has a skill for each phone, `hlive-ios` and `hlive-android`.
 
 ## Not covered
 

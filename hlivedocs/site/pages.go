@@ -19,7 +19,7 @@ type Page struct {
 	Handler func() http.Handler
 	// Static builds the page for reading its content, with no visitor
 	Static func() *l.Page
-	// Export is set for a page that's part of the Claude plugin's reference docs
+	// Export is set for a page that's part of the plugin's reference docs
 	Export bool
 }
 
@@ -36,7 +36,7 @@ func (p Page) Name() string {
 func Pages() []Page {
 	return []Page{
 		doc("/", page.Home),
-		doc("/claude-code-plugin", page.ClaudeCodePlugin),
+		doc("/coding-agents", page.CodingAgents),
 		guide("/tutorial", page.NewQuickStart(page.Tutorial)),
 		doc("/concepts", page.Concepts),
 		doc("/how-it-works", page.HowItWorks),

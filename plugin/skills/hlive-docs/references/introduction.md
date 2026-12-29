@@ -42,7 +42,7 @@ Every page is live. HLive renders your Go as HTML, keeps a connection open, and 
 
 Start with a website, then make it a desktop app for [Mac](macos-apps.md), [Windows](windows-apps.md), and [Linux](linux-apps.md), with native menus and file dialogs, an [iPhone app](ios-apps.md), or an [Android app](android-apps.md).
 
-Working with a coding agent? The [Claude Code plugin](claude-code-plugin.md) teaches it the API, how to lay out a project, and how to test a page in a real browser.
+Working with a coding agent? The [HLive plugin](coding-agents.md) teaches it the API, how to lay out a project, and how to test a page in a real browser.
 
 New to this kind of app? [How It Works](how-it-works.md) explains it from the beginning. You only need to know some Go, and what HTML is.
 

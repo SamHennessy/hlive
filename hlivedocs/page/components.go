@@ -58,7 +58,7 @@ func siteNav() []navSection {
 			title: "Getting Started",
 			links: []navLink{
 				{"Introduction", "/"},
-				{"Claude Code Plugin", "/claude-code-plugin"},
+				{"Coding Agents", "/coding-agents"},
 			},
 		},
 		{

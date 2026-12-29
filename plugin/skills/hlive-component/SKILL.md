@@ -1,5 +1,8 @@
 ---
-description: Scaffold an HLive component (plain or mountable) with event handlers wired up
+name: hlive-component
+description: >-
+  Scaffold an HLive component (plain or mountable) or page, with event
+  handlers wired up. Use when asked to add or generate a new one.
 argument-hint: "[name] [tag] [click|keyup|...] [--mountable]"
 ---
 
@@ -7,7 +10,7 @@ Scaffold a new HLive component or page. Use the **hlive-core** skill for markup,
 events, and state, and follow the project layout in the **hlive-project** skill.
 To check a name, run `go doc github.com/SamHennessy/hlive <Name>`. Don't invent helpers.
 
-Arguments (all optional): `$ARGUMENTS`
+Take these from the user's request. All are optional:
 - **name** — the component/function name (e.g. `counter`, `searchBox`).
 - **tag** — the base HTML tag (e.g. `button`, `input`, `div`). Default `div`.
 - **event(s)** — DOM event names to wire (e.g. `click`, `keyup`).

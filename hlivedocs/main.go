@@ -32,6 +32,9 @@ func main() {
 		http.Handle(p.Path, p.Handler())
 	}
 
+	// The old address of the coding agents page
+	http.Handle("/claude-code-plugin", http.RedirectHandler("/coding-agents", http.StatusMovedPermanently))
+
 	// The docs as Markdown, for coding agents
 	llms, err := site.LLMs()
 	if err != nil {

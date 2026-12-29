@@ -6,7 +6,7 @@ Make an interactive Mac app, step by step.
 
 You'll start with an empty folder, and end with a tip calculator that has its own window, menu, and icon. The app is made by [Wails](https://v3.wails.io/), and HLive works with it through a module called `hlivewails`.
 
-> **Using a coding agent?** The [Claude Code plugin](claude-code-plugin.md) has a skill for this, `hlive-macos`. It covers the platform's conventions, and has the agent check its work with pictures of the running app.
+> **Using a coding agent?** The [HLive plugin](coding-agents.md) has a skill for this, `hlive-macos`. It covers the platform's conventions, and has the agent check its work with pictures of the running app.
 
 ## What You Need
 

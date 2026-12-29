@@ -22,6 +22,8 @@ myapp/
 ├── main.go              # entry point: routing + static assets
 ├── go.mod               # module github.com/you/myapp
 ├── justfile             # build/run recipes (optional)
+├── AGENTS.md            # instructions for coding agents (optional)
+├── CLAUDE.md            # one line, @AGENTS.md, for Claude Code (optional)
 ├── page/                # one file per page; package "page"
 │   ├── home.go          #   func Home() *l.Page
 │   ├── about.go         #   func About() *l.Page

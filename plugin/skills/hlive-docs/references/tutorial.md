@@ -6,7 +6,7 @@ Make an interactive website, step by step.
 
 You'll start with an empty folder, and end with a tip calculator that works on computers and phones, and that you can put online. It's all Go, apart from the stylesheet.
 
-> **Using a coding agent?** The [Claude Code plugin](claude-code-plugin.md) teaches it how to use HLive. Its `/hlive-new-project` command makes a new website that's ready to run.
+> **Using a coding agent?** The [HLive plugin](coding-agents.md) teaches it how to use HLive. Its `hlive-new-project` skill makes a new website that's ready to run.
 
 ## What You Need
 
