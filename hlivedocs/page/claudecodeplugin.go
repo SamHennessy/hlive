@@ -4,7 +4,6 @@ import (
 	"log"
 
 	l "github.com/SamHennessy/hlive"
-	"github.com/SamHennessy/hlive/hhtml"
 	"github.com/SamHennessy/hlive/hlivedocs/src/gild"
 )
 
@@ -17,7 +16,7 @@ func ClaudeCodePlugin() *l.Page {
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",
 				"HLive ships a ", l.T("a", l.Attrs{"href": "https://code.claude.com", "target": "_blank", "rel": "noopener noreferrer"}, "Claude Code"),
-				" plugin from the same repository as the framework itself. It bundles seven skills that activate automatically whenever "+
+				" plugin from the same repository as the framework itself. It bundles eight skills that activate automatically whenever "+
 					"you're working on HLive code, plus two slash commands for scaffolding a component or an entire new project.",
 			),
 			l.T("p",
@@ -47,7 +46,7 @@ func ClaudeCodePlugin() *l.Page {
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "whats-included"},
 			l.T("h2", "What's included"),
-			l.T("p", "Seven skills, each scoped to a different layer of building an HLive app:"),
+			l.T("p", "Eight skills, each for a different part of building an HLive app:"),
 			l.T("ul",
 				l.T("li",
 					l.T("code", l.Class("inline-code"), "hlive-core"), " — what most pages need: markup with the typed ",
@@ -57,6 +56,9 @@ func ClaudeCodePlugin() *l.Page {
 					" event handling, ", l.T("code", l.Class("inline-code"), "l.Box"), " reactive state, slow work with ", l.T("code", l.Class("inline-code"), "l.Async"), " and ",
 					l.T("code", l.Class("inline-code"), "l.Do"), ", page/server setup, and the "+
 						"SSR-vs-WebSocket lifecycle and tree-diff gotchas covered on the ", l.T("a", l.Attrs{"href": "/concepts"}, "Concepts"), " page.",
+				),
+				l.T("li",
+					l.T("code", l.Class("inline-code"), "hlive-docs"), " — a copy of this site's pages, for questions that the other skills don't answer.",
 				),
 				l.T("li",
 					l.T("code", l.Class("inline-code"), "hlive-project"), " — structuring a real multi-page app: ",
@@ -144,7 +146,7 @@ func ClaudeCodePlugin() *l.Page {
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "how-to-use-it"},
 			l.T("h2", "How to use it day to day"),
 			l.T("p",
-				"Most of the time you won't reach for a command at all. Since the seven skills activate on their own, you can just describe "+
+				"Most of the time you won't reach for a command at all. Since the eight skills activate on their own, you can just describe "+
 					"what you want in plain language and the relevant skill's guidance is pulled in automatically. For example, just asking:",
 			),
 			l.T("ul",
@@ -167,6 +169,17 @@ func ClaudeCodePlugin() *l.Page {
 			),
 		),
 
+		l.T("section", l.Class("content-section"), l.Attrs{"id": "other-agents"},
+			l.T("h2", "Other coding agents"),
+			l.T("p",
+				"The plugin is for Claude Code, but any coding agent can read these docs. ",
+				l.T("a", l.Attrs{"href": "/llms.txt"}, "/llms.txt"),
+				" lists every page of this site as Markdown, and ",
+				l.T("a", l.Attrs{"href": "/llms-full.txt"}, "/llms-full.txt"),
+				" has all of them in one file. Point your agent at either one.",
+			),
+		),
+
 		l.T("div", l.Class("pagination"),
 			l.T("a", l.Attrs{"href": "/"}, "← Introduction"),
 			l.T("a", l.Attrs{"href": "/how-it-works"}, "How It Works →"),
@@ -178,11 +191,19 @@ func ClaudeCodePlugin() *l.Page {
 
 // highlightBlock renders a code block with syntax highlighting using gild.
 func highlightBlock(lang, source string) l.Adder {
-	code, err := gild.Highlight(source, lang)
-	if err != nil {
+	return l.T("div", l.Class("code-block"), l.Attrs{"data-lang": lang}, highlight(lang, source))
+}
+
+// highlight is the code element for a code block. Plain text has nothing to highlight.
+func highlight(lang, source string) *l.Tag {
+	if lang != "text" {
+		code, err := gild.Highlight(source, lang)
+		if err == nil {
+			return code
+		}
+
 		log.Printf("gild: highlighting %s: %v", lang, err)
-		code = hhtml.Code(source).(*l.Tag)
 	}
 
-	return l.T("div", l.Class("code-block"), l.Attrs{"data-lang": lang}, code)
+	return l.T("code", source)
 }

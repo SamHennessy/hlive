@@ -49,3 +49,8 @@ deploy-caddy:
 
 logs:
 	ssh $(SERVER) "sudo journalctl -u hlive-docs -f"
+
+# The copy of the docs that ships with the Claude plugin, see site/markdown.go
+.PHONY: docs
+docs:
+	go test ./site -run TestReference -update

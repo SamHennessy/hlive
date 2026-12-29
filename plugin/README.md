@@ -10,6 +10,9 @@ the server-side virtual-DOM framework for Go, inside [Claude Code](https://code.
   things. It comes with a worked example, and reference files that are only read
   when a task needs them (the lifecycle, rendering, requests, production,
   debugging, and your own JavaScript).
+- **`hlive-docs` skill** — a copy of the [docs site](https://hlive.thefam.uk)'s
+  pages, one file each, only read when a task needs them. It's generated from the
+  site: run `make docs` in `hlivedocs`, and don't edit it by hand.
 - **`hlive-project` skill** — structuring a real multi-page app: `main.go`
   routing, a `page/` package, reusable components, and static assets.
 - **`hlivekit` skill** — the toolkit: `PubSub` for real-time updates,
@@ -56,6 +59,9 @@ plugin/
 │   ├── hlive-core/
 │   │   ├── SKILL.md
 │   │   ├── examples/todo/main.go
+│   │   └── references/*.md
+│   ├── hlive-docs/
+│   │   ├── SKILL.md
 │   │   └── references/*.md
 │   ├── hlive-project/SKILL.md
 │   ├── hlivekit/SKILL.md

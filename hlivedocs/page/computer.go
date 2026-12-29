@@ -75,12 +75,27 @@ const (
 	computerDetectedKey computerCtxKey = "detected"
 )
 
+// QuickStart is a quick start guide, for code outside this package, which can't name the guide's type.
+type QuickStart struct {
+	// Handler serves the guide, see Guide
+	Handler func() http.Handler
+	// Static is the guide showing what's for every computer, with labels, for reading its content without a visitor
+	Static func() *l.Page
+}
+
+func NewQuickStart(guide func(c *computerChoice) *l.Page) QuickStart {
+	return QuickStart{
+		Handler: func() http.Handler { return Guide(guide) },
+		Static:  func() *l.Page { return guide(newComputerChoice(computerAll)) },
+	}
+}
+
 // Guide serves a quick start guide. It gives each visitor a session, to keep their choice of computer in.
 //
 // Like in the Session example, the choice is read when a component is mounted, which is when the page connects. The guide is
 // also told the choice for the first load, so that people don't see another computer's commands until then.
 func Guide(guide func(c *computerChoice) *l.Page) http.Handler {
-	server := l.NewPageServer(func() *l.Page { return guide(newComputerChoice(computerAll)) })
+	server := l.NewPageServer(NewQuickStart(guide).Static)
 
 	return computerSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// HLive's own requests, to connect

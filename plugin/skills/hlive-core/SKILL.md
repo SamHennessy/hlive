@@ -168,4 +168,5 @@ Read these only for the task they're about. They're next to this file.
 
 Other skills: **hlivekit** for PubSub, `ComponentList`, scrolling, redirects, and events
 when an element is seen. **hlive-project** for a multi-page app. **hlive-testing** for
-browser tests. **hlive-macos**, **hlive-ios**, and **hlive-android** for apps.
+browser tests. **hlive-macos**, **hlive-ios**, and **hlive-android** for apps. **hlive-docs** has the
+whole documentation, for what these don't answer.
