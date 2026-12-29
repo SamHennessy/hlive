@@ -2,41 +2,70 @@ package demo
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	l "github.com/SamHennessy/hlive"
 	. "github.com/SamHennessy/hlive/hhtml"
 	docpage "github.com/SamHennessy/hlive/hlivedocs/page"
 	"github.com/SamHennessy/hlive/hlivedocs/src/colorgen"
-	"github.com/SamHennessy/hlive/hlivekit"
 )
 
+// counter is one button's count, which every page shows. It tells each of them when it changes.
 type counter struct {
-	sub   *hlivekit.PubSub
 	count *l.LockBox[int]
+
+	mu sync.Mutex
+	// listeners has one for each page that's open. A page has to remove its own when it ends, or the page can never be
+	// freed.
+	listeners map[uint64]func(count int)
+	nextID    uint64
 }
 
 func newCounter() *counter {
 	return &counter{
-		sub:   hlivekit.NewPubSub(),
-		count: l.NewLockBox(0),
+		count:     l.NewLockBox(0),
+		listeners: map[uint64]func(int){},
 	}
 }
 
-func (c *counter) register(fn func(count int)) {
-	c.sub.SubscribeFunc(func(message hlivekit.QueueMessage) {
-		fn(message.Value.(int))
-	}, "inc")
+// register calls fn when the count changes, until the function that it returns is called.
+func (c *counter) register(fn func(count int)) func() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.nextID++
+	id := c.nextID
+	c.listeners[id] = fn
+
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+
+		delete(c.listeners, id)
+	}
 }
 
 func (c *counter) inc() {
 	c.count.Lock(func(v int) int {
 		v++
+
 		return v
 	})
 
-	c.sub.Publish("inc", c.count.Get())
+	count := c.count.Get()
+
+	// Not locked while calling them, as they render, which can register more
+	c.mu.Lock()
+	listeners := slices.Collect(maps.Values(c.listeners))
+	c.mu.Unlock()
+
+	for _, fn := range listeners {
+		fn(count)
+	}
 }
 
 func clickerColor(count int) string {
@@ -68,11 +97,18 @@ func clickers(counts []*counter) []*l.ComponentMountable {
 		)
 		btn.AutoRender = false
 
+		var unregister func()
+
 		btn.SetMount(func(ctx context.Context) {
-			count.register(func(count int) {
+			unregister = count.register(func(count int) {
 				btn.Add(l.Style{"background-color": clickerColor(count)})
 				l.RenderComponent(ctx, btn)
 			})
+		})
+
+		// Called when the page session has ended. Without this the counter would keep the page for as long as the server runs.
+		btn.SetUnmount(func(context.Context) {
+			unregister()
 		})
 
 		g = append(g, btn)
@@ -87,6 +123,12 @@ func Clickers() *l.PageServer {
 	for i := range size {
 		counts[i] = newCounter()
 	}
+
+	return clickerServer(counts)
+}
+
+// clickerServer serves a page with a button for each counter.
+func clickerServer(counts []*counter) *l.PageServer {
 
 	f := func() *l.Page {
 		page := l.NewPage()

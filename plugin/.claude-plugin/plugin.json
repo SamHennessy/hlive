@@ -1,7 +1,7 @@
 {
   "name": "hlive",
   "description": "Expert guidance and scaffolding for HLive, the server-side virtual-DOM framework for Go. Skills cover the core API and hhtml markup, project structure, the hlivekit toolkit, browser testing, and macOS, iOS, and Android apps; /hlive-component scaffolds a component or page, and /hlive-new-project scaffolds a whole runnable project.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "Sam Hennessy",
     "url": "https://github.com/SamHennessy/hlive"

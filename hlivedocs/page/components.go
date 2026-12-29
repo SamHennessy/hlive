@@ -2,6 +2,7 @@ package page
 
 import (
 	"slices"
+	"strings"
 
 	l "github.com/SamHennessy/hlive"
 )
@@ -18,6 +19,7 @@ func menuButton() *l.Tag {
 	)
 }
 
+// Header is the home page's header.
 func Header() *l.Tag {
 	return l.T("header", l.Class("header"),
 		l.T("div", l.Class("header-content"),
@@ -30,6 +32,7 @@ func Header() *l.Tag {
 					"HLive",
 				),
 			),
+			searchBox(""),
 		),
 	)
 }
@@ -56,7 +59,6 @@ func siteNav() []navSection {
 			links: []navLink{
 				{"Introduction", "/"},
 				{"Claude Code Plugin", "/claude-code-plugin"},
-				{"GitHub", "https://github.com/SamHennessy/hlive"},
 			},
 		},
 		{
@@ -143,6 +145,21 @@ func siteNav() []navSection {
 	}
 }
 
+// NavPaths are the paths of this site that the sidebar links to.
+func NavPaths() []string {
+	var paths []string
+
+	for _, sec := range siteNav() {
+		for _, link := range sec.links {
+			if strings.HasPrefix(link.href, "/") {
+				paths = append(paths, link.href)
+			}
+		}
+	}
+
+	return paths
+}
+
 // sidebar renders the site-wide navigation. activeHref, if it matches a
 // link's href, marks that link as the current page. Only the section with the
 // current page starts open, or the first one if the page isn't in any.
@@ -186,14 +203,20 @@ func Sidebar(activeHref string) *l.Tag {
 		"✕",
 	)
 
-	return l.T("aside", append([]any{
+	// These are outside the sections, so they're always shown
+	external := l.T("ul", l.Class("nav-links"),
+		l.T("li", l.T("a", l.Attrs{"href": "https://pkg.go.dev/github.com/SamHennessy/hlive"}, "API Docs")),
+		l.T("li", l.T("a", l.Attrs{"href": "https://github.com/SamHennessy/hlive"}, "GitHub")),
+	)
+
+	return l.T("aside", append(append([]any{
 		l.Class("sidebar"), l.Attrs{"id": sidebarID, "popover": "auto"}, closeButton,
-	}, sections...)...)
+	}, sections...), external)...)
 }
 
 // docHeader renders the breadcrumb style header used by the documentation
 // pages, e.g. "Home / Concepts".
-func DocHeader(crumbLabel string) *l.Tag {
+func DocHeader(crumbLabel, query string) *l.Tag {
 	return l.T("header", l.Class("header"),
 		l.T("div", l.Class("header-content"),
 			l.T("div", l.Class("header-start"),
@@ -208,6 +231,7 @@ func DocHeader(crumbLabel string) *l.Tag {
 				l.T("span", "/"),
 				l.T("span", crumbLabel),
 			),
+			searchBox(query),
 		),
 	)
 }
@@ -231,29 +255,24 @@ func PageInteractivityScript() *l.Tag {
 			});
 		});
 
-		// Active navigation highlighting
-		const sections = document.querySelectorAll('.content-section');
-		const navLinks = document.querySelectorAll('.nav-section a');
+		// Mark the heading that's being read in the table of contents
+		const tocLinks = Array.from(document.querySelectorAll('.toc a'));
 
-		function updateActiveNav() {
-			let current = '';
-			sections.forEach(section => {
-				const sectionTop = section.offsetTop;
-				if (scrollY >= sectionTop - 200) {
-					current = section.getAttribute('id');
+		function updateTOC() {
+			let current;
+			tocLinks.forEach(link => {
+				const heading = document.getElementById(link.hash.slice(1));
+				// A heading that's hidden, like one for another computer, has no boxes
+				if (heading && heading.getClientRects().length && heading.getBoundingClientRect().top <= 120) {
+					current = link;
 				}
 			});
 
-			navLinks.forEach(link => {
-				if (link.getAttribute('href') === '#' + current) {
-					link.classList.add('active');
-				} else if (link.getAttribute('href') && link.getAttribute('href').startsWith('#')) {
-					link.classList.remove('active');
-				}
-			});
+			tocLinks.forEach(link => link.classList.toggle('active', link === current));
 		}
 
-		window.addEventListener('scroll', updateActiveNav);
+		window.addEventListener('scroll', updateTOC, { passive: true });
+		updateTOC();
 
 		// A link to somewhere on the same page doesn't load a new one, so close the menu
 		document.querySelectorAll('.sidebar a').forEach(link => {
@@ -264,6 +283,30 @@ func PageInteractivityScript() *l.Tag {
 				}
 			});
 		});
+
+		// Mark the words that a search result linked here for. This doesn't change the page's elements, which HLive
+		// has to find again when it changes them.
+		const words = (new URLSearchParams(location.search).get('hl') || '').split(',').filter(Boolean);
+		const content = document.querySelector('.content');
+
+		if (words.length && content && window.Highlight && CSS.highlights) {
+			const escaped = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+			// Only from the start of a word
+			const match = new RegExp('(?<![\\p{L}\\p{N}_])(' + escaped.join('|') + ')(?![\\p{L}\\p{N}_])', 'giu');
+			const highlight = new Highlight();
+			const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+
+			while (walker.nextNode()) {
+				for (const found of walker.currentNode.data.matchAll(match)) {
+					const range = new Range();
+					range.setStart(walker.currentNode, found.index);
+					range.setEnd(walker.currentNode, found.index + found[0].length);
+					highlight.add(range);
+				}
+			}
+
+			CSS.highlights.set('search', highlight);
+		}
 
 		// Copy code to clipboard
 		document.querySelectorAll('.code-block').forEach(block => {
@@ -305,7 +348,6 @@ func pageHead(p *l.Page) {
 // sidebar, main) used by every documentation page. crumbLabel is also the page's heading, and description is shown under
 // it.
 func DocPage(p *l.Page, title, crumbLabel, activeHref, description string, sections ...any) {
-	pageHead(p)
 	Describe(p, title, description)
 
 	sections = append([]any{
@@ -315,14 +357,28 @@ func DocPage(p *l.Page, title, crumbLabel, activeHref, description string, secti
 		),
 	}, sections...)
 
-	p.DOM().Body().Add(
-		l.T("div", l.Class("container"),
-			DocHeader(crumbLabel),
-			Sidebar(activeHref),
-			l.T("main", l.Class("main"),
-				l.T("div", append([]any{l.Class("content")}, sections...)...),
-			),
+	layout(p, DocHeader(crumbLabel, ""), activeHref, sections)
+}
+
+// layout puts a page together: the header, the sidebar, the content, and the content's table of contents.
+func layout(p *l.Page, header *l.Tag, activeHref string, content []any) {
+	pageHead(p)
+
+	container := l.T("div", l.Class("container"),
+		header,
+		Sidebar(activeHref),
+		l.T("main", l.Class("main"),
+			l.T("div", append([]any{l.Class("content")}, content...)...),
 		),
-		PageInteractivityScript(),
 	)
+
+	// The headings get their anchors on every page, as search results link to them
+	entries := anchorHeadings(content)
+
+	// The home page has no table of contents
+	if toc := tableOfContents(entries); toc != nil && activeHref != "/" {
+		container.Add(l.Class("has-toc"), toc)
+	}
+
+	p.DOM().Body().Add(container, PageInteractivityScript())
 }
