@@ -30,6 +30,7 @@ this file.
 - [Linux](references/linux-apps.md): Make an interactive Linux app, step by step.
 - [Multi Platform](references/multi-platform.md): Make one app for the web, macOS, Windows, Linux, iOS, and Android, step by step.
 - [Debugging](references/debugging.md): How to see what HLive is doing, in the server's logs and in the browser.
+- [Observer](references/observer.md): A dashboard that shows what a running HLive app is doing: its sessions, the Go runtime, goroutines, logs, and traffic.
 - [Security](references/security.md): How HLive stops other sites from acting as your users, and what's left for you to do.
 - [Known Issues](references/known-issues.md): A couple of sharp edges to be aware of while building with HLive.
 - [Inspiration](references/inspiration.md): Projects and ideas that shaped HLive's design.

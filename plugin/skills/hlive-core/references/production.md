@@ -7,6 +7,9 @@
   or `name` is kept (not passwords), but your Go state isn't. Save anything that
   matters. After a panic the user gets a reload button instead. Style the message with
   `#hlive-disconnected` and its `data-state` (`reconnecting` or `failed`).
+- **Watch it with the observer.** `hliveobserver.New` is a dashboard of sessions, the Go
+  runtime, goroutines, logs, and traffic. It has no login, so put your own in front of it.
+  It's read only unless `Config.Actions` is set.
 - **More than one server works without sticky sessions.** The page and its WebSocket
   can be served by different servers. Sticky sessions only help a dropped connection to
   resume; if it reaches a different server the page is reloaded, as above. They don't

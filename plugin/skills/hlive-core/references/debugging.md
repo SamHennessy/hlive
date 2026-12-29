@@ -1,5 +1,8 @@
 # Debugging
 
+- **See a running app** with the `hliveobserver` dashboard: each session's state, running
+  handler, and waiting messages, plus goroutines, logs, and traffic. See
+  `hlive-docs/references/observer.md`. `PageSessionStore.Snapshot()` has the session numbers.
 - **Read the server's log first.** `l.LoggerDev` (text, stderr) reports mistakes such as
   invalid nodes, slow handlers, and shared components. `l.Logger` (JSON, stderr) has
   panics, and WebSocket connections that were refused.

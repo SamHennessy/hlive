@@ -37,6 +37,10 @@ func main() {
 }
 ```
 
+## A Running App
+
+To see what each session is doing, along with the runtime and your logs, add the [observer](observer.md) dashboard.
+
 ## In the Browser
 
 Open your browser's developer tools. These are the places to look:

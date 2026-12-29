@@ -49,6 +49,7 @@ func Pages() []Page {
 		guide("/linux-apps", page.NewQuickStart(page.LinuxApps)),
 		guide("/multi-platform", page.NewQuickStart(page.MultiPlatform)),
 		doc("/debugging", page.Debugging),
+		doc("/observer", page.Observer),
 		doc("/security", page.Security),
 		doc("/known-issues", page.KnownIssues),
 		doc("/inspiration", page.Inspiration),

@@ -38,6 +38,8 @@ func (r *row) set(values ...string) {
 type keyedRows[K comparable] struct {
 	rows  map[K]*row
 	group *l.NodeGroup
+	// Keeps each cell on one line, for short values
+	compact bool
 }
 
 // update shows a row for each key, in order. Make is called for keys that are new, and fill for all of them.
@@ -71,9 +73,12 @@ func (kr *keyedRows[K]) table(headings ...any) l.Adder {
 		head.Add(l.T("th", heading))
 	}
 
-	return l.T("div", l.Class("scroll"),
-		l.T("table", l.T("thead", head), hlivekit.CGN("tbody", func() *l.NodeGroup { return kr.group })),
-	)
+	table := l.T("table", l.T("thead", head), hlivekit.CGN("tbody", func() *l.NodeGroup { return kr.group }))
+	if kr.compact {
+		table.Add(l.Class("compact"))
+	}
+
+	return l.T("div", l.Class("scroll"), table)
 }
 
 // attrs are attributes from pairs of names and values. Use it instead of l.Attrs for more than one, as that's a map so the

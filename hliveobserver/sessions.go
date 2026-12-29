@@ -164,6 +164,7 @@ type sessionsView struct {
 
 func sessionsTab(v *view) l.Adder {
 	sv := &sessionsView{view: v, summary: l.NewLockBox("–")}
+	sv.rows.compact = true
 
 	headings := []any{}
 	controls := l.T("div", l.Class("filters"), search("Search sessions", func(value string) {

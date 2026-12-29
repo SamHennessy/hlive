@@ -155,7 +155,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 5px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
 th { font-weight: 600; white-space: nowrap; }
-td { overflow-wrap: anywhere; min-width: 48px; }
+td { overflow-wrap: break-word; }
+.compact td { white-space: nowrap; }
 tr.warn { background: var(--warn); }
 tr.error { background: var(--error); }
 tr.away { color: var(--muted); }

@@ -81,6 +81,7 @@ func siteNav() []navSection {
 				{"Multi Platform", "/multi-platform"},
 				{"Plugins", "/plugins"},
 				{"Debugging", "/debugging"},
+				{"Observer", "/observer"},
 				{"Security", "/security"},
 				{"Known Issues", "/known-issues"},
 				{"Inspiration", "/inspiration"},

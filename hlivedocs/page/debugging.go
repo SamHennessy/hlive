@@ -45,6 +45,14 @@ page.SetLogger(logger)`),
 }`),
 		),
 
+		l.T("section", l.Class("content-section"), l.Attrs{"id": "observer"},
+			l.T("h2", "A Running App"),
+			l.T("p",
+				"To see what each session is doing, along with the runtime and your logs, add the ",
+				l.T("a", l.Attrs{"href": "/observer"}, "observer"), " dashboard.",
+			),
+		),
+
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "in-the-browser"},
 			l.T("h2", "In the Browser"),
 			l.T("p", "Open your browser's developer tools. These are the places to look:"),
@@ -129,7 +137,7 @@ page.SetLogger(logger)`),
 
 		l.T("div", l.Class("pagination"),
 			l.T("a", l.Attrs{"href": "/plugins"}, "← Plugins"),
-			l.T("a", l.Attrs{"href": "/security"}, "Security →"),
+			l.T("a", l.Attrs{"href": "/observer"}, "Observer →"),
 		),
 	)
 

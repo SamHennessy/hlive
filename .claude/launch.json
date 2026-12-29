@@ -2,6 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "observer",
+      "runtimeExecutable": "go",
+      "runtimeArgs": [
+        "run",
+        "./demo/observer"
+      ],
+      "port": 3101
+    },
+    {
       "name": "datagrid",
       "runtimeExecutable": "go",
       "runtimeArgs": [
