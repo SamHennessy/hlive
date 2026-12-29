@@ -1,0 +1,10 @@
+version: 3
+
+project:
+  name: tips
+  product_name: Tips
+  identifier: com.example.tips
+  version: 1.0.0
+
+frontend:
+  disabled: true

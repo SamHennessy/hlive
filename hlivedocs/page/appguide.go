@@ -6,7 +6,7 @@ import (
 	l "github.com/SamHennessy/hlive"
 )
 
-// What the macOS, iOS, and Android guides have in common. The Quick Start Tutorial makes the same app for the web. Each guide makes the same small app, and can be followed without
+// What the macOS, iOS, and Android guides have in common. The web quick start makes the same app for the web. Each guide makes the same small app, and can be followed without
 // having read the others.
 
 const todoExample = "https://github.com/SamHennessy/hlive/tree/main/hlivedocs/examples/todo"
@@ -21,14 +21,12 @@ func appGuideAgentNote(skill string) *l.Tag {
 	)
 }
 
-// phoneAppProject is the step that makes a page that only says hello.
-func phoneAppProject() *l.Tag {
+// phoneAppProject is the step that makes a page that only says hello. module has the commands that start the project.
+func phoneAppProject(module any) *l.Tag {
 	return l.T("section", l.Class("content-section"), l.Attrs{"id": "project"},
 		l.T("h2", "Step 1: A Page"),
 		l.T("p", "Make a new module, and a folder for the app's stylesheet:"),
-		highlightBlock("shell", `mkdir -p tips/assets
-cd tips
-go mod init example.com/tips`),
+		module,
 		l.T("p", "Save this as ", inlineCode("main.go"), ":"),
 		highlightBlock("go", phoneAppMain),
 		l.T("p",
@@ -97,7 +95,7 @@ func appGuidePictures(width, corners string, pictures []picture) *l.Tag {
 // interactiveStep is what's different about appGuideInteractive on each platform.
 type interactiveStep struct {
 	number int
-	// The command that runs the app
+	// The command that runs the app. It's empty if that depends on the computer.
 	run string
 	// Where the handlers run
 	device string
@@ -121,13 +119,18 @@ func appGuideInteractive(step interactiveStep) *l.Tag {
 	)
 	notes.Add(step.notes...)
 
+	run := l.G("Run it again")
+	if step.run != "" {
+		run = l.G("Run ", inlineCode(step.run), " again")
+	}
+
 	return l.T("section", l.Class("content-section"), l.Attrs{"id": "interactive"},
 		l.T("h2", fmt.Sprintf("Step %d: Make It Interactive", step.number)),
 		l.T("p", "Now for the calculator. Save this as ", inlineCode("page.go"), ":"),
 		highlightBlock("go", appGuidePage),
 		l.T("p", "In ", inlineCode("main.go"), ", show it instead of the greeting:"),
 		highlightBlock("go", "page.DOM().Body().Add(calculator())"),
-		l.T("p", "Run ", inlineCode(step.run), " again, and type a bill. It's plain, but it works:"),
+		l.T("p", run, ", and type a bill. It's plain, but it works:"),
 		step.result,
 		notes,
 		l.T("p", "There's more about all of this in ", l.T("a", l.Attrs{"href": "/concepts"}, "Concepts"), "."),

@@ -1,19 +1,16 @@
 ---
 name: hlive-project
 description: >-
-  Structure a real multi-page HLive application in Go — the main.go entry point
-  and net/http routing, a page/ package of page factories, reusable component
-  functions, static asset serving, and build/run setup. Use when starting a new
-  HLive project, adding a page or route, organizing components across files, or
-  deciding where state and assets live (beyond the single-file _example/ demos).
+  Lay out a multi-page HLive app: main.go and routing, a page package,
+  shared components, assets, and where state lives. Use when starting an
+  HLive project, or adding a page or route to one.
 ---
 
 # Structuring an HLive project
 
-HLive's `_example/` demos are single files to keep them readable. A real app
-spreads across packages. This is the recommended layout (modeled on the
-`hlive_docs` app), using **hhtml** for markup — see the **hlive-hhtml** and
-**hlive-core** skills for the building blocks.
+A small app can be one file, like the example in the **hlive-core** skill. A real app
+spreads across packages. This is the recommended layout. For the building blocks
+see the **hlive-core** skill.
 
 For a Mac app, where the pages are shown in native windows, the `page/`
 package is the same but `main.go` is different: see the **hlive-macos** skill.
@@ -140,7 +137,7 @@ Call them inside page factories: `Body().Add(Div(header(), ...))`.
   the page factory's closure and updated from `l.On` handlers.
 - Feature state that spans components or goroutines (live demos, real-time
   feeds): a struct holding the boxes plus methods, often with `hlivekit.PubSub`
-  for fan-out. See the **hlivekit** skill and `hlive_docs/page/demo/clicker.go`.
+  for fan-out. See the **hlivekit** skill.
 
 Keep non-UI logic (parsing, calculations, data access) in plain Go packages
 under `src/` so it's unit-testable without a browser.
@@ -165,10 +162,4 @@ run:
 `go run .` from the module root is enough for local development; the server
 serves `./assets` relative to its working directory.
 
-## Reference
-
-`hlive_docs/main.go`, `hlive_docs/page/home.go`, `hlive_docs/page/components.go`,
-`hlive_docs/page/demo/clicker.go`, `hlive_docs/justfile`. (hlive_docs is a
-work-in-progress and is mid-migration to hhtml — follow the structure, and prefer
-hhtml for new markup.) For testing pages from a `page` package, see the
-**hlive-testing** skill.
+For testing pages from a `page` package, see the **hlive-testing** skill.

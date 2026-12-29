@@ -1,0 +1,14 @@
+# Made by the builds
+bin/
+.task/
+.wails/
+build/ios/xcode/
+build/linux/icons/
+build/linux/appimage/
+build/linux/tips.desktop
+build/android/.gradle/
+build/android/build/
+build/android/gen/
+build/android/overlay.json
+build/android/app/build/
+build/android/app/src/main/jniLibs/

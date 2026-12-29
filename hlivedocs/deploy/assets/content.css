@@ -590,3 +590,56 @@ a.demo-live-link:hover {
 .column-clicker:first-child {
     width: 180px;
 }
+/* Commands that depend on the reader's computer, see page/computer.go */
+.computer-steps {
+    margin: 1.5rem 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--bg-tertiary);
+    border-radius: 10px;
+}
+
+.computer-steps .code-block {
+    margin: 0.75rem 0;
+}
+
+.computer-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.9rem;
+}
+
+.computer-picker button {
+    padding: 0.2rem 0.7rem;
+    border: 1px solid var(--bg-tertiary);
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.computer-picker button:hover {
+    border-color: var(--accent);
+}
+
+.computer-picker button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #0f172a;
+}
+
+/* Everything is shown, with labels, unless a computer has been chosen. So a static page doesn't need anything else. */
+.computer-label {
+    margin: 1rem 0 0.25rem;
+    font-weight: 600;
+}
+
+[data-computer]:not([data-computer="all"]) .computer-label,
+[data-computer="mac"] [data-for]:not([data-for~="mac"]),
+[data-computer="windows"] [data-for]:not([data-for~="windows"]),
+[data-computer="linux"] [data-for]:not([data-for~="linux"]) {
+    display: none;
+}

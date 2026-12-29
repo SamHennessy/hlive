@@ -16,6 +16,9 @@ of its own, so HLive doesn't depend on Wails. Windows and Linux are coming soon.
 `hlivewails` runs HLive pages in phone apps too. The [to-do example](hlivedocs/examples/todo) is a website, an iPhone app,
 and an Android app. They share the code for what a to-do list does, and each has the look of its own platform.
 
+The [tips example](hlivedocs/examples/tips) is one page that's a website, and an app for macOS, Windows, Linux, iOS, and
+Android.
+
 ## Contributing
 
 Contributions welcome

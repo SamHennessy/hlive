@@ -16,9 +16,12 @@ func AppConcepts() *l.Page {
 			l.T("p", "To make your first app, follow the guide for its platform, and come back here when you want to know more:"),
 			l.T("ul",
 				l.T("li", l.T("a", l.Attrs{"href": "/macos-apps"}, "macOS")),
+				l.T("li", l.T("a", l.Attrs{"href": "/windows-apps"}, "Windows")),
+				l.T("li", l.T("a", l.Attrs{"href": "/linux-apps"}, "Linux")),
 				l.T("li", l.T("a", l.Attrs{"href": "/ios-apps"}, "iOS")),
 				l.T("li", l.T("a", l.Attrs{"href": "/android-apps"}, "Android")),
 			),
+			l.T("p", l.T("a", l.Attrs{"href": "/multi-platform"}, "Multi Platform"), " makes one project that has all of them, and a website."),
 		),
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "what-is-different"},

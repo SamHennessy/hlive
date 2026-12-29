@@ -1,27 +1,15 @@
 ---
 name: hlivekit
 description: >-
-  Use the hlivekit toolkit (github.com/SamHennessy/hlive/hlivekit) for common
-  HLive needs — dynamic lists of components (ComponentList / hlivekit.List),
-  giving an input focus, running server logic after a browser diff applies
-  (OnDiffApply), real-time fan-out updates (PubSub), element-visibility events,
-  scroll/redirect helpers, and preempt-disable-on-click. Use when an HLive task
-  involves any of these patterns or imports the hlivekit package.
+  The hlivekit package for HLive: PubSub between users, ComponentList,
+  OnDiffApply, element-visible events, scrolling, redirects, and disabling a
+  button on click. Use when an HLive task needs one of these.
 ---
 
 # HLiveKit
 
-`hlivekit` is HLive's companion toolkit of reusable patterns. Import alongside
-the core package:
-
-```go
-import (
-    l "github.com/SamHennessy/hlive"
-    "github.com/SamHennessy/hlive/hlivekit"
-)
-```
-
-Pick the helper that matches the need:
+`github.com/SamHennessy/hlive/hlivekit` has helpers for common needs. It's used with the
+core package, see the **hlive-core** skill. Pick the helper that matches the need:
 
 ## Dynamic lists — `ComponentList`
 
@@ -64,33 +52,12 @@ cm.SetMount(func(ctx context.Context) {
 })
 ```
 
-## Focus — `Focus`
+## Focus and resetting a field — `Focus`, `ResetField`
 
-Give an input focus from the server (no JS). Add it as an attribute; pair with a
-one-shot `focus` binding + `FocusRemove` so it only fires once:
-
-```go
-input := l.C("input")
-input.Add(hlivekit.Focus(), l.OnOnce("focus", func(ctx context.Context, _ l.Event) {
-    hlivekit.FocusRemove(input)
-}))
-```
-
-## Reset a field the user has changed — `ResetField`
-
-HLive only sends what changed on the server. If an input was `""` and the user types in
-it, setting it to `""` again sends nothing and their text stays. Add `ResetField` with the
-value to make the browser show what the server has:
-
-```go
-send := l.C("button", "Send", l.On("click", func(ctx context.Context, _ l.Event) {
-    input.Add(l.Attrs{"value": ""}, hlivekit.ResetField())
-}))
-```
-
-It works for `input`, `textarea`, and `select` (which goes back to the options with
-`selected`). It happens once each time it's added, so there's nothing to remove. Add it in
-an event handler, not when building the page.
+Both are in the **hlive-core** skill's "How to" table, and used in its example.
+`ResetField` works for `input`, `textarea`, and `select` (which goes back to the options
+with `selected`). It happens once each time it's added, so there's nothing to remove. Add
+it in an event handler, not when building the page.
 
 ## Run server logic after a diff applies — `OnDiffApply`
 
@@ -101,8 +68,7 @@ chaining updates (animation frames) or reacting to a render completing.
 comp.Add(hlivekit.OnDiffApply(func(ctx context.Context, e l.Event) { /* ... */ }))
 ```
 
-Also `hlivekit.OnDiffApplyOnce(...)`. See `_example/callback` and
-`_example/animation`.
+Also `hlivekit.OnDiffApplyOnce(...)`.
 
 ## Real-time updates — `PubSub`
 
@@ -127,8 +93,7 @@ pubSub.Publish("my-topic", payload)
 Key API: `NewPubSub()`, `InstallPubSub(ps)`, `ps.Subscribe(sub, topics...)`,
 `ps.Unsubscribe(...)`, `ps.Publish(topic, value)`, `NewSub(onMessageFn)`. For
 components that subscribe on mount there's `ComponentPubSub` (`hlivekit.CPS` /
-`NewComponentPubSub` / `WrapComponentPubSub`) with `SetMountPubSub`. See
-`_example/pubsub/pubsub.go`.
+`NewComponentPubSub` / `WrapComponentPubSub`) with `SetMountPubSub`.
 
 To show the same value to everyone, share the value and make the component for each page:
 
@@ -163,9 +128,4 @@ pubSub.Publish("count", nil)
 
 ## Reference
 
-`hlivekit/README.md` and the source: `hlivekit/componentList.go`,
-`hlivekit/focus.go`, `hlivekit/diffapply.go`, `hlivekit/pubsub.go`,
-`hlivekit/elementVisible.go`, `hlivekit/scrollIntoView.go`,
-`hlivekit/scrollTop.go`, `hlivekit/redirect.go`,
-`hlivekit/preemptDisableOnClick.go`. Examples: `_example/todo`,
-`_example/pubsub`, `_example/callback`, `_example/url_params`.
+For a signature, run `go doc github.com/SamHennessy/hlive/hlivekit <Name>` in the project.

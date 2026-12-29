@@ -1,0 +1,16 @@
+version: '3'
+
+includes:
+  common: ./build/Taskfile.yml
+  darwin: ./build/darwin/Taskfile.yml
+  windows: ./build/windows/Taskfile.yml
+  linux: ./build/linux/Taskfile.yml
+  ios: ./build/ios/Taskfile.yml
+  android:
+    taskfile: ./build/android/Taskfile.yml
+    vars:
+      APP_ID: com.example.tips
+
+vars:
+  APP_NAME: tips
+  BIN_DIR: bin

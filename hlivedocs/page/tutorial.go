@@ -2,12 +2,12 @@ package page
 
 import l "github.com/SamHennessy/hlive"
 
-func Tutorial() *l.Page {
+func Tutorial(c *computerChoice) *l.Page {
 	page := l.NewPage()
 
-	DocPage(page, "HLive - Quick Start Tutorial", "Quick Start Tutorial", "/tutorial",
+	guidePage(c, page, "HLive - Web", "Web", "/tutorial",
 		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Quick Start Tutorial"),
+			l.T("h1", l.Class("page-title"), "Web"),
 			l.T("p", l.Class("page-subtitle"), "Make an interactive website, step by step."),
 		),
 
@@ -35,9 +35,7 @@ func Tutorial() *l.Page {
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "first-page"},
 			l.T("h2", "Step 1: A Page"),
 			l.T("p", "Make a new module, and a folder for the website's stylesheet:"),
-			highlightBlock("shell", `mkdir -p tips/assets
-cd tips
-go mod init example.com/tips`),
+			moduleStep(c),
 			l.T("p", "Save this as ", inlineCode("main.go"), ":"),
 			highlightBlock("go", tutorialMain),
 			l.T("ul",
@@ -138,7 +136,7 @@ input, button { font: inherit; }`),
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "online"},
 			l.T("h2", "Step 6: Put It Online"),
 			l.T("p", "Build it for your server. This is for Linux. If the server has an ARM processor, use ", inlineCode("arm64"), " instead of ", inlineCode("amd64"), ":"),
-			highlightBlock("shell", "GOOS=linux GOARCH=amd64 go build -o tips-server ."),
+			webBuild(c, "."),
 			l.T("p",
 				"The result is one file with everything in it, even the stylesheet, because of the ", inlineCode("go:embed"), " line in ",
 				inlineCode("main.go"), ". Copy it to your server and run it. There's nothing else to install.",
@@ -202,6 +200,19 @@ go run github.com/playwright-community/playwright-go/cmd/playwright install --wi
 	)
 
 	return page
+}
+
+// webBuild makes the website's server, from the folder that has its main.go.
+func webBuild(c *computerChoice, folder string) *l.Tag {
+	return c.steps(
+		onComputer("mac linux", highlightBlock("shell", "GOOS=linux GOARCH=amd64 go build -o tips-server "+folder)),
+		onComputer("windows",
+			l.T("p", "In PowerShell:"),
+			highlightBlock("shell", `$env:GOOS="linux"; $env:GOARCH="amd64"
+go build -o tips-server `+folder+`
+Remove-Item Env:GOOS, Env:GOARCH`),
+		),
+	)
 }
 
 const tutorialMain = `package main

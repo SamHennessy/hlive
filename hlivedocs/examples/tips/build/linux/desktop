@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Tips
+Comment=My Product Description
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/tips %u
+Terminal=false
+Type=Application
+Icon=tips
+Categories=Utility;
+StartupWMClass=tips
+
+ 

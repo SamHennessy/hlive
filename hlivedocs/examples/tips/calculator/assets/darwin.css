@@ -1,0 +1,20 @@
+:root {
+	--padding: 20px;
+	--font: -apple-system-body;
+	--row: 36px;
+	--button: 24px;
+	--radius: 8px;
+	--button-radius: 6px;
+	--page: light-dark(#ececec, #1e1e1e);
+	--group: light-dark(#f7f7f7, #2c2c2c);
+	--line: light-dark(#0000001a, #ffffff1a);
+	--accent: AccentColor;
+	--on-accent: AccentColorText;
+}
+
+/* The title bar has the app's name */
+h1 { display: none; }
+
+/* Text in an app's window can't usually be selected, except in fields */
+body { cursor: default; -webkit-user-select: none; }
+input { -webkit-user-select: text; }

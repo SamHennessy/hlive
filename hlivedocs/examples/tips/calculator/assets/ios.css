@@ -1,0 +1,16 @@
+:root {
+	/* Clear of the clock */
+	--padding: calc(env(safe-area-inset-top) + 44px) 16px env(safe-area-inset-bottom);
+	--font: -apple-system-body;
+	--row: 44px;
+	--button: 44px;
+	--radius: 10px;
+	--button-radius: 10px;
+	--page: light-dark(#f2f2f7, #000000);
+	--group: light-dark(#ffffff, #1c1c1e);
+	--line: light-dark(#3c3c434a, #54545899);
+	--accent: light-dark(#007aff, #0a84ff);
+	--on-accent: #ffffff;
+}
+
+h1 { font: -apple-system-large-title; font-weight: 700; }

@@ -5,9 +5,9 @@ import l "github.com/SamHennessy/hlive"
 func IOSApps() *l.Page {
 	page := l.NewPage()
 
-	DocPage(page, "HLive - iOS Apps", "iOS Apps", "/ios-apps",
+	DocPage(page, "HLive - iOS", "iOS", "/ios-apps",
 		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "iOS Apps"),
+			l.T("h1", l.Class("page-title"), "iOS"),
 			l.T("p", l.Class("page-subtitle"), "Make an interactive iPhone app, step by step."),
 		),
 
@@ -34,7 +34,9 @@ func IOSApps() *l.Page {
 			highlightBlock("shell", "go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0"),
 		),
 
-		phoneAppProject(),
+		phoneAppProject(highlightBlock("shell", `mkdir -p tips/assets
+cd tips
+go mod init example.com/tips`)),
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "build-files"},
 			l.T("h2", "Step 2: The iOS Project"),
