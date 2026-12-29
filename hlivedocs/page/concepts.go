@@ -6,10 +6,7 @@ func Concepts() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - Concepts", "Concepts", "/concepts",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Concepts"),
-			l.T("p", l.Class("page-subtitle"), "The vocabulary and mental model behind HLive's server-side virtual DOM."),
-		),
+		"The vocabulary and mental model behind HLive's server-side virtual DOM.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "tag"},
 			l.T("h2", "Tag"),

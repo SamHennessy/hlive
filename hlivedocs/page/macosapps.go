@@ -6,10 +6,7 @@ func MacOSApps(c *computerChoice) *l.Page {
 	page := l.NewPage()
 
 	guidePage(c, page, "HLive - macOS", "macOS", "/macos-apps",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "macOS"),
-			l.T("p", l.Class("page-subtitle"), "Make an interactive Mac app, step by step."),
-		),
+		"Make an interactive Mac app, step by step.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",

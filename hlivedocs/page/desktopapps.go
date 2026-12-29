@@ -149,10 +149,7 @@ func desktopAppGuide(c *computerChoice, p desktopPlatform) *l.Page {
 	page := l.NewPage()
 
 	guidePage(c, page, "HLive - "+p.name, p.name, p.href,
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), p.name),
-			l.T("p", l.Class("page-subtitle"), "Make an interactive "+p.name+" app, step by step."),
-		),
+		"Make an interactive "+p.name+" app, step by step.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",

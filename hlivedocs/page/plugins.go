@@ -6,10 +6,7 @@ func Plugins() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - Plugins", "Plugins", "/plugins",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Plugins"),
-			l.T("p", l.Class("page-subtitle"), "Add your own JavaScript to HLive, and use it from Go as an attribute."),
-		),
+		"Add your own JavaScript to HLive, and use it from Go as an attribute.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "attribute-plugins"},
 			l.T("h2", "Attribute Plugins"),

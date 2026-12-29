@@ -254,13 +254,8 @@ func latencyPage() *l.Page {
 	d.hooks(page)
 
 	docpage.DocPage(page, "HLive - Latency Demo", "Latency", "/demos/latency",
-		Div(Class("page-header"),
-			H1(Class("page-title"), "Latency"),
-			P(Class("page-subtitle"),
-				"How long a change takes, measured as you make it. Both buttons change the same page, one changes a single cell and the "+
-					"other changes all of them.",
-			),
-		),
+		"How long a change takes, measured as you make it. Both buttons change the same page, one changes a single cell and the "+
+			"other changes all of them.",
 		Section(Class("content-section"), d.view()),
 		Section(Class("content-section"), Id("what-is-measured"),
 			H2("What's Measured"),

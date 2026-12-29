@@ -6,10 +6,7 @@ func IOSApps() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - iOS", "iOS", "/ios-apps",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "iOS"),
-			l.T("p", l.Class("page-subtitle"), "Make an interactive iPhone app, step by step."),
-		),
+		"Make an interactive iPhone app, step by step.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",

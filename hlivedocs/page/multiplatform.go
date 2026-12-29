@@ -11,10 +11,7 @@ func MultiPlatform(c *computerChoice) *l.Page {
 	page := l.NewPage()
 
 	guidePage(c, page, "HLive - Multi Platform", "Multi Platform", "/multi-platform",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Multi Platform"),
-			l.T("p", l.Class("page-subtitle"), "Make one app for the web, macOS, Windows, Linux, iOS, and Android, step by step."),
-		),
+		"Make one app for the web, macOS, Windows, Linux, iOS, and Android, step by step.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",

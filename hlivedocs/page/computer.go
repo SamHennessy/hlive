@@ -195,7 +195,7 @@ func (c *computerChoice) steps(versions ...any) *l.Tag {
 }
 
 // guidePage is DocPage for a guide that's served with Guide.
-func guidePage(c *computerChoice, p *l.Page, title, crumbLabel, activeHref string, sections ...any) {
+func guidePage(c *computerChoice, p *l.Page, title, crumbLabel, activeHref, description string, sections ...any) {
 	c.guide.Add(sections...)
 
 	// The attribute isn't on the component that's mounted, as the first render has already read the component's own
@@ -204,7 +204,7 @@ func guidePage(c *computerChoice, p *l.Page, title, crumbLabel, activeHref strin
 		c.show(chosenComputer(ctx))
 	})
 
-	DocPage(p, title, crumbLabel, activeHref, root)
+	DocPage(p, title, crumbLabel, activeHref, description, root)
 }
 
 // onComputer only shows its content to people who have one of these computers, separated by spaces. The label is for when

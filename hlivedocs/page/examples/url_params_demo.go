@@ -19,7 +19,7 @@ func URLParametersDemo() http.Handler {
 
 func urlParamsPage() *l.Page {
 	page := l.NewPage()
-	page.DOM().Title().Add("URL Params Example")
+	describeDemo(page, "url-parameters")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	page.DOM().Body().Add(

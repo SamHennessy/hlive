@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitElementVisibility() *l.Page {
 	return hkPage("Element Visibility", "Element Visibility", "/hlivekit/element-visibility",
-		hkPageHeader("Element Visibility", "Fire a server handler when an element scrolls into or out of the viewport."),
+		"Fire a server handler when an element scrolls into or out of the viewport.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

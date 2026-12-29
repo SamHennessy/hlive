@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitFocus() *l.Page {
 	return hkPage("Focus", "Focus", "/hlivekit/focus",
-		hkPageHeader("Focus", "Give an input browser focus from the server, with no JavaScript of your own."),
+		"Give an input browser focus from the server, with no JavaScript of your own.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

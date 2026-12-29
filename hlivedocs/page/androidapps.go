@@ -6,10 +6,7 @@ func AndroidApps(c *computerChoice) *l.Page {
 	page := l.NewPage()
 
 	guidePage(c, page, "HLive - Android", "Android", "/android-apps",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Android"),
-			l.T("p", l.Class("page-subtitle"), "Make an interactive Android app, step by step."),
-		),
+		"Make an interactive Android app, step by step.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",

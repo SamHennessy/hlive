@@ -62,7 +62,7 @@ func BackgroundWorkDemo() *l.Page {
 	}
 
 	page := l.NewPage()
-	page.DOM().Title().Add("Background Work Example")
+	describeDemo(page, "background-work")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	page.DOM().Body().Add(

@@ -8,15 +8,6 @@ import (
 	"github.com/SamHennessy/hlive/hlivedocs/src/gild"
 )
 
-// pageHeader renders the standard title + one-line subtitle block shared by
-// every documentation page.
-func pageHeader(title, subtitle string) *l.Tag {
-	return l.T("div", l.Class("page-header"),
-		l.T("h1", l.Class("page-title"), title),
-		l.T("p", l.Class("page-subtitle"), subtitle),
-	)
-}
-
 // exampleSection renders an example's description, live demo, and its
 // embedded Go source.
 func exampleSection(ex example) *l.Tag {
@@ -28,14 +19,14 @@ func exampleSection(ex example) *l.Tag {
 
 	children = append(children, l.T("h3", "Live Demo"))
 
+	openLink := l.T("a", l.Class("demo-live-link"),
+		l.Attrs{"href": ex.liveHref(), "target": "_blank", "rel": "noopener noreferrer"},
+		"Open live demo in a new tab ↗",
+	)
+
+	// A demo with a note can't be shown in a frame, so it only has the link
 	if ex.demoNote != "" {
-		children = append(children,
-			l.T("p", ex.demoNote),
-			l.T("a", l.Class("demo-live-link"),
-				l.Attrs{"href": ex.liveHref(), "target": "_blank", "rel": "noopener noreferrer"},
-				"Open live demo in a new tab ↗",
-			),
-		)
+		children = append(children, l.T("p", ex.demoNote), openLink)
 	} else {
 		children = append(children,
 			l.T("iframe", l.Class("demo-frame"), l.Attrs{
@@ -44,6 +35,7 @@ func exampleSection(ex example) *l.Tag {
 				"title":   ex.title + " live demo",
 				"style":   "height: " + ex.demoHeight,
 			}),
+			openLink,
 		)
 	}
 
@@ -73,7 +65,7 @@ type navStep struct {
 }
 
 // pageSequence is the full ordered walk from the tutorial, through the
-// examples overview and every example, into the concepts page.
+// examples overview and every example, into HLiveKit.
 func pageSequence() []navStep {
 	steps := []navStep{
 		{"/tutorial", "Web Quick Start"},
@@ -84,7 +76,7 @@ func pageSequence() []navStep {
 		steps = append(steps, navStep{ex.href(), ex.title})
 	}
 
-	return append(steps, navStep{"/concepts", "Concepts"})
+	return append(steps, navStep{"/hlivekit", "HLiveKit"})
 }
 
 // paginationFor renders the prev/next links for the page at href.
@@ -117,10 +109,17 @@ func renderExamplePage(slug string) *l.Page {
 
 	page := l.NewPage()
 	docpage.DocPage(page, "HLive - "+ex.title+" Example", ex.title, ex.href(),
-		pageHeader(ex.title, ex.subtitle),
+		ex.subtitle,
 		exampleSection(ex),
 		paginationFor(ex.href()),
 	)
 
 	return page
+}
+
+// describeDemo gives an example's live demo page the title and description of its example.
+func describeDemo(page *l.Page, slug string) {
+	ex := exampleBySlug(slug)
+
+	docpage.Describe(page, ex.title+" Example", ex.subtitle)
 }

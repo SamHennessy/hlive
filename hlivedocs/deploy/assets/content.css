@@ -61,6 +61,8 @@ body {
 
 .header-content {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
     justify-content: space-between;
     align-items: center;
     max-width: 1400px;
@@ -74,6 +76,7 @@ body {
     font-weight: 700;
     font-size: 1.25rem;
     color: var(--primary);
+    text-decoration: none;
 }
 
 .logo-icon {
@@ -111,6 +114,28 @@ body {
     color: var(--text-muted);
 }
 
+.header-start {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+/* The buttons that open and close the sidebar, which are only needed on narrow screens */
+.menu-button,
+.menu-close {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 1.25rem;
+    cursor: pointer;
+}
+
 /* Sidebar */
 .sidebar {
     grid-area: sidebar;
@@ -124,22 +149,74 @@ body {
     top: 80px;
 }
 
+/* The sidebar is a popover so that it can be a menu on narrow screens. On wide ones it's always shown, so undo the
+   browser's popover styles. */
+@media (min-width: 769px) {
+    .sidebar[popover] {
+        display: block;
+        inset: auto;
+        top: 80px;
+        width: auto;
+        margin: 0;
+        border-width: 0 1px 0 0;
+        color: inherit;
+    }
+}
 
 .nav-section {
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.nav-section summary,
+.source summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 6px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.nav-section summary::-webkit-details-marker,
+.source summary::-webkit-details-marker {
+    display: none;
+}
+
+/* A chevron, which points down when the section is open */
+.nav-section summary::after,
+.source summary::after {
+    content: '';
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 2px solid var(--text-muted);
+    border-bottom: 2px solid var(--text-muted);
+    transform: rotate(-45deg);
+    transition: transform 0.2s ease;
+}
+
+.nav-section[open] summary::after,
+.source[open] summary::after {
+    transform: rotate(45deg);
+}
+
+.nav-section summary:hover,
+.source summary:hover {
+    background: rgba(99, 102, 241, 0.1);
 }
 
 .nav-section h3 {
     color: var(--text-primary);
     font-size: 0.85rem;
     font-weight: 600;
-    margin-bottom: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
 
 .nav-section ul {
     list-style: none;
+    margin-top: 0.5rem;
 }
 
 .nav-section li {
@@ -327,6 +404,185 @@ body {
     font-size: 0.9rem;
     line-height: 1.6;
     white-space: pre;
+}
+
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.5rem;
+    margin: 2rem 0;
+}
+
+.feature-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--glass);
+    border-radius: 12px;
+    padding: 1.5rem;
+}
+
+.content-section .feature-card h3 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.2rem;
+}
+
+.content-section .feature-card p:last-child {
+    margin-bottom: 0;
+}
+
+.feature-icon {
+    font-size: 1.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.live-demo hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin-bottom: 1.5rem;
+}
+
+.live-demo input {
+    width: 100%;
+    max-width: 24rem;
+    padding: 0.75rem 1rem;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid var(--bg-tertiary);
+    border-radius: 10px;
+    color: var(--text-primary);
+    font: inherit;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.live-demo input::placeholder {
+    color: var(--text-muted);
+}
+
+.live-demo input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.25);
+}
+
+/* Where to go after the home page */
+.next-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+}
+
+.content a.next-card {
+    display: flex;
+    flex-direction: column;
+    padding: 1.75rem 1.5rem;
+    /* Two backgrounds make a gradient border: the card's own, inside the border, and the gradient under it */
+    background: linear-gradient(160deg, var(--bg-secondary), var(--bg-primary)) padding-box,
+        linear-gradient(135deg, var(--primary), var(--secondary), var(--accent)) border-box;
+    border: 1px solid transparent;
+    border-radius: 16px;
+    color: var(--text-secondary);
+    font-weight: 400;
+    text-decoration: none;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.content a.next-card:hover,
+.content a.next-card:focus-visible {
+    transform: translateY(-6px);
+    box-shadow: 0 16px 40px rgba(99, 102, 241, 0.35);
+    color: var(--text-secondary);
+    text-decoration: none;
+}
+
+.next-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin-bottom: 1.25rem;
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    border-radius: 14px;
+    font-size: 1.75rem;
+}
+
+.content-section a.next-card h3 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.2rem;
+    color: var(--text-primary);
+}
+
+.content-section a.next-card p {
+    margin-bottom: 1.25rem;
+    font-size: 0.95rem;
+}
+
+/* At the bottom of the card, so they line up */
+.next-action {
+    margin-top: auto;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.next-arrow {
+    display: inline-block;
+    transition: transform 0.25s ease;
+}
+
+.next-card:hover .next-arrow {
+    transform: translateX(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .content a.next-card,
+    .next-arrow {
+        transition: none;
+    }
+}
+
+/* The home page's source, which starts closed. The chevron sits next to the heading. */
+.source {
+    margin: 2rem 0;
+}
+
+.source summary {
+    justify-content: flex-start;
+    gap: 0.75rem;
+    padding-left: 0;
+}
+
+.content-section .source h3 {
+    margin: 0;
+}
+
+/* HTML to HLive */
+.content:has(.tool-panels) {
+    max-width: 1400px;
+}
+
+.tool-panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 2rem;
+}
+
+.code-input {
+    width: 100%;
+    min-height: 300px;
+    margin: 1.5rem 0;
+    padding: 1.5rem;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text-primary);
+    font-family: 'Monaco', 'Menlo', monospace;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    resize: vertical;
+}
+
+.code-input:focus {
+    outline: none;
+    border-color: var(--primary);
 }
 
 .demo-frame {
@@ -551,8 +807,37 @@ a.demo-live-link:hover {
             "main";
     }
 
-    .sidebar {
+    .menu-button,
+    .menu-close {
+        display: flex;
+    }
+
+    /* A panel over the left of the page. It's hidden until the menu button opens it. */
+    .sidebar[popover] {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(20rem, 85vw);
+        height: 100%;
+        max-height: 100%;
+        margin: 0;
+        padding: 1rem;
+        border-width: 0 1px 0 0;
+        background: var(--bg-primary);
+        color: inherit;
+        overscroll-behavior: contain;
+    }
+
+    /* reset.css gives every aside display: block, which would show a closed popover */
+    .sidebar[popover]:not(:popover-open) {
         display: none;
+    }
+
+    .sidebar::backdrop {
+        background: rgba(0, 0, 0, 0.6);
+    }
+
+    .menu-close {
+        margin: 0 0 1rem auto;
     }
 
     .main {

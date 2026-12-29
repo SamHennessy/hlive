@@ -13,7 +13,7 @@ import (
 // for the "Live Demo" iframe.
 func PreemptDemo() *l.Page {
 	page := l.NewPage()
-	page.DOM().Title().Add("Preempt Example")
+	describeDemo(page, "preempt")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	countWith := l.Box(0)

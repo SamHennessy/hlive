@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitResetField() *l.Page {
 	return hkPage("Reset Field", "Reset Field", "/hlivekit/reset-field",
-		hkPageHeader("Reset Field", "Clear or reset an input, textarea, or select after the user has changed it."),
+		"Clear or reset an input, textarea, or select after the user has changed it.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

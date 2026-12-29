@@ -6,10 +6,7 @@ func Debugging() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - Debugging", "Debugging", "/debugging",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Debugging"),
-			l.T("p", l.Class("page-subtitle"), "How to see what HLive is doing, in the server's logs and in the browser."),
-		),
+		"How to see what HLive is doing, in the server's logs and in the browser.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "logging"},
 			l.T("h2", "Logging"),

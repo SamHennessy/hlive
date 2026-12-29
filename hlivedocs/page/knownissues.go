@@ -6,10 +6,7 @@ func KnownIssues() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - Known Issues", "Known Issues", "/known-issues",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Known Issues"),
-			l.T("p", l.Class("page-subtitle"), "A couple of sharp edges to be aware of while building with HLive."),
-		),
+		"A couple of sharp edges to be aware of while building with HLive.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "invalid-html"},
 			l.T("h2", "Invalid HTML"),

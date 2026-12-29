@@ -75,24 +75,15 @@ func hkPagination(href string) *l.Tag {
 	return l.T("div", append([]any{l.Class("pagination")}, links...)...)
 }
 
-// hkPageHeader renders the standard title + one-line subtitle + short intro
-// paragraph shared by every HLiveKit feature page.
-func hkPageHeader(title, subtitle string) *l.Tag {
-	return l.T("div", l.Class("page-header"),
-		l.T("h1", l.Class("page-title"), title),
-		l.T("p", l.Class("page-subtitle"), subtitle),
-	)
-}
-
 // hkPage assembles a standalone HLiveKit feature page: the doc chrome, a
-// header, the feature's own sections, and prev/next pagination.
-func hkPage(title, crumbLabel, href string, sections ...any) *l.Page {
+// header with its description, the feature's own sections, and prev/next pagination.
+func hkPage(_, crumbLabel, href, description string, sections ...any) *l.Page {
 	page := l.NewPage()
 
 	all := append([]any{}, sections...)
 	all = append(all, hkPagination(href))
 
-	DocPage(page, "HLive - "+crumbLabel, crumbLabel, href, all...)
+	DocPage(page, "HLive - "+crumbLabel, crumbLabel, href, description, all...)
 
 	return page
 }

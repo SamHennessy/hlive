@@ -14,7 +14,7 @@ func HLiveKitOverview() *l.Page {
 	}
 
 	return hkPage("Overview", "HLiveKit", "/hlivekit",
-		hkPageHeader("HLiveKit", "A companion toolkit of small, focused helpers for the things HLive's core doesn't cover on its own."),
+		"A companion toolkit of small, focused helpers for the things HLive's core doesn't cover on its own.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "hlivekit-intro"},
 			l.T("p",

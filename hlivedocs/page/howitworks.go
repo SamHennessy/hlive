@@ -6,10 +6,7 @@ func HowItWorks() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - How It Works", "How It Works", "/how-it-works",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "How It Works"),
-			l.T("p", l.Class("page-subtitle"), "What happens between a click in the browser and your Go code. You only need to know some Go, and what HTML is."),
-		),
+		"What happens between a click in the browser and your Go code. You only need to know some Go, and what HTML is.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "how-we-got-here"},
 			l.T("h2", "How We Got Here"),
@@ -208,7 +205,7 @@ body                      body
 		),
 
 		l.T("div", l.Class("pagination"),
-			l.T("a", l.Attrs{"href": "/tutorial"}, "← Web Quick Start"),
+			l.T("a", l.Attrs{"href": "/claude-code-plugin"}, "← Claude Code Plugin"),
 			l.T("a", l.Attrs{"href": "/concepts"}, "Concepts →"),
 		),
 	)

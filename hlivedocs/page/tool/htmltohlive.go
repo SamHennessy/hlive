@@ -10,8 +10,6 @@ import (
 
 func HTMLtoHLive() *l.Page {
 	page := l.NewPage()
-	page.DOM().Title().Add("HLive - Documentation")
-	page.DOM().Head().Add(l.T("link", l.Attrs{"rel": "stylesheet", "href": "/assets/main.css"}))
 
 	output := l.NewLockBox("")
 
@@ -26,45 +24,19 @@ func HTMLtoHLive() *l.Page {
 		}),
 	)
 
-	page.DOM().Body().Add(
-		l.T("div", l.Class("container tool-page"),
-			docpage.Header(),
-
-			docpage.Sidebar("/htmltohlive"),
-
-			l.T("main", l.Class("main"),
-				l.T("div", l.Class("content"),
-
-					l.T("section", l.Attrs{
-						"class": "section",
-						"id":    "quickstart",
-					},
-						l.T("h2",
-							"HTML to HLive",
-						),
-						l.T("p",
-							"Enter or paste your HTML into the input and see the equivalent HLive code below.:",
-						),
-						l.T("div", l.Attrs{"class": "tool-panels"},
-							l.T("div", l.Attrs{"class": "input-section"},
-								l.T("h3",
-									"HTML",
-								),
-								input,
-							),
-							l.T("div", l.Attrs{"class": "example-section"},
-								l.T("h3",
-									"HLive Page",
-								),
-								l.T("div", l.Attrs{"class": "code-block go-code"},
-									l.T("code", output),
-								),
-							),
-						),
-						l.T("p",
-							"That's it! You're now ready to start building with HLive. Check out the guides section for more detailed examples and use cases.",
-						),
-					), // quickstart
+	docpage.DocPage(page, "HLive - HTML to HLive", "HTML to HLive", "/htmltohlive",
+		"Paste in some HTML, and get the HLive code that makes it.",
+		l.T("section", l.Class("content-section"),
+			l.T("div", l.Class("tool-panels"),
+				l.T("div",
+					l.T("h3", "HTML"),
+					input,
+				),
+				l.T("div",
+					l.T("h3", "HLive Page"),
+					l.T("div", l.Class("code-block go-code"),
+						l.T("code", output),
+					),
 				),
 			),
 		),

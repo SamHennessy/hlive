@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitRedirect() *l.Page {
 	return hkPage("Redirect", "Redirect", "/hlivekit/redirect",
-		hkPageHeader("Redirect", "Send the browser to a new URL from a server-side event handler."),
+		"Send the browser to a new URL from a server-side event handler.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

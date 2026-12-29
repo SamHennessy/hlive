@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitPreemptDisable() *l.Page {
 	return hkPage("Preempt Disable", "Preempt Disable", "/hlivekit/preempt-disable",
-		hkPageHeader("Preempt Disable", "Disable a control in the browser the instant it's clicked, before the round trip to the server even starts."),
+		"Disable a control in the browser the instant it's clicked, before the round trip to the server even starts.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

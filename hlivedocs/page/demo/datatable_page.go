@@ -32,13 +32,8 @@ func dataTablePage() *l.Page {
 	page := l.NewPage()
 
 	docpage.DocPage(page, "HLive - Data Table Demo", "Data Table", "/demos/data-table",
-		Div(Class("page-header"),
-			H1(Class("page-title"), "Data Table"),
-			P(Class("page-subtitle"),
-				"Search, filter, sort, page, edit, add, and delete, without writing any JavaScript. Try anything you like: you have your "+
-					"own copy of the data, and it's gone when you leave or reload the page.",
-			),
-		),
+		"Search, filter, sort, page, edit, add, and delete, without writing any JavaScript. Try anything you like: you have your "+
+			"own copy of the data, and it's gone when you leave or reload the page.",
 		Section(Class("content-section"), newDataTable().view()),
 		Section(Class("content-section"), Id("how-it-works"),
 			H2("How It Works"),
@@ -67,10 +62,8 @@ func DataTableSource() *l.Page {
 	page := l.NewPage()
 
 	docpage.DocPage(page, "HLive - Data Table Source", "Data Table Source", "/demos/data-table",
-		Div(Class("page-header"),
-			H1(Class("page-title"), "Data Table Source"),
-			P(Class("page-subtitle"), "The code for the ", A(Href("/demos/data-table"), "Data Table demo"), "."),
-		),
+		"The code for the Data Table demo.",
+		Section(Class("content-section"), P(A(Href("/demos/data-table"), "Back to the demo"))),
 		sourceSection("table", "The Table", dataTableSource),
 		sourceSection("data", "The Data", dataTableDataSource),
 	)

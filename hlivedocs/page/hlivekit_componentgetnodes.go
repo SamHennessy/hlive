@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitComponentGetNodes() *l.Page {
 	return hkPage("Component Get Nodes", "Component Get Nodes", "/hlivekit/component-get-nodes",
-		hkPageHeader("Component Get Nodes", "Swap in a custom GetNodes function when a component's children can't be fixed at construction time."),
+		"Swap in a custom GetNodes function when a component's children can't be fixed at construction time.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),

@@ -6,10 +6,7 @@ func Tutorial(c *computerChoice) *l.Page {
 	page := l.NewPage()
 
 	guidePage(c, page, "HLive - Web", "Web", "/tutorial",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Web"),
-			l.T("p", l.Class("page-subtitle"), "Make an interactive website, step by step."),
-		),
+		"Make an interactive website, step by step.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",
@@ -194,7 +191,7 @@ go run github.com/playwright-community/playwright-go/cmd/playwright install --wi
 		),
 
 		l.T("div", l.Class("pagination"),
-			l.T("a", l.Attrs{"href": "/#intro"}, "← Introduction"),
+			l.T("a", l.Attrs{"href": "/"}, "← Introduction"),
 			l.T("a", l.Attrs{"href": "/examples"}, "Examples →"),
 		),
 	)

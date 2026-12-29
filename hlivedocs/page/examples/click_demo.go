@@ -11,7 +11,7 @@ import (
 // the "Live Demo" iframe.
 func ClickDemo() *l.Page {
 	page := l.NewPage()
-	page.DOM().Title().Add("Click Example")
+	describeDemo(page, "click")
 	page.DOM().Head().Add(
 		Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 

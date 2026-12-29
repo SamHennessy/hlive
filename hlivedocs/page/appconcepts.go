@@ -7,10 +7,7 @@ func AppConcepts() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - App Concepts", "App Concepts", "/app-concepts",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "App Concepts"),
-			l.T("p", l.Class("page-subtitle"), "How an HLive page works when it's in an app. It's the same on every platform."),
-		),
+		"How an HLive page works when it's in an app. It's the same on every platform.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p", "To make your first app, follow the guide for its platform, and come back here when you want to know more:"),

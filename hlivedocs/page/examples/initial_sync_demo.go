@@ -24,7 +24,7 @@ input, select {
 // example, served for the "Live Demo" iframe.
 func InitialSyncDemo() *l.Page {
 	page := l.NewPage()
-	page.DOM().Title().Add("Form Data Initial Sync Example")
+	describeDemo(page, "initial-sync")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 	page.DOM().Head().Add(Style(initialSyncStyle))
 

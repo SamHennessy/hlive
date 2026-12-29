@@ -10,10 +10,7 @@ func Inspiration() *l.Page {
 	page := l.NewPage()
 
 	DocPage(page, "HLive - Inspiration", "Inspiration", "/inspiration",
-		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "Inspiration"),
-			l.T("p", l.Class("page-subtitle"), "Projects and ideas that shaped HLive's design."),
-		),
+		"Projects and ideas that shaped HLive's design.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "phoenix-liveview"},
 			l.T("h2", "Phoenix LiveView"),

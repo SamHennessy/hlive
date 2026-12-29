@@ -85,7 +85,7 @@ func SortableListDemo() *l.Page {
 	update()
 
 	page := l.NewPage()
-	page.DOM().Title().Add("Sortable List Example")
+	describeDemo(page, "sortable-list")
 	page.DOM().Head().Add(Link(Rel("stylesheet"), Href("https://cdn.simplecss.org/simple.min.css")))
 
 	page.DOM().Body().Add(

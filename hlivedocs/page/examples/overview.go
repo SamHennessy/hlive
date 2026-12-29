@@ -26,7 +26,7 @@ func Overview() *l.Page {
 	}
 
 	docpage.DocPage(page, "HLive - Examples", "Examples", "/examples",
-		pageHeader("Examples", "Runnable programs demonstrating HLive features, from a single button to file uploads."),
+		"Runnable programs demonstrating HLive features, from a single button to file uploads.",
 
 		Section(Class("content-section"), Id("examples-intro"),
 			P(

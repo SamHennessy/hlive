@@ -4,7 +4,7 @@ import l "github.com/SamHennessy/hlive"
 
 func HLiveKitComponentList() *l.Page {
 	return hkPage("Component List", "Component List", "/hlivekit/component-list",
-		hkPageHeader("Component List", "Manage a dynamic collection of components, like the rows of a table."),
+		"Manage a dynamic collection of components, like the rows of a table.",
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("h2", "Overview"),
