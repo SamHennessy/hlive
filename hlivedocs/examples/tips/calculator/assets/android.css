@@ -1,0 +1,19 @@
+:root {
+	/* Clear of the clock */
+	--padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+	--font: 400 1rem/1.5 Roboto, sans-serif;
+	--row: 56px;
+	--button: 48px;
+	--radius: 12px;
+	--button-radius: 24px;
+	/* The same as the window, which is behind the clock */
+	--page: light-dark(#ffffff, #121212);
+	--text: light-dark(#1d1b20, #e6e0e9);
+	--group: light-dark(#f3edf7, #211f26);
+	--line: light-dark(#cac4d0, #49454f);
+	--accent: light-dark(#6750a4, #d0bcff);
+	--on-accent: light-dark(#ffffff, #381e72);
+}
+
+h1 { margin: 0; font-size: 1.375rem; font-weight: 400; line-height: 64px; }
+button { font-weight: 500; }

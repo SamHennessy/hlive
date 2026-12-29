@@ -208,7 +208,7 @@ body                      body
 		),
 
 		l.T("div", l.Class("pagination"),
-			l.T("a", l.Attrs{"href": "/tutorial"}, "← Quick Start Tutorial"),
+			l.T("a", l.Attrs{"href": "/tutorial"}, "← Web Quick Start"),
 			l.T("a", l.Attrs{"href": "/concepts"}, "Concepts →"),
 		),
 	)

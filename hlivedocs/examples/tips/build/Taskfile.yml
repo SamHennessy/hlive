@@ -1,0 +1,14 @@
+version: '3'
+
+tasks:
+  go:mod:tidy:
+    internal: true
+
+  build:frontend:
+    internal: true
+
+  generate:icons:
+    internal: true
+    dir: build
+    cmds:
+      - wails3 generate icons -input appicon.png -macfilename "" -windowsfilename "" -linuxoutputdir linux/icons -linuxsizes 16,32,48,64,128,256,512

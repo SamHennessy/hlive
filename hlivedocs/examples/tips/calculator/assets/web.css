@@ -1,0 +1,21 @@
+:root {
+	--padding: 1rem;
+	--font: 1rem/1.5 system-ui;
+	--row: 2.75rem;
+	--button: 2.75rem;
+	--radius: 0.5rem;
+	--button-radius: 0.5rem;
+	--page: light-dark(#f1f5f9, #0f172a);
+	--group: light-dark(#ffffff, #1e293b);
+	--line: light-dark(#cbd5e1, #475569);
+	--accent: light-dark(#1d4ed8, #93c5fd);
+	--on-accent: light-dark(#ffffff, #0f172a);
+}
+
+h1 { font-size: 1.5rem; line-height: 1.2; }
+
+/* In the middle, and never wider than the screen */
+main { max-width: 24rem; margin: 0 auto; }
+
+button { cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

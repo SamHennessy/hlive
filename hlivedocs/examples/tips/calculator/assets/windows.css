@@ -1,0 +1,20 @@
+:root {
+	--padding: 20px;
+	--font: 14px "Segoe UI Variable", "Segoe UI", system-ui;
+	--row: 40px;
+	--button: 32px;
+	--radius: 8px;
+	--button-radius: 4px;
+	--page: light-dark(#f3f3f3, #202020);
+	--group: light-dark(#fbfbfb, #2b2b2b);
+	--line: light-dark(#0000001a, #ffffff1a);
+	--accent: AccentColor;
+	--on-accent: AccentColorText;
+}
+
+/* The title bar has the app's name */
+h1 { display: none; }
+
+/* Text in an app's window can't usually be selected, except in fields */
+body { cursor: default; user-select: none; }
+input { user-select: text; }

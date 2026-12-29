@@ -76,7 +76,7 @@ type navStep struct {
 // examples overview and every example, into the concepts page.
 func pageSequence() []navStep {
 	steps := []navStep{
-		{"/tutorial", "Quick Start Tutorial"},
+		{"/tutorial", "Web Quick Start"},
 		{"/examples", "Overview"},
 	}
 

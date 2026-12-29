@@ -1,0 +1,56 @@
+:root { color-scheme: light dark; }
+
+* { box-sizing: border-box; }
+
+body {
+	margin: 0;
+	padding: var(--padding);
+	background: var(--page);
+	color: var(--text, CanvasText);
+	font: var(--font);
+	-webkit-tap-highlight-color: transparent;
+}
+
+h1 { margin: 0 0 1rem; }
+
+/* A row in a group */
+.field, dl div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: var(--row);
+	padding: 0 0.75rem;
+}
+
+.field, dl { background: var(--group); border: 1px solid var(--line); border-radius: var(--radius); }
+.field, .choices { margin: 0 0 1rem; }
+.field:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+input {
+	width: 60%;
+	padding: 0.25rem 0;
+	border: 0;
+	outline: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: right;
+}
+
+.choices { display: flex; gap: 0.5rem; }
+
+button {
+	flex: 1;
+	min-height: var(--button);
+	border: 1px solid var(--line);
+	border-radius: var(--button-radius);
+	background: var(--group);
+	color: inherit;
+	font: inherit;
+}
+
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+dl { margin: 0; }
+dl div + div { border-top: 1px solid var(--line); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }

@@ -2,12 +2,12 @@ package page
 
 import l "github.com/SamHennessy/hlive"
 
-func MacOSApps() *l.Page {
+func MacOSApps(c *computerChoice) *l.Page {
 	page := l.NewPage()
 
-	DocPage(page, "HLive - macOS Apps", "macOS Apps", "/macos-apps",
+	guidePage(c, page, "HLive - macOS", "macOS", "/macos-apps",
 		l.T("div", l.Class("page-header"),
-			l.T("h1", l.Class("page-title"), "macOS Apps"),
+			l.T("h1", l.Class("page-title"), "macOS"),
 			l.T("p", l.Class("page-subtitle"), "Make an interactive Mac app, step by step."),
 		),
 
@@ -22,19 +22,13 @@ func MacOSApps() *l.Page {
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "install"},
 			l.T("h2", "What You Need"),
-			l.T("ul",
-				l.T("li", "A Mac, with ", externalLink("https://go.dev/dl/", "Go"), "."),
-				l.T("li", "Xcode's command line tools, as Wails uses cgo and the web view that's part of macOS:"),
-			),
-			highlightBlock("shell", "xcode-select --install"),
+			desktopNeeds(c, "macOS", "windows linux"),
 		),
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "first-app"},
 			l.T("h2", "Step 1: A Window"),
 			l.T("p", "Make a new module, and a folder for the app's stylesheet:"),
-			highlightBlock("shell", `mkdir -p tips/assets
-cd tips
-go mod init example.com/tips`),
+			moduleStep(c),
 			l.T("p", "Save this as ", inlineCode("main.go"), ":"),
 			highlightBlock("go", macOSAppMain),
 			l.T("p",
@@ -54,12 +48,14 @@ input, button { font: inherit; }`),
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "run"},
 			l.T("h2", "Step 2: Run It"),
 			highlightBlock("shell", "go run ."),
+			desktopRunNotes(),
 			l.T("p", "The first build takes a minute or so. Then you'll see:"),
 			windowPictures(picture{"macos-hello.png", "A Mac window with the title Tips, and the words Hello from Go"}),
+			onComputer("windows linux", l.T("p", "The pictures here are of a Mac. On your computer, the window has your own system's frame.")),
 		),
 
 		appGuideInteractive(interactiveStep{
-			number: 3, run: "go run .", device: "Mac",
+			number: 3, run: "go run .", device: "computer",
 			result: windowPictures(picture{"macos-plain.png", "The calculator in a Mac window without any styling, with a bill typed in"}),
 		}),
 
@@ -68,6 +64,7 @@ input, button { font: inherit; }`),
 			l.T("p", "The page is right, so this only needs a stylesheet. Replace what's in ", inlineCode("assets/app.css"), ":"),
 			highlightBlock("css", macOSAppCSS),
 			l.T("p", "Run it again:"),
+			desktopLookNote("macOS", "windows linux"),
 			windowPictures(
 				picture{"macos-app.png", "The finished calculator in light mode, with rounded groups and a segmented control"},
 				picture{"macos-dark.png", "The same in dark mode"},
@@ -91,6 +88,13 @@ input, button { font: inherit; }`),
 			highlightBlock("go", macOSAppMenu),
 			l.T("p", "Use it in ", inlineCode("main.go"), ", after ", inlineCode("bridge.AddPage"), ":"),
 			highlightBlock("go", "app.Menu.SetApplicationMenu(newMenu(app))"),
+			onComputer("windows linux",
+				l.T("p", "A Mac has one menu bar, at the top of the screen. On your computer it belongs to a window, so have the window use it too:"),
+				highlightBlock("go", `app.Window.NewWithOptions(application.WebviewWindowOptions{
+	Title: "Tips", URL: "/", Width: 360, Height: 280,
+	UseApplicationMenu: true,
+})`),
+			),
 			l.T("p",
 				"A menu item's function isn't an HLive event handler, so HLive doesn't know to look for changes when it's done. ", inlineCode("l.Do"),
 				" makes the change on the page's behalf. In ", inlineCode("page.go"), ", have ", inlineCode("calculator"), " return a ",
@@ -99,10 +103,10 @@ input, button { font: inherit; }`),
 			highlightBlock("go", "func calculator() *l.ComponentMountable {"),
 			l.T("p", "Then replace its ", inlineCode("return"), ", and everything after that, with:"),
 			highlightBlock("go", macOSAppRoot),
-			l.T("p", "Run it, type a bill, and press ⌘3. The tip changes to 20%."),
+			desktopShortcut(),
 			l.T("ul",
 				l.T("li", "Copy, paste, and undo don't work in your page's fields without ", inlineCode("application.EditMenu"), "."),
-				l.T("li", inlineCode("application.AppMenu"), " is the one with the app's name, which has Quit. It's only for a Mac. If your app also runs somewhere else, add it when ", inlineCode("runtime.GOOS"), " is ", inlineCode(`"darwin"`), "."),
+				l.T("li", inlineCode("application.AppMenu"), " is the one with the app's name, which has Quit. It's only for a Mac, and Wails leaves it out on other systems."),
 			),
 		),
 
@@ -131,10 +135,9 @@ vars:
   APP_NAME: tips
   BIN_DIR: bin`),
 			l.T("p", "And make the app:"),
-			highlightBlock("shell", `wails3 task darwin:package
-open bin/tips.app`),
+			macOSBuild(c),
 			l.T("p",
-				"To replace the icon, change ", inlineCode("build/darwin/icons.icns"), ". This app is for your own Mac. Before you give one to other people it has to be signed "+
+				"To replace the icon, change ", inlineCode("build/darwin/icons.icns"), ". Before you give the app to other people it has to be signed on a Mac, "+
 					"with an Apple developer account, or macOS warns them about it. ", externalLink("https://v3.wails.io/", "Wails' documentation"), " covers that.",
 			),
 		),
@@ -255,6 +258,29 @@ func TestTyping(t *testing.T) {
 	)
 
 	return page
+}
+
+// macOSBuild makes the Mac app, on any computer.
+func macOSBuild(c *computerChoice) *l.Tag {
+	return c.steps(
+		onComputer("mac",
+			highlightBlock("shell", `wails3 task darwin:package
+open bin/tips.app`),
+		),
+		onComputer("windows linux",
+			l.T("p",
+				"This is for a Mac with Apple silicon. For one with an Intel processor, use ", inlineCode("amd64"), " instead of ", inlineCode("arm64"), ":",
+			),
+			desktopGitBash(),
+			highlightBlock("shell", "wails3 task darwin:package ARCH=arm64 EXTRA_TAGS=purego"),
+			desktopPurego("Apple's"),
+			l.T("p", "Copy ", inlineCode("bin/tips.app"), " to a Mac to run it."),
+			onComputer("windows",
+				l.T("p", "Windows doesn't mark files as programs, so do that once it's on the Mac:"),
+				highlightBlock("shell", "chmod +x tips.app/Contents/MacOS/tips"),
+			),
+		),
+	)
 }
 
 const macOSAppMain = `package main
