@@ -8,6 +8,7 @@ import (
 	l "github.com/SamHennessy/hlive"
 	. "github.com/SamHennessy/hlive/hhtml"
 	docpage "github.com/SamHennessy/hlive/hlivedocs/page"
+	"github.com/SamHennessy/hlive/hlivedocs/sessions"
 	"github.com/SamHennessy/hlive/hlivedocs/src/gild"
 )
 
@@ -19,7 +20,7 @@ var dataTableDataSource string
 
 // DataTable is a table with the features you'd expect to find in one. The data is only changed for the current page session.
 func DataTable() http.Handler {
-	ps := l.NewPageServer(dataTablePage)
+	ps := l.NewPageServerWithSessionStore(dataTablePage, sessions.Demos)
 	// There's nothing large to send us
 	ps.MaxMessageSize = 64 * 1024
 	// A page of the table compresses well, and there's nothing secret on it

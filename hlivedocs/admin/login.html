@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HLive Observer: log in</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 16px system-ui, sans-serif; max-width: 320px; margin: 15vh auto; padding: 0 16px; }
+input, button { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-top: 8px; }
+p { color: #b3261e; }
+@media (prefers-color-scheme: dark) { p { color: #f2877f; } }
+</style>
+</head>
+<body>
+<h1>HLive Observer</h1>
+{{if .}}<p role="alert">{{.}}</p>{{end}}
+<form method="post" action="login">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+<button type="submit">Log in</button>
+</form>
+</body>
+</html>

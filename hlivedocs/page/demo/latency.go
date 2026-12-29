@@ -10,6 +10,7 @@ import (
 	l "github.com/SamHennessy/hlive"
 	. "github.com/SamHennessy/hlive/hhtml"
 	docpage "github.com/SamHennessy/hlive/hlivedocs/page"
+	"github.com/SamHennessy/hlive/hlivedocs/sessions"
 )
 
 const (
@@ -22,7 +23,7 @@ const (
 
 // Latency shows how long a small and a big change to the same page take, as they happen.
 func Latency() http.Handler {
-	ps := l.NewPageServer(latencyPage)
+	ps := l.NewPageServerWithSessionStore(latencyPage, sessions.Demos)
 	// There's nothing large to send us
 	ps.MaxMessageSize = 64 * 1024
 	// A change to every cell compresses well, and there's nothing secret on it

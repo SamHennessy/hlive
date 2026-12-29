@@ -37,6 +37,8 @@ type PageSessionStore struct {
 	sessionCount uint32
 	// Closed, and replaced, each time a session is removed to wake everything waiting for room
 	slotFreed chan struct{}
+
+	totals storeTotals
 }
 
 // New PageSession.
@@ -67,6 +69,10 @@ func (pss *PageSessionStore) NewWithContext(ctx context.Context) (*PageSession, 
 		lastActive: time.Now(),
 	}
 
+	ps.stats = &sessionStats{number: lastSessionNumber.Add(1), logID: sessionLogID(ps.id), totals: &pss.totals}
+	ps.stats.lastActive.Store(ps.lastActive.UnixNano())
+	pss.totals.started.Add(1)
+
 	pss.sessions.Store(ps.id, ps)
 
 	return ps, nil
@@ -74,6 +80,14 @@ func (pss *PageSessionStore) NewWithContext(ctx context.Context) (*PageSession, 
 
 // reserveSlot counts a new session, waiting for room if we're at the limit.
 func (pss *PageSessionStore) reserveSlot(ctx context.Context) error {
+	waiting := false
+
+	defer func() {
+		if waiting {
+			pss.totals.waiting.Add(-1)
+		}
+	}()
+
 	for {
 		pss.muCount.Lock()
 
@@ -86,6 +100,11 @@ func (pss *PageSessionStore) reserveSlot(ctx context.Context) error {
 
 		slotFreed := pss.slotFreed
 		pss.muCount.Unlock()
+
+		if !waiting {
+			waiting = true
+			pss.totals.waiting.Add(1)
+		}
 
 		select {
 		case <-ctx.Done():
@@ -110,6 +129,7 @@ func (pss *PageSessionStore) mapDelete(id string) {
 	if _, loaded := pss.sessions.LoadAndDelete(id); loaded {
 		pss.muCount.Lock()
 		pss.sessionCount--
+		pss.totals.ended.Add(1)
 		close(pss.slotFreed)
 		pss.slotFreed = make(chan struct{})
 		pss.muCount.Unlock()
@@ -139,6 +159,7 @@ func (pss *PageSessionStore) GarbageCollection() {
 				sess.muSess.RUnlock()
 
 				if now.Sub(la) > pss.DisconnectTimeout {
+					pss.totals.timedOut.Add(1)
 					sess.end()
 					pss.mapDelete(id)
 				}

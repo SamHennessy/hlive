@@ -90,6 +90,7 @@ func siteNav() []navSection {
 		{
 			title: "Tools",
 			links: []navLink{
+				{"Observer", "/observer"},
 				{"HTML to HLive", "/htmltohlive"},
 			},
 		},

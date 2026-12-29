@@ -51,6 +51,7 @@ func TestPageSession_ResumeOutOfOrder(t *testing.T) {
 	sess := &PageSession{
 		logger: slog.New(slog.DiscardHandler), ctxInitial: ctx, conn: newer, connected: true,
 		Send: make(chan MessageWS), resumes: make(chan sessionResume), ackedChanged: make(chan struct{}, 1),
+		stats: &sessionStats{},
 	}
 
 	go sess.writePump(nil)

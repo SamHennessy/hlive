@@ -81,6 +81,10 @@ func (s *PageServer) serveConnect(w http.ResponseWriter, r *http.Request) {
 	sess.page = page
 	sess.connectedAt = time.Now()
 	sess.lastActive = sess.connectedAt
+	page.stats = sess.stats
+	sess.stats.setPath(r.URL.Path)
+	sess.stats.connectedAt.Store(sess.connectedAt.UnixNano())
+	sess.stats.lastActive.Store(sess.connectedAt.UnixNano())
 	sess.ctxInitial, sess.ctxInitialCancel = context.WithCancel(r.Context())
 	sess.ctxPage, sess.ctxPageCancel = context.WithCancel(sess.ctxInitial) //nolint:gosec // ended by ctxInitialCancel
 	sess.muSess.Unlock()
@@ -109,6 +113,8 @@ func (s *PageServer) serveConnect(w http.ResponseWriter, r *http.Request) {
 	sess.conn = conn
 	sess.connected = true
 	sess.lastActive = time.Now()
+	sess.stats.setState(SessionConnected)
+	sess.stats.lastActive.Store(sess.lastActive.UnixNano())
 	sess.muSess.Unlock()
 
 	if !sess.start() {

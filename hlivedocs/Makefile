@@ -1,7 +1,7 @@
 # Where to deploy to is in .env, which git ignores. Copy .env.example to make one.
 -include .env
 
-ifneq ($(filter deploy revert deploy-caddy logs,$(MAKECMDGOALS)),)
+ifneq ($(filter deploy revert deploy-caddy deploy-password logs,$(MAKECMDGOALS)),)
 ifeq ($(and $(SERVER),$(DEPLOY_DIR)),)
 $(error SERVER and DEPLOY_DIR must be set, copy .env.example to .env and fill it in)
 endif
@@ -10,7 +10,7 @@ endif
 # The service runs as the user we SSH in as
 DEPLOY_USER=$(firstword $(subst @, ,$(SERVER)))
 
-.PHONY: run build-go-arm deploy revert deploy-caddy logs
+.PHONY: run build-go-arm deploy revert deploy-caddy password deploy-password logs
 
 # Assets are read from ./assets, so the server has to start inside deploy/.
 # Set PORT to serve somewhere other than :3000.
@@ -41,6 +41,17 @@ revert:
 	ssh $(SERVER) "cp -f $(DEPLOY_DIR)/backup/server $(DEPLOY_DIR)/server.new && \
 		sudo chcon -t bin_t $(DEPLOY_DIR)/server.new && \
 		mv -f $(DEPLOY_DIR)/server.new $(DEPLOY_DIR)/server && \
+		sudo systemctl restart hlive-docs"
+
+# Asks for the observer's password, and keeps only its hash. `make run` uses the same file.
+password:
+	go run ./admin/hashpassword ./deploy/observer.hash
+
+deploy-password:
+	@test -f ./deploy/observer.hash || (echo "Run make password first" && exit 1)
+	scp ./deploy/observer.hash $(SERVER):$(DEPLOY_DIR)/observer.hash.new
+	ssh $(SERVER) "chmod 600 $(DEPLOY_DIR)/observer.hash.new && \
+		mv -f $(DEPLOY_DIR)/observer.hash.new $(DEPLOY_DIR)/observer.hash && \
 		sudo systemctl restart hlive-docs"
 
 deploy-caddy:
