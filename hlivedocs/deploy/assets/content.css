@@ -167,8 +167,7 @@ body {
     margin-bottom: 1rem;
 }
 
-.nav-section summary,
-.source summary {
+.nav-section summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -179,14 +178,12 @@ body {
     list-style: none;
 }
 
-.nav-section summary::-webkit-details-marker,
-.source summary::-webkit-details-marker {
+.nav-section summary::-webkit-details-marker {
     display: none;
 }
 
 /* A chevron, which points down when the section is open */
-.nav-section summary::after,
-.source summary::after {
+.nav-section summary::after {
     content: '';
     width: 0.45rem;
     height: 0.45rem;
@@ -196,13 +193,11 @@ body {
     transition: transform 0.2s ease;
 }
 
-.nav-section[open] summary::after,
-.source[open] summary::after {
+.nav-section[open] summary::after {
     transform: rotate(45deg);
 }
 
-.nav-section summary:hover,
-.source summary:hover {
+.nav-section summary:hover {
     background: rgba(99, 102, 241, 0.1);
 }
 
@@ -541,21 +536,6 @@ body {
     .next-arrow {
         transition: none;
     }
-}
-
-/* The home page's source, which starts closed. The chevron sits next to the heading. */
-.source {
-    margin: 2rem 0;
-}
-
-.source summary {
-    justify-content: flex-start;
-    gap: 0.75rem;
-    padding-left: 0;
-}
-
-.content-section .source h3 {
-    margin: 0;
 }
 
 /* HTML to HLive */

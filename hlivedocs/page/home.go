@@ -38,11 +38,9 @@ func Home() *l.Page {
 
 			hhtml.P("That box is an HLive page: each key you press goes to Go code on the server, and the greeting comes back. For something bigger, watch ", hhtml.A(hhtml.Href("/demos/clickers"), "10,000 buttons stay in sync"), " or ", hhtml.A(hhtml.Href("/demos/data-table"), "edit a data table"), " with everyone else who has it open."),
 
-			hhtml.Details(hhtml.Class("source"),
-				hhtml.Summary(hhtml.H3("Source")),
-				highlightBlock("go", "func home() *l.Page {\n\tmessage := l.Box(\"\")\n\n\tinput := Input(\n\t\tType(\"text\"),\n\t\tl.On(\"keyup\", func(ctx context.Context, e l.Event) {\n\t\t\tmessage.Set(e.Value)\n\t\t}),\n\t)\n\n\tpage := l.NewPage()\n\tpage.DOM().Body().Add(\n\t\tDiv(input),\n\t\tHr(),\n\t\t\"Hello, \", message,\n\t)\n\n\treturn page\n}"),
-				hhtml.P("That's all of the page's code. The ", hhtml.A(hhtml.Href("/tutorial"), "web quick start"), " makes a whole website, starting from an empty folder, and the platform guides turn it into an app."),
-			),
+			hhtml.H3("Source"),
+			highlightBlock("go", "func home() *l.Page {\n\tmessage := l.Box(\"\")\n\n\tinput := Input(\n\t\tType(\"text\"),\n\t\tl.On(\"keyup\", func(ctx context.Context, e l.Event) {\n\t\t\tmessage.Set(e.Value)\n\t\t}),\n\t)\n\n\tpage := l.NewPage()\n\tpage.DOM().Body().Add(\n\t\tDiv(input),\n\t\tHr(),\n\t\t\"Hello, \", message,\n\t)\n\n\treturn page\n}"),
+			hhtml.P("That's all of the page's code. The ", hhtml.A(hhtml.Href("/tutorial"), "web quick start"), " makes a whole website, starting from an empty folder, and the platform guides turn it into an app."),
 		), // section example
 
 		hhtml.Section(hhtml.Class("content-section"), hhtml.Id("intro"),
