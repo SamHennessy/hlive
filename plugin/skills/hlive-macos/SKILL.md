@@ -1,12 +1,10 @@
 ---
 name: hlive-macos
 description: >-
-  Build a Mac app with HLive that looks and behaves like a macOS app, using
-  the hlivewails module (github.com/SamHennessy/hlive/hlivewails) and Wails v3.
-  Use when an HLive task mentions macOS, a Mac app, a desktop app, a native
-  window, menus, file dialogs, Wails, or hlivewails, when turning an HLive web
-  app into a desktop app, when packaging one as a .app, or when testing its
-  real window with wailstest. For phones use hlive-ios or hlive-android.
+  Build a Mac app with HLive and hlivewails (Wails v3): native windows, menus,
+  file dialogs, packaging as a .app, and testing the real window. Use when an
+  HLive task mentions macOS, a desktop app, or Wails. For phones use hlive-ios
+  or hlive-android.
 ---
 
 # HLive macOS apps

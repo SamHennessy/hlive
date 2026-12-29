@@ -3,10 +3,9 @@ description: Scaffold an HLive component (plain or mountable) with event handler
 argument-hint: "[name] [tag] [click|keyup|...] [--mountable]"
 ---
 
-Scaffold a new HLive component or page. Build markup with the **hhtml** builders
-(see the **hlive-hhtml** skill) and follow the project layout in the
-**hlive-project** skill. Use the **hlive-core** skill for the event/state/render
-API, and verify any API you emit against the real source — do not invent helpers.
+Scaffold a new HLive component or page. Use the **hlive-core** skill for markup,
+events, and state, and follow the project layout in the **hlive-project** skill.
+To check a name, run `go doc github.com/SamHennessy/hlive <Name>`. Don't invent helpers.
 
 Arguments (all optional): `$ARGUMENTS`
 - **name** — the component/function name (e.g. `counter`, `searchBox`).
@@ -31,8 +30,8 @@ Generate idiomatic Go that:
    reading the right `l.Event` field for the event type (`e.Value` for input,
    `e.Selected` for checkbox/radio, `e.Key` for keyboard, `e.File` for uploads).
 5. Holds any mutable state in an `l.Box(...)` (thread-safe, renderable) and updates
-   it with `count.Lock(func(v T) T { return ... })`, or passes a value by
-   reference (`&v`) for simple display.
+   it with `count.Lock(func(v T) T { return ... })`. A pointer, like `&v`, is not a
+   node and isn't shown.
 6. Gives elements you'd select in a test a stable id via hhtml's `Id("...")`.
 
 Match the surrounding file's style. Do I/O from handlers or `Mount`, using

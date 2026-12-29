@@ -20,13 +20,13 @@ func ClaudeCodePlugin() *l.Page {
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "overview"},
 			l.T("p",
 				"HLive ships a ", l.T("a", l.Attrs{"href": "https://code.claude.com", "target": "_blank", "rel": "noopener noreferrer"}, "Claude Code"),
-				" plugin from the same repository as the framework itself. It bundles eight skills that activate automatically whenever "+
+				" plugin from the same repository as the framework itself. It bundles seven skills that activate automatically whenever "+
 					"you're working on HLive code, plus two slash commands for scaffolding a component or an entire new project.",
 			),
 			l.T("p",
-				"The goal is to keep Claude grounded in HLive's real, current API instead of guessing: every skill is written against the "+
-					"runnable code in ", l.T("code", l.Class("inline-code"), "_example/"), " and ", l.T("code", l.Class("inline-code"), "hlivetest/pages/"),
-				" as the source of truth, so scaffolded code should compile and match how HLive actually works today.",
+				"The goal is to keep Claude grounded in HLive's real, current API instead of guessing, and to get it there without "+
+					"reading more than a task needs. The main skill is short, comes with a worked example that's built with the framework, "+
+					"and leaves the detail in reference files that Claude only opens when a task calls for them.",
 			),
 		),
 
@@ -50,21 +50,16 @@ func ClaudeCodePlugin() *l.Page {
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "whats-included"},
 			l.T("h2", "What's included"),
-			l.T("p", "Eight skills, each scoped to a different layer of building an HLive app:"),
+			l.T("p", "Seven skills, each scoped to a different layer of building an HLive app:"),
 			l.T("ul",
 				l.T("li",
-					l.T("code", l.Class("inline-code"), "hlive-core"), " — the core API: the ",
-					l.T("code", l.Class("inline-code"), "l.T"), "/", l.T("code", l.Class("inline-code"), "l.C"), "/",
-					l.T("code", l.Class("inline-code"), "l.CM"), " builders, ", l.T("code", l.Class("inline-code"), "l.On"),
+					l.T("code", l.Class("inline-code"), "hlive-core"), " — what most pages need: markup with the typed ",
+					l.T("code", l.Class("inline-code"), "hhtml"), " builders (", l.T("code", l.Class("inline-code"), "Div"), ", ",
+					l.T("code", l.Class("inline-code"), "Button"), ", ", l.T("code", l.Class("inline-code"), "Class"), ", …), ",
+					l.T("code", l.Class("inline-code"), "l.On"),
 					" event handling, ", l.T("code", l.Class("inline-code"), "l.Box"), " reactive state, slow work with ", l.T("code", l.Class("inline-code"), "l.Async"), " and ",
 					l.T("code", l.Class("inline-code"), "l.Do"), ", page/server setup, and the "+
 						"SSR-vs-WebSocket lifecycle and tree-diff gotchas covered on the ", l.T("a", l.Attrs{"href": "/concepts"}, "Concepts"), " page.",
-				),
-				l.T("li",
-					l.T("code", l.Class("inline-code"), "hlive-hhtml"), " — building markup with the typed, autocompleting ",
-					l.T("code", l.Class("inline-code"), "hhtml"), " builders (", l.T("code", l.Class("inline-code"), "Div"), ", ",
-					l.T("code", l.Class("inline-code"), "Button"), ", ", l.T("code", l.Class("inline-code"), "Class"), ", ",
-					l.T("code", l.Class("inline-code"), "Href"), ", …) instead of raw tag-name strings.",
 				),
 				l.T("li",
 					l.T("code", l.Class("inline-code"), "hlive-project"), " — structuring a real multi-page app: ",
@@ -152,11 +147,11 @@ func ClaudeCodePlugin() *l.Page {
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "how-to-use-it"},
 			l.T("h2", "How to use it day to day"),
 			l.T("p",
-				"Most of the time you won't reach for a command at all. Since the eight skills activate on their own, you can just describe "+
+				"Most of the time you won't reach for a command at all. Since the seven skills activate on their own, you can just describe "+
 					"what you want in plain language and the relevant skill's guidance is pulled in automatically. For example, just asking:",
 			),
 			l.T("ul",
-				l.T("li", l.T("em", "\"Add a button to this page that increments a counter\""), " pulls in ", l.T("code", l.Class("inline-code"), "hlive-core"), " and ", l.T("code", l.Class("inline-code"), "hlive-hhtml"), " so the result uses ", l.T("code", l.Class("inline-code"), "l.Box"), " and the hhtml builders correctly."),
+				l.T("li", l.T("em", "\"Add a button to this page that increments a counter\""), " pulls in ", l.T("code", l.Class("inline-code"), "hlive-core"), " so the result uses ", l.T("code", l.Class("inline-code"), "l.Box"), " and the hhtml builders correctly."),
 				l.T("li", l.T("em", "\"Where should this new settings page live?\""), " pulls in ", l.T("code", l.Class("inline-code"), "hlive-project"), " for the recommended file layout."),
 				l.T("li", l.T("em", "\"Show a live-updating list of connected users\""), " pulls in ", l.T("code", l.Class("inline-code"), "hlivekit"), " for ", l.T("code", l.Class("inline-code"), "ComponentList"), " and ", l.T("code", l.Class("inline-code"), "PubSub"), "."),
 				l.T("li", l.T("em", "\"Write a test that checks the counter increments\""), " pulls in ", l.T("code", l.Class("inline-code"), "hlive-testing"), " for the Playwright/", l.T("code", l.Class("inline-code"), "hlivetest"), " pattern."),
@@ -169,15 +164,14 @@ func ClaudeCodePlugin() *l.Page {
 				l.T("li", l.T("code", l.Class("inline-code"), "/hlive-new-project"), " when you're starting something new from nothing and want a verified, buildable skeleton rather than assembling one file at a time."),
 			),
 			l.T("p",
-				"Because every skill is written against HLive's real, runnable source rather than a hand-maintained description of the API, "+
-					"the guidance you get stays accurate as the framework evolves — if something looks off, it's worth checking the "+
-					"current source under ", l.T("code", l.Class("inline-code"), "_example/"), " or ", l.T("code", l.Class("inline-code"), "hlivetest/pages/"),
-				" in the HLive repo, which is exactly what the skills themselves are written against.",
+				"The example that comes with the plugin is a Go package in HLive's own module. It's built, vetted, and linted with the "+
+					"framework, so it stays accurate as the framework changes. To check a name, the skills have Claude run ",
+				l.T("code", l.Class("inline-code"), "go doc"), ", which always matches the version you have installed.",
 			),
 		),
 
 		l.T("div", l.Class("pagination"),
-			l.T("a", l.Attrs{"href": "/tutorial"}, "← Quick Start Tutorial"),
+			l.T("a", l.Attrs{"href": "/tutorial"}, "← Web Quick Start"),
 			l.T("a", l.Attrs{"href": "/how-it-works"}, "How It Works →"),
 		),
 	)

@@ -1,11 +1,9 @@
 ---
 name: hlive-ios
 description: >-
-  Build an iPhone or iPad app with HLive that looks and behaves like an iOS
-  app, using the hlivewails module and Wails v3. Use when an HLive task
-  mentions iOS, iPhone, iPad, Xcode, the iOS Simulator, SwiftUI-like UI, or
-  Apple's Human Interface Guidelines, when adding an iOS app to an HLive
-  project, or when testing one with mobiletest. For Android use hlive-android.
+  Build an iPhone or iPad app with HLive and hlivewails that looks and behaves
+  like an iOS app, and test it in the iOS Simulator. Use when an HLive task
+  mentions iOS, iPhone, iPad, or Xcode. For Android use hlive-android.
 ---
 
 # HLive iOS apps
@@ -65,39 +63,13 @@ it in the background. **It deletes what the app had saved on that simulator.**
 ## Keep the logic out of the page
 
 Put what the app does in a package that knows nothing about HLive or phones,
-and that calls you back when something changes:
+and that calls you back when something changes. Then a page has two halves.
+**Event handlers only ask for a change. `refresh` only shows what's there
+now.** It runs after every change, wherever that came from.
 
-```go
-type List struct{ /* … */ }
-
-func Open(path string) (*List, error)
-func (l *List) Add(title string) error
-func (l *List) Items(filter Filter) []Item
-func (l *List) OnChange(f func()) (cancel func())
-```
-
-Then a page has two halves. **Event handlers only ask for a change. `refresh`
-only shows what's there now.** It runs after every change, wherever that came
-from:
-
-```go
-v.clear = l.C("button", "Clear", l.On("click", func(context.Context, l.Event) {
-	v.try(list.ClearDone())
-}))
-
-root.SetMount(func(ctx context.Context) {
-	cancel := list.OnChange(func() {
-		l.Do(ctx, func(context.Context) { v.refresh() })
-	})
-	root.SetUnmount(func(context.Context) { cancel() })
-
-	v.refresh()
-})
-```
-
-Keep a component for each row, in a map by ID, and show them with
-`v.shown.Set(l.G(rows...))` where `v.shown` is `l.Box(l.G())`. HLive then
-sends only what changed, and a row keeps its focus.
+The example in the **hlive-core** skill, `examples/todo/main.go`, is written
+this way: its `store` is the logic, `refresh` shows it, rows are kept in a map
+by ID, and `Mount` listens for changes with `l.Do`. Read it first.
 
 If the user also wants the other platform, write that page from its own
 skill, on top of the same package. **Don't restyle this page into the other

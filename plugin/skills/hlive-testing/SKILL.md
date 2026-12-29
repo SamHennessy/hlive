@@ -1,12 +1,9 @@
 ---
 name: hlive-testing
 description: >-
-  Write browser tests for HLive pages using the hlivetest package
-  (github.com/SamHennessy/hlive/hlivetest) and Playwright. Use when testing
-  HLive UI behavior end-to-end — spinning up a test server, driving a real
-  browser (Click/ClickAndWait, TextContent, GetAttribute), and asserting with
-  hlivetest.Diff. Use when an HLive task mentions tests, Playwright, or
-  verifying interactive behavior.
+  Browser tests for HLive pages with the hlivetest package and Playwright.
+  Use when an HLive task asks for tests, or to check that a page works in a
+  real browser.
 ---
 
 # HLive Testing
@@ -21,8 +18,7 @@ DOM.
 Tests need Playwright browsers installed:
 
 ```shell
-make install-test
-# or: go run github.com/playwright-community/playwright-go/cmd/playwright install --with-deps
+go run github.com/playwright-community/playwright-go/cmd/playwright install --with-deps
 ```
 
 Because these are heavy browser tests, guard them so `go test -short` skips them
@@ -30,8 +26,7 @@ Because these are heavy browser tests, guard them so `go test -short` skips them
 
 ## The harness pattern
 
-HLive's own suite (`hlivetest/pages/`) uses a small per-package harness. Copy it
-into your test package:
+Use a small harness in each test package:
 
 ```go
 package pages_test
@@ -162,6 +157,4 @@ go test -short ./...   # skips the browser tests
 
 ## Reference
 
-`hlivetest/hlivetest.go`, `hlivetest/server.go`, `hlivetest/browser.go`, and the
-examples `hlivetest/pages/harness_test.go`, `hlivetest/pages/click_test.go`,
-`hlivetest/pages/click.go`. Larger suites live under `systemtests/`.
+For a signature, run `go doc github.com/SamHennessy/hlive/hlivetest <Name>` in the project.
