@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	l "github.com/SamHennessy/hlive"
+	"github.com/SamHennessy/hlive/hlivedocs/sessions"
 )
 
 // The quick start guides have some commands and notes that depend on the computer that the reader works on. The reader's
@@ -95,7 +96,7 @@ func NewQuickStart(guide func(c *computerChoice) *l.Page) QuickStart {
 // Like in the Session example, the choice is read when a component is mounted, which is when the page connects. The guide is
 // also told the choice for the first load, so that people don't see another computer's commands until then.
 func Guide(guide func(c *computerChoice) *l.Page) http.Handler {
-	server := l.NewPageServer(NewQuickStart(guide).Static)
+	server := l.NewPageServerWithSessionStore(NewQuickStart(guide).Static, sessions.Docs)
 
 	return computerSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// HLive's own requests, to connect

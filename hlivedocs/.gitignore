@@ -2,6 +2,7 @@
 .idea/
 .vscode/
 deploy/server
+deploy/observer.hash
 .claude/scheduled_tasks.lock
 go.work
 go.work.sum

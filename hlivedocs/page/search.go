@@ -8,6 +8,7 @@ import (
 
 	l "github.com/SamHennessy/hlive"
 	"github.com/SamHennessy/hlive/hlivedocs/search"
+	"github.com/SamHennessy/hlive/hlivedocs/sessions"
 )
 
 // SearchPath is the page with all of a search's results.
@@ -98,13 +99,11 @@ func resultList(results []search.Result) *l.Tag {
 
 // SearchHandler serves the page with all of a search's results, for the search in its address.
 func SearchHandler() http.Handler {
-	// Every request has its own page function, for its search, and they all share the sessions
-	sessions := l.NewPageSessionStore()
-
+	// Every request has its own page function, for its search, and they all share the sessions of the docs
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query().Get("q")
 
-		l.NewPageServerWithSessionStore(func() *l.Page { return searchPage(q) }, sessions).ServeHTTP(w, r)
+		l.NewPageServerWithSessionStore(func() *l.Page { return searchPage(q) }, sessions.Docs).ServeHTTP(w, r)
 	})
 }
 

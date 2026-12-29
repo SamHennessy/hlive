@@ -10,6 +10,7 @@ import (
 	"github.com/SamHennessy/hlive/hlivedocs/page/demo"
 	"github.com/SamHennessy/hlive/hlivedocs/page/examples"
 	"github.com/SamHennessy/hlive/hlivedocs/page/tool"
+	"github.com/SamHennessy/hlive/hlivedocs/sessions"
 )
 
 // Page is one documentation page of the site.
@@ -49,11 +50,11 @@ func Pages() []Page {
 		guide("/linux-apps", page.NewQuickStart(page.LinuxApps)),
 		guide("/multi-platform", page.NewQuickStart(page.MultiPlatform)),
 		doc("/debugging", page.Debugging),
-		doc("/observer", page.Observer),
 		doc("/security", page.Security),
 		doc("/known-issues", page.KnownIssues),
 		doc("/inspiration", page.Inspiration),
 		doc("/similar-projects", page.SimilarProjects),
+		doc("/observer", page.Observer),
 		searchOnly("/htmltohlive", tool.HTMLtoHLive),
 		doc("/demos", page.Demos),
 		doc("/demos/editor", page.DemoEditor),
@@ -93,7 +94,7 @@ func Pages() []Page {
 func doc(path string, build func() *l.Page) Page {
 	return Page{
 		Path:    path,
-		Handler: func() http.Handler { return l.NewPageServer(build) },
+		Handler: func() http.Handler { return l.NewPageServerWithSessionStore(build, sessions.Docs) },
 		Static:  build,
 		Export:  true,
 	}

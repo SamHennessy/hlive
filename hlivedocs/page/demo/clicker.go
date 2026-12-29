@@ -11,6 +11,7 @@ import (
 	l "github.com/SamHennessy/hlive"
 	. "github.com/SamHennessy/hlive/hhtml"
 	docpage "github.com/SamHennessy/hlive/hlivedocs/page"
+	"github.com/SamHennessy/hlive/hlivedocs/sessions"
 	"github.com/SamHennessy/hlive/hlivedocs/src/colorgen"
 )
 
@@ -215,6 +216,7 @@ func clickerServer(counts []*counter) *l.PageServer {
 	ps := l.NewPageServer(f)
 	// Kill the page session 1 second after the tab is closed
 	ps.Sessions.DisconnectTimeout = time.Second
+	sessions.Track("clickers", ps.Sessions)
 	// All of the buttons are sent as messages, and they're much smaller when compressed
 	ps.Upgrader.EnableCompression = true
 

@@ -81,7 +81,6 @@ func siteNav() []navSection {
 				{"Multi Platform", "/multi-platform"},
 				{"Plugins", "/plugins"},
 				{"Debugging", "/debugging"},
-				{"Observer", "/observer"},
 				{"Security", "/security"},
 				{"Known Issues", "/known-issues"},
 				{"Inspiration", "/inspiration"},
@@ -91,6 +90,7 @@ func siteNav() []navSection {
 		{
 			title: "Tools",
 			links: []navLink{
+				{"Observer", "/observer"},
 				{"HTML to HLive", "/htmltohlive"},
 			},
 		},

@@ -21,40 +21,120 @@ func Observer() *l.Page {
 		),
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "setup"},
-			l.T("h2", "Set Up"),
+			l.T("h2", "Add It to Your App"),
 			l.T("p",
-				"The observer is in the ", inlineCode("hliveobserver"), " package. It's a handler, so mount it at a path that ends with a slash. "+
-					"Give it the ", inlineCode("Sessions"), " of each ", inlineCode("PageServer"), " that you want to see.",
+				"The observer is the ", inlineCode("hliveobserver"), " package, which is part of HLive, so there's nothing extra to install. "+
+					"It works with web apps that use a ", inlineCode("PageServer"), ", not with Wails apps.",
+			),
+			highlightBlock("bash", `go get github.com/SamHennessy/hlive@latest`),
+			l.T("p",
+				"There are three things to do: collect your logs, record your HTTP requests, and mount the dashboard with the ",
+				inlineCode("Sessions"), " of your ", inlineCode("PageServer"), ".",
 			),
 			highlightBlock("go", `func main() {
+	// 1. Keep recent logs, and still write them to stderr
 	logs := hliveobserver.NewLogBuffer(500)
-	// Panics and refused connections
-	l.Logger = slog.New(logs.Wrap(slog.NewJSONHandler(os.Stderr, nil)))
-	// Mistakes, like slow event handlers
-	l.LoggerDev = slog.New(logs.Wrap(slog.NewTextHandler(os.Stderr, nil)))
+	handler := logs.Wrap(slog.NewTextHandler(os.Stderr, nil))
+	// Your app's logs
+	slog.SetDefault(slog.New(handler))
+	// HLive's: panics, and mistakes like slow event handlers
+	l.Logger = slog.New(handler)
+	l.LoggerDev = slog.New(handler)
 
+	// 2. Record HTTP requests
 	traffic := hliveobserver.NewTraffic(200)
 
+	// 3. Mount the dashboard
 	home := l.NewPageServer(homePage)
 
 	mux := http.NewServeMux()
 	mux.Handle("/", home)
-	mux.Handle("/debug/hlive/", requireAdmin(hliveobserver.New(context.Background(), hliveobserver.Config{
-		Sessions: []hliveobserver.Sessions{{Name: "app", Store: home.Sessions}},
-		Logs:     logs,
-		Traffic:  traffic,
-	})))
+	observer := hliveobserver.New(context.Background(), hliveobserver.Config{
+		Sessions: []hliveobserver.Sessions{
+			{Name: "app", Store: home.Sessions},
+		},
+		Logs:    logs,
+		Traffic: traffic,
+	})
+	mux.Handle("/debug/hlive/", requireAdmin(observer))
 
+	// Around the router, to group requests by route
 	log.Fatal(http.ListenAndServe(":3000", traffic.Middleware(mux)))
 }`),
 			l.T("p",
-				inlineCode("requireAdmin"), " is your own middleware. Everything in ", inlineCode("Config"), " is optional: without ",
-				inlineCode("Logs"), " or ", inlineCode("Traffic"), " those parts of the dashboard are empty.",
+				"Then open ", inlineCode("/debug/hlive/"), ". You can use any path, as long as it ends with a slash. ",
+				inlineCode("requireAdmin"), " is yours to write, see below.",
 			),
+		),
+
+		l.T("section", l.Class("content-section"), l.Attrs{"id": "access"},
+			l.T("h2", "Choose Who Can Get In"),
+			l.T("h3", l.Attrs{"id": "login"}, "Use Your Own Login"),
+			l.T("p", "Wrap the handler with the check that your app already has for administrators."),
+			highlightBlock("go", `func requireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// isAdmin is your own check of who's logged in
+		if !isAdmin(r) {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}`),
 			l.T("p",
-				"If you make a ", inlineCode("PageServer"), " for each request, give them one shared ", inlineCode("PageSessionStore"),
-				", and give that to the observer.",
+				"The check also runs when the dashboard opens its WebSocket. A browser sends cookies with that, but your code can't "+
+					"add other headers to it, so use a cookie.",
 			),
+			l.T("h3", l.Attrs{"id": "private-address"}, "Or Use a Private Address"),
+			l.T("p", "If your app doesn't have a login, serve the dashboard on an address that only the server itself can reach. "+
+				"Do this instead of adding it to your app's router, so remove that line."),
+			highlightBlock("go", `admin := http.NewServeMux()
+admin.Handle("/debug/hlive/", observer) // what hliveobserver.New returned
+
+go func() {
+	log.Println(http.ListenAndServe("localhost:3001", admin))
+}()`),
+			l.T("p", "From your computer, make a tunnel to the server, then open ", inlineCode("http://localhost:3001/debug/hlive/"), "."),
+			highlightBlock("bash", `ssh -L 3001:localhost:3001 you@your-server`),
+		),
+
+		l.T("section", l.Class("content-section"), l.Attrs{"id": "config"},
+			l.T("h2", "Settings"),
+			l.T("p", "Everything in ", inlineCode("Config"), " is optional."),
+			l.T("ul",
+				l.T("li", inlineCode("Sessions"), ": the session stores to show, each with a name."),
+				l.T("li", inlineCode("Logs"), " and ", inlineCode("Traffic"), ": without them, those parts of the dashboard are empty."),
+				l.T("li", inlineCode("Actions"), ": allow changes, see ", l.T("a", l.Attrs{"href": "#actions"}, "Actions"), ". Off by default."),
+				l.T("li", inlineCode("Title"), ": the dashboard's heading."),
+				l.T("li", inlineCode("Links"), ": links at the top, back to your app for example."),
+				l.T("li", inlineCode("SampleInterval"), ": how often memory and the like are measured. A second by default."),
+				l.T("li", inlineCode("IncludeSelf"), ": also list the dashboard's own sessions."),
+			),
+		),
+
+		l.T("section", l.Class("content-section"), l.Attrs{"id": "page-servers"},
+			l.T("h2", "More Than One PageServer"),
+			l.T("p", "Add each one to ", inlineCode("Sessions"), " with its own name."),
+			highlightBlock("go", `Sessions: []hliveobserver.Sessions{
+	{Name: "home", Store: home.Sessions},
+	{Name: "admin", Store: admin.Sessions},
+},`),
+			l.T("p",
+				"If you make a ", inlineCode("PageServer"), " for each request, for example to give the page a value from the URL, "+
+					"give them all one store, and give that store to the observer.",
+			),
+			highlightBlock("go", `store := l.NewPageSessionStore()
+
+mux.HandleFunc("/users/{id}", func(w http.ResponseWriter, r *http.Request) {
+	page := func() *l.Page { return userPage(r.PathValue("id")) }
+	server := l.NewPageServerWithSessionStore(page, store)
+	server.ServeHTTP(w, r)
+})
+
+// In hliveobserver.Config:
+//	Sessions: []hliveobserver.Sessions{{Name: "users", Store: store}},`),
 		),
 
 		l.T("section", l.Class("content-section"), l.Attrs{"id": "tabs"},
@@ -101,9 +181,22 @@ for _, sess := range snap.Sessions {
 }`),
 		),
 
+		l.T("section", l.Class("content-section"), l.Attrs{"id": "troubleshooting"},
+			l.T("h2", "If Something's Missing"),
+			l.T("ul",
+				l.T("li", l.T("strong", "No sessions: "), "the store you gave isn't the one your pages use. See ",
+					l.T("a", l.Attrs{"href": "#page-servers"}, "More Than One PageServer"), "."),
+				l.T("li", l.T("strong", "No logs: "), "only what's written through the handler from ", inlineCode("Wrap"), " is kept."),
+				l.T("li", l.T("strong", "The app hangs when it logs: "), "don't pass ", inlineCode("slog.Default().Handler()"), " to ",
+					inlineCode("Wrap"), " and then call ", inlineCode("slog.SetDefault"), ". It deadlocks. Use a handler of your own."),
+				l.T("li", l.T("strong", "The dashboard doesn't update: "), "it uses a WebSocket, so a proxy in front of your app has to "+
+					"allow them on this path too."),
+			),
+		),
+
 		l.T("div", l.Class("pagination"),
 			l.T("a", l.Attrs{"href": "/debugging"}, "← Debugging"),
-			l.T("a", l.Attrs{"href": "/security"}, "Security →"),
+			l.T("a", l.Attrs{"href": "/htmltohlive"}, "HTML to HLive →"),
 		),
 	)
 

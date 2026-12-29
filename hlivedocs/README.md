@@ -19,6 +19,26 @@ Deployed to `hlive.thefam.uk`, running as the `hlive-docs` systemd service on po
 - `make deploy-caddy` — uploads `deploy/Caddyfile.snippet` to the server; SSH in, append it to `/etc/caddy/Caddyfile`, then `sudo systemctl reload caddy`. This only needs to be done once (or when the snippet changes).
 - `make logs` — tails the service's systemd journal.
 
+### Observer
+
+The [observer](https://hlive.thefam.uk/observer) for this site is at `/debug/hlive/`, behind a password. It can't change anything.
+
+Make a password on your computer. Only its hash is written, to `deploy/observer.hash`, which Git ignores:
+
+```
+make password
+```
+
+To try it, run `make run` and open `http://localhost:3000/debug/hlive/`. To use it on the server, upload the hash, which restarts the site:
+
+```
+make deploy-password
+```
+
+The observer is off if there's no hash file. To turn it off on the server, delete the file in the deploy folder and restart. Use a long, random password, as a short one can be guessed from the hash.
+
+A login lasts 12 hours, or until the server restarts. After 5 wrong passwords an address has to wait 15 minutes.
+
 ### One-time setup
 
 1. Copy `.env.example` to `.env` and set `SERVER` (the SSH login) and `DEPLOY_DIR` (the folder on the server). Git ignores `.env`.

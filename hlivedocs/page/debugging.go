@@ -137,7 +137,7 @@ page.SetLogger(logger)`),
 
 		l.T("div", l.Class("pagination"),
 			l.T("a", l.Attrs{"href": "/plugins"}, "← Plugins"),
-			l.T("a", l.Attrs{"href": "/observer"}, "Observer →"),
+			l.T("a", l.Attrs{"href": "/security"}, "Security →"),
 		),
 	)
 
