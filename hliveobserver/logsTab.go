@@ -84,7 +84,7 @@ func logsCard(v *view, logs *LogBuffer, level *slog.Level, query *string) l.Adde
 		}, nil)
 	})
 
-	content := l.T("div", l.T("p", l.Class("muted"), summary), table)
+	content := l.T("div", l.Class("logs"), l.T("p", l.Class("muted"), summary), table)
 
 	if v.o.config.Actions {
 		content.Add(l.T("p", button("Clear logs", func() {

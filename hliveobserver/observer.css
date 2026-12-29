@@ -157,6 +157,8 @@ th, td { padding: 5px 10px; text-align: left; vertical-align: top; border-bottom
 th { font-weight: 600; white-space: nowrap; }
 td { overflow-wrap: break-word; }
 .compact td { white-space: nowrap; }
+/* Keeps the lines of a stack trace */
+.logs td:nth-child(4) { white-space: pre-wrap; overflow-wrap: anywhere; }
 tr.warn { background: var(--warn); }
 tr.error { background: var(--error); }
 tr.away { color: var(--muted); }
